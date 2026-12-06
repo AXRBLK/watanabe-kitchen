@@ -15,13 +15,16 @@ creates invoices there.
 
 ## Pricing rules
 
+- The menu is built day by day. Each cooking day has its dishes and its own prep
+  and cooking hours; "repeat for N weeks" multiplies the built days.
+- Each dish has a grocery cost for the whole dish. Portion size is a label shown
+  on the menu; portion count defaults to one per person and is used only to show
+  the cost per portion.
 - One hourly rate covers prep and cooking.
 - Service fee = hours x rate x (1 + markup %). Markup is on labor only.
 - Groceries, materials and rentals pass through at cost.
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
 - Per meal / person / day / week figures divide the pre-tax subtotal.
-- Costs can be entered for the whole job, per week or per service day, either as
-  totals or dish by dish (which also gives a la carte prices).
 
 ## Connect the Google Sheet (once, about 5 minutes)
 

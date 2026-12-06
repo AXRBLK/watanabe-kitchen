@@ -32,27 +32,41 @@
   };
 
   let settings = Object.assign({}, defaultSettings, readJSON(LS_SETTINGS) || {});
-  let q = readJSON(LS_DRAFT) || blankQuote();
-  q = Object.assign(blankQuote(), q);
+  let q = migrate(readJSON(LS_DRAFT));
 
   function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 
+  function blankDish() { return { id: uid(), name: '', desc: '', size: '', portions: '', groceries: 0 }; }
+  function blankDay(n) { return { id: uid(), label: 'Day ' + n, prep: 0, cook: 0, dishes: [blankDish()] }; }
   function blankQuote() {
     return {
       id: uid(), number: '', date: today(), validDays: 14,
       client: { name: '', email: '' }, title: '', intro: '',
-      people: 2, mealsPerDay: 3, daysPerWeek: 5, weeks: 1,
-      costScope: 'engagement', detail: false,
-      groceries: 0, prepHours: 0, cookHours: 0,
-      items: [{ id: uid(), name: '', desc: '', groceries: 0, prep: 0, cook: 0 }],
+      people: 2, mealsPerDay: 3, weeks: 1,
+      days: [blankDay(1)],
       rate: settings ? settings.rate : 75,
       extras: [],
       markupPct: settings ? settings.markupPct : 20,
       taxPct: 0, taxOn: { service: true, groceries: false, extras: false },
-      headline: 'total', theme: 'dark', showBreakdown: true, showItemPrices: false,
+      headline: 'total', theme: 'dark', showBreakdown: true,
       photos: [], notes: '', invoices: [],
     };
+  }
+  /* Fill in anything missing, and convert quotes saved before the menu was day-by-day. */
+  function migrate(saved) {
+    const out = Object.assign(blankQuote(), saved || {});
+    if (saved && !Array.isArray(saved.days)) {
+      out.days = [{
+        id: uid(), label: 'Day 1', prep: saved.prepHours || 0, cook: saved.cookHours || 0,
+        dishes: (saved.items || []).map((i) => ({ id: i.id || uid(), name: i.name || '', desc: i.desc || '', size: '', portions: '', groceries: i.groceries || 0 })),
+      }];
+    }
+    if (!out.days.length) out.days = [blankDay(1)];
+    out.days.forEach((d) => { if (!Array.isArray(d.dishes)) d.dishes = []; });
+    out.photos = (out.photos || []).map((p) => Object.assign({ dataUrl: '' }, p));
+    out.invoices = out.invoices || [];
+    return out;
   }
 
   /* ---------- state binding ---------- */
@@ -70,25 +84,49 @@
   }
   function fillForm() {
     $$('#form [data-k]').forEach((el) => fillInput(el, getPath(q, el.dataset.k)));
-    renderItems(); renderExtras(); renderThumbs(); refresh();
+    renderDays(); renderExtras(); renderThumbs(); refresh();
   }
 
-  /* ---------- repeating rows ---------- */
-  function renderItems() {
-    $('#items').innerHTML = q.items.map((it, i) => `
-      <div class="item" data-id="${esc(it.id)}">
-        <div class="head">
-          <label>Dish ${i + 1} <input type="text" data-f="name" value="${esc(it.name)}" placeholder="Miso-braised short rib"></label>
-          <button type="button" class="x" data-del title="Remove dish" aria-label="Remove dish">&times;</button>
+  /* ---------- the menu, day by day ---------- */
+  function dishRow(x) {
+    return `
+      <div class="dish" data-dish="${esc(x.id)}">
+        <input type="text" data-f="name" value="${esc(x.name)}" placeholder="Dish" aria-label="Dish name">
+        <input type="text" data-f="desc" value="${esc(x.desc)}" placeholder="What the client reads on the menu" aria-label="Description">
+        <input type="text" data-f="size" value="${esc(x.size)}" placeholder="6 oz, 1 bowl" aria-label="Portion size">
+        <input type="number" min="0" step="1" data-f="portions" value="${x.portions || ''}" aria-label="Number of portions">
+        <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="groceries" value="${x.groceries || ''}" aria-label="Grocery cost for this dish"></span>
+        <button type="button" class="x" data-del-dish title="Remove dish" aria-label="Remove dish">&times;</button>
+        <small class="pp"></small>
+      </div>`;
+  }
+  function renderDays() {
+    $('#days').innerHTML = q.days.map((d) => `
+      <div class="day" data-day="${esc(d.id)}">
+        <div class="day-head">
+          <input type="text" class="day-label" data-df="label" value="${esc(d.label)}" placeholder="Monday" aria-label="Day name">
+          <span class="day-sum"></span>
+          <button type="button" class="mini" data-dup>Duplicate day</button>
+          <button type="button" class="x" data-del-day title="Remove day" aria-label="Remove day">&times;</button>
         </div>
-        <label>Description <textarea rows="2" data-f="desc" placeholder="What the client reads on the menu">${esc(it.desc)}</textarea></label>
-        <div class="costs row three">
-          <label>Groceries <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="groceries" value="${it.groceries || ''}"></span></label>
-          <label>Prep <span class="unit"><input type="number" min="0" step="0.25" data-f="prep" value="${it.prep || ''}"><i>hrs</i></span></label>
-          <label>Cooking <span class="unit"><input type="number" min="0" step="0.25" data-f="cook" value="${it.cook || ''}"><i>hrs</i></span></label>
+        <div class="dish dish-cols" aria-hidden="true"><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions</span><span>Groceries</span><span></span></div>
+        ${d.dishes.map(dishRow).join('')}
+        <div class="day-foot">
+          <button type="button" class="mini" data-add-dish>+ Add a dish</button>
+          <label>Prep <span class="unit"><input type="number" min="0" step="0.25" data-df="prep" value="${d.prep || ''}"><i>hrs</i></span></label>
+          <label>Cooking <span class="unit"><input type="number" min="0" step="0.25" data-df="cook" value="${d.cook || ''}"><i>hrs</i></span></label>
         </div>
       </div>`).join('');
   }
+  function findDay(el) { const n = el.closest('[data-day]'); return n && q.days.find((d) => d.id === n.dataset.day); }
+  function addDish(day, afterId) {
+    const dish = blankDish();
+    const i = afterId ? day.dishes.findIndex((x) => x.id === afterId) : -1;
+    if (i >= 0) day.dishes.splice(i + 1, 0, dish); else day.dishes.push(dish);
+    renderDays(); refresh();
+    const el = $(`[data-dish="${dish.id}"] [data-f="name"]`); if (el) el.focus();
+  }
+
   function renderExtras() {
     $('#extras').innerHTML = q.extras.map((x) => `
       <div class="extra" data-id="${esc(x.id)}">
@@ -96,22 +134,6 @@
         <label>Cost <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="amount" value="${x.amount || ''}"></span></label>
         <button type="button" class="x" data-del title="Remove line" aria-label="Remove line">&times;</button>
       </div>`).join('');
-  }
-  function wireList(rootSel, listKey) {
-    const root = $(rootSel);
-    root.addEventListener('input', (e) => {
-      const row = e.target.closest('[data-id]'); const f = e.target.dataset.f;
-      if (!row || !f) return;
-      const obj = q[listKey].find((o) => o.id === row.dataset.id);
-      if (obj) { obj[f] = readInput(e.target); refresh(); }
-    });
-    root.addEventListener('click', (e) => {
-      if (!e.target.closest('[data-del]')) return;
-      const row = e.target.closest('[data-id]');
-      q[listKey] = q[listKey].filter((o) => o.id !== row.dataset.id);
-      listKey === 'items' ? renderItems() : renderExtras();
-      refresh();
-    });
   }
 
   /* ---------- photos ---------- */
@@ -155,8 +177,9 @@
   }
 
   /* ---------- summary + document ---------- */
-  const VIEW_LABEL = { total: 'Total', week: 'Per week', day: 'Per service day', person: 'Per person', meal: 'Per meal' };
+  const VIEW_LABEL = { total: 'Total', week: 'Per week', day: 'Per cooking day', person: 'Per person', meal: 'Per meal' };
   const PER = { total: '', week: 'per week', day: 'per day', person: 'per person', meal: 'per meal' };
+  const dayName = (d, i) => (d.label || '').trim() || 'Day ' + (i + 1);
 
   function basisText(c) {
     const bits = [plural(c.people, 'person', 'people'), `${plural(c.mealsPerDay, 'meal')} a day`];
@@ -168,8 +191,8 @@
   function renderSummary(c) {
     const taxNote = c.tax > 0 ? ' before tax' : '';
     const views = ['meal', 'person', 'day', 'week'].map((k) => `<div class="${q.headline === k ? 'on' : ''}"><span>${VIEW_LABEL[k]}</span><b>${money(c.views[k])}</b></div>`).join('');
-    const alacarte = q.detail && c.itemPrices.some((i) => i.price > 0)
-      ? `<h3>A la carte</h3><div class="alacarte">${c.itemPrices.map((i, n) => `<div><span>${esc(i.name || 'Dish ' + (n + 1))}</span><b>${money(i.price)}</b></div>`).join('')}</div>` : '';
+    const byDay = c.dayTotals.length > 1
+      ? `<h3>Day by day${c.weeks > 1 ? ', one week' : ''}</h3><div class="alacarte">${c.dayTotals.map((d, i) => `<div><span>${esc(dayName(d, i))}</span><b>${money(d.price)}</b></div>`).join('')}</div>` : '';
     const connected = !!settings.url;
     $('#summary').innerHTML = `
       <h2>the quote</h2>
@@ -186,7 +209,7 @@
       </div>
       <h3>Same job, other ways to price it${taxNote}</h3>
       <div class="views">${views}</div>
-      ${alacarte}
+      ${byDay}
       <p class="take">You keep <b>${money(c.service)}</b> for ${c.hours} hours, which is <b>${money(c.effectiveHourly)}</b> an hour.</p>
       <div class="actions">
         <button type="button" class="pill" id="btnPdf">Export PDF</button>
@@ -198,6 +221,19 @@
       <p class="status" id="status"></p>`;
   }
 
+  /* Numbers shown inside the day cards; updated in place so typing never loses focus. */
+  function renderDayFigures(c) {
+    $$('#days .day').forEach((node) => {
+      const t = c.dayTotals.find((d) => d.id === node.dataset.day); if (!t) return;
+      $('.day-sum', node).textContent = `${money(t.groceries)} groceries · ${t.hours} hrs · ${money(t.price)} for the day`;
+      $$('.dish[data-dish]', node).forEach((row) => {
+        const x = t.dishes.find((d) => d.id === row.dataset.dish); if (!x) return;
+        $('[data-f="portions"]', row).placeholder = c.people || '';
+        $('.pp', row).textContent = x.groceries > 0 && x.portions > 0 ? `${money(x.perPortion)} a portion` : '';
+      });
+    });
+  }
+
   function renderDoc(c) {
     const doc = $('#doc');
     doc.className = 'doc' + (q.theme === 'light' ? ' light' : '');
@@ -205,9 +241,8 @@
     document.body.classList.toggle('paper-light', q.theme === 'light');
     const shown = q.photos.filter((p) => p.dataUrl);
     const hero = shown[0]; const rest = shown.slice(1);
-    const items = q.items.filter((i) => (i.name || '').trim() || (i.desc || '').trim());
-    const priceOf = (id) => (c.itemPrices.find((p) => p.id === id) || {}).price || 0;
-    const showPrices = q.showItemPrices && q.detail;
+    const named = (x) => (x.name || '').trim() || (x.desc || '').trim();
+    const menuDays = q.days.map((d, i) => ({ name: dayName(d, i), dishes: d.dishes.filter(named) })).filter((d) => d.dishes.length);
     const k = q.headline;
     const meta = [q.client.name && 'Prepared for ' + q.client.name, niceDate(q.date), q.number && 'Quote ' + q.number].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
     const valid = q.validDays > 0 ? `This quote is good for ${plural(q.validDays, 'day')}.` : '';
@@ -222,6 +257,11 @@
         ${c.tax > 0 ? `<div><span>Subtotal</span><span>${money(c.subtotal)}</span></div><div><span>Sales tax ${c.taxPct}%</span><span>${money(c.tax)}</span></div>` : ''}
         <div class="tot"><span>Total</span><span>${money(c.total)}</span></div>
       </div>` : '';
+    const dishHtml = (x) => `
+          <div class="d-item"><div><h3>${esc(x.name)}</h3>${x.desc ? `<p>${esc(x.desc)}</p>` : ''}</div>${(x.size || '').trim() ? `<div class="p">${esc(x.size)}</div>` : ''}</div>`;
+    const menu = menuDays.length ? `<section class="d-sec"><h2>the menu</h2>${menuDays.map((d) => `
+        <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}${d.dishes.map(dishHtml).join('')}</div>`).join('')}
+        ${c.weeks > 1 ? `<p class="d-repeat">This menu repeats for ${plural(c.weeks, 'week')}.</p>` : ''}</section>` : '';
 
     doc.innerHTML = `
     <table class="doc-frame">
@@ -233,13 +273,12 @@
         ${meta ? `<p class="d-meta">${meta}</p>` : ''}
         ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
         ${hero ? `<div class="d-hero"><img src="${hero.dataUrl}" alt=""></div>` : ''}
-        ${items.length ? `<section class="d-sec"><h2>the menu</h2>${items.map((i) => `
-          <div class="d-item"><div><h3>${esc(i.name)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ''}</div>${showPrices && priceOf(i.id) > 0 ? `<div class="p">${money(priceOf(i.id))}</div>` : ''}</div>`).join('')}</section>` : ''}
+        ${menu}
         ${rest.length ? `<div class="d-gallery">${rest.map((p) => `<figure><img src="${p.dataUrl}" alt="">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
         <section class="d-sec">
           <h2>the price</h2>
           <div class="d-price">
-            <span class="amt">${moneyShort(c.views[k])}</span>${PER[k] ? `<span class="per">${PER[k]}</span>` : ''}
+            <span class="amt">${moneyShort(k === 'total' ? c.total : c.views[k])}</span>${PER[k] ? `<span class="per">${PER[k]}</span>` : ''}
             <p class="basis">${esc(basisText(c))}${c.tax > 0 && k !== 'total' ? ' · before tax' : ''}</p>
           </div>
           ${lines}
@@ -261,11 +300,8 @@
   let lastCalc = null;
   function refresh() {
     const c = (lastCalc = WKCalc.calc(q));
-    $('#form').classList.toggle('detail-on', !!q.detail);
-    $('#totalsInputs').hidden = !!q.detail;
-    $('#detailHint').hidden = !q.detail;
-    $('#servingsHint').textContent = `${plural(c.servings, 'meal')} in all, over ${plural(c.serviceDays, 'service day')}.`;
-    renderSummary(c); renderDoc(c); saveDraft();
+    $('#servingsHint').textContent = `${plural(c.serviceDays, 'cooking day')} and ${plural(c.servings, 'meal')} in all.`;
+    renderDayFigures(c); renderSummary(c); renderDoc(c); saveDraft();
   }
   function saveDraft() {
     if (!writeJSON(LS_DRAFT, q)) {
@@ -295,9 +331,13 @@
       markupPct: c.markupPct, markup: c.markup, service: c.service, groceries: c.groceries, extras: c.extras,
       subtotal: c.subtotal, taxPct: c.taxPct, tax: c.tax, total: c.total,
       perMeal: c.views.meal, perPerson: c.views.person, perDay: c.views.day, perWeek: c.views.week,
-      menu: q.items.map((i) => i.name).filter(Boolean).join('; '),
+      menu: q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
       extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & rentals', amount: WKCalc.cents(x.amount) })),
     };
+  }
+  /* The copy stored in the sheet: no image data, and the day count the sheet's columns expect. */
+  function leanQuote() {
+    return Object.assign({}, q, { daysPerWeek: q.days.length, photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
   }
   async function saveToSheet() {
     const todo = q.photos.filter((p) => p.dataUrl && !p.driveId);
@@ -307,8 +347,7 @@
       todo[i].driveId = r.id;
     }
     say('Saving quote…');
-    const lean = Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
-    const r = await api('saveQuote', { quote: lean, summary: summaryForSheet(lastCalc) });
+    const r = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
     q.number = r.number;
     return r;
   }
@@ -325,8 +364,57 @@
     const k = e.target.dataset.k; if (!k) return;
     setPath(q, k, readInput(e.target)); refresh();
   });
-  wireList('#items', 'items'); wireList('#extras', 'extras');
-  $('#addItem').onclick = () => { q.items.push({ id: uid(), name: '', desc: '', groceries: 0, prep: 0, cook: 0 }); renderItems(); refresh(); };
+
+  const daysEl = $('#days');
+  daysEl.addEventListener('input', (e) => {
+    const day = findDay(e.target); if (!day) return;
+    const row = e.target.closest('[data-dish]');
+    if (row && e.target.dataset.f) {
+      const dish = day.dishes.find((x) => x.id === row.dataset.dish);
+      if (dish) dish[e.target.dataset.f] = e.target.dataset.f === 'portions' ? (e.target.value === '' ? '' : parseFloat(e.target.value)) : readInput(e.target);
+    } else if (e.target.dataset.df) {
+      day[e.target.dataset.df] = readInput(e.target);
+    } else return;
+    refresh();
+  });
+  daysEl.addEventListener('keydown', (e) => {
+    // Enter in a dish row starts the next dish.
+    if (e.key !== 'Enter' || !e.target.closest('[data-dish]')) return;
+    e.preventDefault();
+    addDish(findDay(e.target), e.target.closest('[data-dish]').dataset.dish);
+  });
+  daysEl.addEventListener('click', (e) => {
+    const day = findDay(e.target); if (!day) return;
+    if (e.target.closest('[data-add-dish]')) return addDish(day);
+    if (e.target.closest('[data-del-dish]')) {
+      const id = e.target.closest('[data-dish]').dataset.dish;
+      day.dishes = day.dishes.filter((x) => x.id !== id);
+    } else if (e.target.closest('[data-dup]')) {
+      const copy = JSON.parse(JSON.stringify(day));
+      copy.id = uid(); copy.label = 'Day ' + (q.days.length + 1);
+      copy.dishes.forEach((x) => (x.id = uid()));
+      q.days.splice(q.days.indexOf(day) + 1, 0, copy);
+    } else if (e.target.closest('[data-del-day]')) {
+      if (q.days.length === 1) return;
+      const filled = day.dishes.some((x) => x.name || x.groceries) || day.prep || day.cook;
+      if (filled && !confirm(`Remove ${day.label || 'this day'} and its dishes?`)) return;
+      q.days = q.days.filter((d) => d !== day);
+    } else return;
+    renderDays(); refresh();
+  });
+  $('#addDay').onclick = () => { q.days.push(blankDay(q.days.length + 1)); renderDays(); refresh(); };
+
+  const extrasEl = $('#extras');
+  extrasEl.addEventListener('input', (e) => {
+    const row = e.target.closest('[data-id]'); const f = e.target.dataset.f; if (!row || !f) return;
+    const obj = q.extras.find((o) => o.id === row.dataset.id);
+    if (obj) { obj[f] = readInput(e.target); refresh(); }
+  });
+  extrasEl.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-del]')) return;
+    q.extras = q.extras.filter((o) => o.id !== e.target.closest('[data-id]').dataset.id);
+    renderExtras(); refresh();
+  });
   $('#addExtra').onclick = () => { q.extras.push({ id: uid(), label: '', amount: 0 }); renderExtras(); refresh(); };
 
   const drop = $('#drop'); const file = $('#file');
@@ -384,7 +472,7 @@
       st.textContent = 'Creating invoice…';
       const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(lastCalc), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, business: { name: settings.business, email: settings.email, payment: settings.payment } });
       q.invoices.push(r.number);
-      await api('saveQuote', { quote: Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) }), summary: summaryForSheet(lastCalc) });
+      await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
       $('#dlgInvoice').close(); refresh();
       say(`Invoice ${esc(r.number)} created. <a href="${esc(r.url)}" target="_blank" rel="noopener">Open it in the sheet</a>`, false, true);
     } catch (err) { st.className = 'status err'; st.textContent = err.message; }
@@ -409,8 +497,7 @@
     const b = e.target.closest('[data-id]'); if (!b) return;
     try {
       const r = await api('getQuote', { id: b.dataset.id });
-      q = Object.assign(blankQuote(), r.quote);
-      q.photos = (q.photos || []).map((p) => Object.assign({ dataUrl: '' }, p));
+      q = migrate(r.quote);
       $('#dlgSaved').close(); fillForm(); loadPhotos();
     } catch (err) { $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`); }
   });

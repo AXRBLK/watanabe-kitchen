@@ -45,39 +45,19 @@
 
       <section>
         <h2>how many</h2>
-        <div class="row four">
+        <div class="row three">
           <label>People <input type="number" min="0" step="1" data-k="people"></label>
           <label>Meals per person, per day <input type="number" min="0" step="1" data-k="mealsPerDay"></label>
-          <label>Service days per week <input type="number" min="0" step="1" data-k="daysPerWeek"></label>
-          <label>Weeks <input type="number" min="0" step="1" data-k="weeks"></label>
+          <label>Repeat the menu for <span class="unit"><input type="number" min="1" step="1" data-k="weeks"><i>weeks</i></span></label>
         </div>
         <p class="hint" id="servingsHint"></p>
-        <p class="hint">For a single dinner or event, set days and weeks to 1.</p>
       </section>
 
       <section>
-        <h2>the menu</h2>
-        <label class="check"><input type="checkbox" data-k="detail"> Cost each dish separately (groceries and hours per dish, gives a la carte prices)</label>
-        <div id="items"></div>
-        <button type="button" class="ghost" id="addItem">+ Add a dish</button>
-      </section>
-
-      <section>
-        <h2>costs</h2>
-        <label>The grocery cost and hours I'm entering cover
-          <select data-k="costScope">
-            <option value="engagement">the whole job</option>
-            <option value="week">one week (multiply by weeks)</option>
-            <option value="day">one service day (multiply by days)</option>
-          </select>
-        </label>
-        <div id="totalsInputs" class="row three">
-          <label>Anticipated groceries <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-k="groceries"></span></label>
-          <label>Prep time <span class="unit"><input type="number" min="0" step="0.25" data-k="prepHours"><i>hrs</i></span></label>
-          <label>Cooking time <span class="unit"><input type="number" min="0" step="0.25" data-k="cookHours"><i>hrs</i></span></label>
-        </div>
-        <p class="hint" id="detailHint" hidden>Groceries and hours are being added up from the dishes above.</p>
-        <label class="narrow">Your hourly rate <span class="unit"><b>$</b><input type="number" min="0" step="1" data-k="rate"><i>/ hr</i></span></label>
+        <h2>the menu, day by day</h2>
+        <p class="hint">Build each cooking day: its dishes, then your hours for that day. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
+        <div id="days"></div>
+        <button type="button" class="ghost" id="addDay">+ Add a cooking day</button>
       </section>
 
       <section>
@@ -88,8 +68,9 @@
       </section>
 
       <section>
-        <h2>your margin</h2>
-        <div class="row two">
+        <h2>your rate &amp; margin</h2>
+        <div class="row three">
+          <label>Hourly rate <span class="unit"><b>$</b><input type="number" min="0" step="1" data-k="rate"><i>/ hr</i></span></label>
           <label>Markup on your labor <span class="unit"><input type="number" min="0" step="1" data-k="markupPct"><i>%</i></span></label>
           <label>Sales tax <span class="unit"><input type="number" min="0" step="0.01" data-k="taxPct"><i>%</i></span></label>
         </div>
@@ -133,7 +114,6 @@
         </div>
         <div class="checks">
           <label class="check"><input type="checkbox" data-k="showBreakdown"> Show the client the breakdown (service fee, groceries, rentals)</label>
-          <label class="check"><input type="checkbox" data-k="showItemPrices"> Show a price next to each dish (needs per-dish costing)</label>
         </div>
         <label>Terms or closing note <textarea rows="3" data-k="notes" placeholder="Deposit, cancellation, dietary notes"></textarea></label>
       </section>

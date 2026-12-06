@@ -1,15 +1,19 @@
 /* Pricing logic for the quote builder. Pure functions, no DOM.
  *
  * Rules (agreed with Alex, Dec 2026):
+ *  - The menu is built day by day. Each cooking day has its dishes and its
+ *    own prep and cooking hours.
+ *  - Each dish carries a grocery cost for the whole dish. Portion size is a
+ *    label and the portion count defaults to one per person; neither changes
+ *    the math, but the cost per portion is reported back as a sanity check.
+ *  - A day's groceries are the sum of its dishes.
+ *  - "weeks" repeats the built days: 5 days x 2 weeks = 10 service days.
  *  - One hourly rate covers prep and cooking hours.
  *  - Markup is "on cost": service fee = labor x (1 + markup%).
  *  - Markup applies to labor only. Groceries, materials and rentals pass
  *    through to the client at cost.
+ *  - Materials and rentals are whole-job amounts.
  *  - Tax is optional (default 0%) and applies only to the lines ticked.
- *  - Grocery cost and hours are entered per quote, or per dish when
- *    "detail" is on. "costScope" says what the entered numbers cover:
- *    one service day, one week, or the whole engagement.
- *  - Materials and rentals are always whole-engagement amounts.
  *  - Per meal / per person / per day / per week views divide the pre-tax
  *    subtotal.
  */
@@ -23,33 +27,34 @@
   function calc(q) {
     const people = num(q.people);
     const mealsPerDay = num(q.mealsPerDay);
-    const daysPerWeek = num(q.daysPerWeek);
-    const weeks = num(q.weeks);
+    const weeks = num(q.weeks) || 1;
+    const days = Array.isArray(q.days) ? q.days : [];
+    const daysPerWeek = days.length;
     const serviceDays = daysPerWeek * weeks;
     const servings = people * mealsPerDay * serviceDays;
 
-    const mult =
-      q.costScope === 'day' ? serviceDays : q.costScope === 'week' ? weeks : 1;
-
     const rate = num(q.rate);
     const markupPct = num(q.markupPct);
-    const items = Array.isArray(q.items) ? q.items : [];
+    const k = 1 + markupPct / 100;
 
-    let baseGroceries, basePrep, baseCook;
-    if (q.detail) {
-      baseGroceries = items.reduce((s, i) => s + num(i.groceries), 0);
-      basePrep = items.reduce((s, i) => s + num(i.prep), 0);
-      baseCook = items.reduce((s, i) => s + num(i.cook), 0);
-    } else {
-      baseGroceries = num(q.groceries);
-      basePrep = num(q.prepHours);
-      baseCook = num(q.cookHours);
-    }
+    // One entry per built day (a single occurrence, before repeating for weeks).
+    const dayTotals = days.map((d) => {
+      const dishes = (Array.isArray(d.dishes) ? d.dishes : []).map((x) => {
+        const g = num(x.groceries);
+        const portions = num(x.portions) || people;
+        return { id: x.id, groceries: cents(g), portions, perPortion: portions > 0 ? cents(g / portions) : 0 };
+      });
+      const groceries = cents(dishes.reduce((s, x) => s + x.groceries, 0));
+      const prep = num(d.prep);
+      const cook = num(d.cook);
+      const hours = prep + cook;
+      return { id: d.id, label: d.label || '', dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k) };
+    });
 
-    const prepHours = basePrep * mult;
-    const cookHours = baseCook * mult;
-    const hours = prepHours + cookHours;
-    const groceries = cents(baseGroceries * mult);
+    const prepHours = cents(dayTotals.reduce((s, d) => s + d.prep, 0) * weeks);
+    const cookHours = cents(dayTotals.reduce((s, d) => s + d.cook, 0) * weeks);
+    const hours = cents(prepHours + cookHours);
+    const groceries = cents(dayTotals.reduce((s, d) => s + d.groceries, 0) * weeks);
     const labor = cents(hours * rate);
     const markup = cents((labor * markupPct) / 100);
     const service = cents(labor + markup);
@@ -67,19 +72,8 @@
 
     const div = (a, b) => (b > 0 ? cents(a / b) : 0);
 
-    // A la carte: each dish priced on its own (only meaningful with detail on).
-    const itemPrices = items.map((i) => {
-      const g = num(i.groceries) * mult;
-      const h = (num(i.prep) + num(i.cook)) * mult;
-      return {
-        id: i.id,
-        name: i.name || '',
-        price: q.detail ? cents(g + h * rate * (1 + markupPct / 100)) : 0,
-      };
-    });
-
     return {
-      people, mealsPerDay, daysPerWeek, weeks, serviceDays, servings, mult,
+      people, mealsPerDay, daysPerWeek, weeks, serviceDays, servings,
       prepHours, cookHours, hours, rate, markupPct,
       groceries, labor, markup, service, extras, subtotal,
       taxPct, taxable: cents(taxable), tax, total,
@@ -91,7 +85,7 @@
         meal: div(subtotal, servings),
       },
       effectiveHourly: div(service, hours),
-      itemPrices,
+      dayTotals,
     };
   }
 
