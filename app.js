@@ -14,6 +14,9 @@
   const LS_SETTINGS = 'wk.settings.v1';
   const LS_DRAFT = 'wk.draft.v1';
   const MAX_PHOTOS = 7;
+  // Bundled logo (white line art on transparent). A file uploaded in Settings overrides it.
+  const DEFAULT_LOGO = 'logo.png';
+  const logoSrc = () => settings.logo || DEFAULT_LOGO;
 
   const defaultSettings = {
     business: 'Watanabe Kitchen',
@@ -225,7 +228,7 @@
       <thead><tr><td><div class="pad"></div></td></tr></thead>
       <tfoot><tr><td><div class="pad"></div></td></tr></tfoot>
       <tbody><tr><td>
-        <div class="d-head">${settings.logo ? `<img src="${settings.logo}" alt="${esc(settings.business)}">` : `<div class="wordmark">${esc(settings.business)}</div>`}</div>
+        <div class="d-head"><img class="${settings.logo ? 'custom' : 'mono'}" src="${esc(logoSrc())}" alt="${esc(settings.business)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'wordmark',textContent:this.alt}))"></div>
         <h1 class="d-title">${esc(q.title || 'Your menu')}</h1>
         ${meta ? `<p class="d-meta">${meta}</p>` : ''}
         ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
@@ -252,7 +255,7 @@
   }
 
   function renderBrand() {
-    $('#brand').innerHTML = (settings.logo ? `<img src="${settings.logo}" alt="">` : '') + `<span>${esc(settings.business)}</span><small>quote builder</small>`;
+    $('#brand').innerHTML = `<img src="${esc(logoSrc())}" alt="" onerror="this.remove()">` + `<span>${esc(settings.business)}</span><small>quote builder</small>`;
   }
 
   let lastCalc = null;

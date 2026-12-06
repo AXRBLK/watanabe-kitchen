@@ -33,7 +33,7 @@ h3 { font-family: var(--sans); font-size: 12px; letter-spacing: 0.14em; text-tra
   padding: 18px 32px; border-bottom: 1px solid var(--line);
 }
 .brand { font-family: var(--display); font-size: 26px; display: flex; align-items: center; gap: 12px; margin-right: auto; }
-.brand img { height: 44px; width: auto; }
+.brand img { height: 48px; width: auto; }
 .brand small { font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--cream-dim); }
 .tabs { display: flex; border: 1px solid var(--cream); border-radius: 999px; overflow: hidden; }
 .tab {
@@ -170,6 +170,9 @@ body.preview #doc {
 .doc-frame .pad { height: 0.6in; }
 .d-head { text-align: center; margin-bottom: 0.55in; }
 .d-head img { max-height: 0.9in; max-width: 2.6in; }
+/* The bundled logo is white line art: darken it on cream paper. An uploaded logo gets an olive badge instead. */
+.doc.light .d-head img.mono { filter: brightness(0) invert(0.17); }
+.doc.light .d-head img.custom { background: var(--olive); padding: 0.1in 0.22in; border-radius: 0.2in; max-height: 1.1in; }
 .d-head .wordmark { font-family: var(--display); font-size: 20pt; }
 .d-title { font-family: var(--display); font-size: 46pt; line-height: 0.98; margin: 0 0 0.22in; overflow-wrap: break-word; }
 .d-meta { font-family: var(--sans); font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin: 0 0 0.3in; }
