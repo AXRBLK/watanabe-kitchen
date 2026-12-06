@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Quote builder</title>
+<title>Watanabe Kitchen quote builder</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
@@ -32,7 +34,7 @@
       <section>
         <h2>who &amp; when</h2>
         <div class="row two">
-          <label>Client name <input type="text" data-k="client.name" placeholder="The Tanaka family"></label>
+          <label>Client name <input type="text" data-k="client.name" placeholder="Pichan Blobbins"></label>
           <label>Client email <input type="email" data-k="client.email" placeholder="optional"></label>
         </div>
         <label>What you're quoting <input type="text" data-k="title" placeholder="Postpartum meals, two weeks"></label>
@@ -58,6 +60,9 @@
         <p class="hint">Build each cooking day: its dishes, then your hours for that day. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
         <div id="days"></div>
         <button type="button" class="ghost" id="addDay">+ Add a cooking day</button>
+        <button type="button" class="ghost" id="addPastDay">+ Add a day from a past quote</button>
+        <p class="hint" id="libHint"></p>
+        <datalist id="dishLib"></datalist>
       </section>
 
       <section>
@@ -165,6 +170,15 @@
   <form method="dialog" class="dlg">
     <h2>saved quotes</h2>
     <div id="savedList" class="saved-list"></div>
+    <div class="dlg-actions"><button class="pill" value="close">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgDays">
+  <form method="dialog" class="dlg">
+    <h2>days from past quotes</h2>
+    <p class="hint">Dishes come in with their grocery cost scaled to this quote's headcount. Hours come in unchanged.</p>
+    <div id="pastDays" class="saved-list"></div>
     <div class="dlg-actions"><button class="pill" value="close">Close</button></div>
   </form>
 </dialog>

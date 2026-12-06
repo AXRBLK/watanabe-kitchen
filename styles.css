@@ -170,6 +170,10 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
   font-family: var(--serif); font-size: 18px; padding: 12px 4px; cursor: pointer;
 }
 .saved-list button.rowbtn:hover { background: rgba(236, 232, 223, 0.08); }
+.saved-list .saved-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+.saved-list .saved-row .rowbtn { border-bottom: 0; }
+#pastDays button.rowbtn { grid-template-columns: 1fr auto; }
+#addPastDay { margin-left: 8px; }
 .saved-list small { font-family: var(--sans); font-size: 12px; color: var(--cream-dim); }
 
 /* ---------- the printable document ---------- */

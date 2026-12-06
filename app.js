@@ -13,6 +13,7 @@
 
   const LS_SETTINGS = 'wk.settings.v1';
   const LS_DRAFT = 'wk.draft.v1';
+  const LS_LIBRARY = 'wk.library.v1';
   const MAX_PHOTOS = 7;
   // Bundled logo (white line art on transparent). A file uploaded in Settings overrides it.
   const DEFAULT_LOGO = 'logo.png';
@@ -33,6 +34,8 @@
 
   let settings = Object.assign({}, defaultSettings, readJSON(LS_SETTINGS) || {});
   let q = migrate(readJSON(LS_DRAFT));
+  // Dishes and days from quotes already saved to the sheet, for reuse.
+  let lib = { dishes: [], days: [] };
 
   function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -91,7 +94,7 @@
   function dishRow(x) {
     return `
       <div class="dish" data-dish="${esc(x.id)}">
-        <input type="text" data-f="name" value="${esc(x.name)}" placeholder="Dish" aria-label="Dish name">
+        <input type="text" data-f="name" list="dishLib" value="${esc(x.name)}" placeholder="Dish" aria-label="Dish name">
         <input type="text" data-f="desc" value="${esc(x.desc)}" placeholder="What the client reads on the menu" aria-label="Description">
         <input type="text" data-f="size" value="${esc(x.size)}" placeholder="6 oz, 1 bowl" aria-label="Portion size">
         <input type="number" min="0" step="1" data-f="portions" value="${x.portions || ''}" aria-label="Number of portions">
@@ -125,6 +128,58 @@
     if (i >= 0) day.dishes.splice(i + 1, 0, dish); else day.dishes.push(dish);
     renderDays(); refresh();
     const el = $(`[data-dish="${dish.id}"] [data-f="name"]`); if (el) el.focus();
+  }
+
+  /* ---------- reuse from past quotes ---------- */
+  /* Past quotes arrive newest first. A dish that appears more than once keeps its most recent version. */
+  function buildLibrary(saved) {
+    const dishes = new Map(); const days = [];
+    (saved || []).forEach((entry) => {
+      const pq = migrate(entry.quote); const people = Number(pq.people) || 0;
+      const from = [pq.number, pq.client && pq.client.name].filter(Boolean).join(' · ');
+      pq.days.forEach((d, i) => {
+        const named = d.dishes.filter((x) => (x.name || '').trim());
+        if (!named.length) return;
+        const items = named.map((x) => {
+          const portions = Number(x.portions) || people;
+          return { name: x.name.trim(), desc: x.desc || '', size: x.size || '', perPortion: portions > 0 ? (Number(x.groceries) || 0) / portions : 0 };
+        });
+        if (pq.id !== q.id) days.push({ key: pq.id + ':' + d.id, from, label: dayName(d, i), prep: d.prep || 0, cook: d.cook || 0, items });
+        items.forEach((it) => { const k = it.name.toLowerCase(); if (!dishes.has(k)) dishes.set(k, Object.assign({ from }, it)); });
+      });
+    });
+    lib = { dishes: Array.from(dishes.values()).sort((a, b) => a.name.localeCompare(b.name)), days };
+    renderLibrary();
+  }
+  function renderLibrary() {
+    $('#dishLib').innerHTML = lib.dishes.map((d) => `<option value="${esc(d.name)}" label="${esc([d.perPortion > 0 ? money(d.perPortion) + ' a portion' : '', d.from].filter(Boolean).join(' · '))}"></option>`).join('');
+    $('#addPastDay').disabled = !lib.days.length;
+    $('#libHint').textContent = lib.dishes.length
+      ? `${plural(lib.dishes.length, 'dish', 'dishes')} from past quotes: start typing a dish name to reuse one.`
+      : (settings.url ? 'Dishes from saved quotes will be offered here as you type.' : 'Connect the Google Sheet in Settings to reuse dishes and days from saved quotes.');
+  }
+  async function loadLibrary() {
+    buildLibrary(readJSON(LS_LIBRARY));
+    if (!settings.url) return;
+    try { const r = await api('library'); writeJSON(LS_LIBRARY, r.quotes); buildLibrary(r.quotes); } catch (e) { /* keep the cached copy */ }
+  }
+  /* Grocery cost is carried per portion and multiplied by the portions on this quote. */
+  const scaled = (perPortion, portions) => WKCalc.cents(perPortion * (Number(portions) || Number(q.people) || 0));
+  /* Fill a dish row from the library when its name matches a past dish and the row is otherwise empty. */
+  function fillFromLibrary(dish, row) {
+    const hit = lib.dishes.find((d) => d.name.toLowerCase() === (dish.name || '').trim().toLowerCase());
+    if (!hit || dish.desc || dish.size || dish.groceries) return false;
+    dish.name = hit.name; dish.desc = hit.desc; dish.size = hit.size; dish.groceries = scaled(hit.perPortion, dish.portions);
+    ['name', 'desc', 'size', 'groceries'].forEach((f) => fillInput($(`[data-f="${f}"]`, row), dish[f]));
+    return true;
+  }
+  function addPastDay(key) {
+    const src = lib.days.find((d) => d.key === key); if (!src) return;
+    q.days.push({
+      id: uid(), label: src.label, prep: src.prep, cook: src.cook,
+      dishes: src.items.map((it) => ({ id: uid(), name: it.name, desc: it.desc, size: it.size, portions: '', groceries: scaled(it.perPortion, '') })),
+    });
+    renderDays(); refresh();
   }
 
   function renderExtras() {
@@ -349,6 +404,7 @@
     say('Saving quote…');
     const r = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
     q.number = r.number;
+    loadLibrary();
     return r;
   }
   async function loadPhotos() {
@@ -372,10 +428,19 @@
     if (row && e.target.dataset.f) {
       const dish = day.dishes.find((x) => x.id === row.dataset.dish);
       if (dish) dish[e.target.dataset.f] = e.target.dataset.f === 'portions' ? (e.target.value === '' ? '' : parseFloat(e.target.value)) : readInput(e.target);
+      // Picking a suggestion (not ordinary typing) pulls in the rest of that dish.
+      if (dish && e.target.dataset.f === 'name' && e.inputType !== 'insertText' && !/^delete/.test(e.inputType || '')) fillFromLibrary(dish, row);
     } else if (e.target.dataset.df) {
       day[e.target.dataset.df] = readInput(e.target);
     } else return;
     refresh();
+  });
+  daysEl.addEventListener('change', (e) => {
+    // Typing a past dish's full name and leaving the field also fills it in.
+    const day = findDay(e.target); const row = e.target.closest('[data-dish]');
+    if (!day || !row || e.target.dataset.f !== 'name') return;
+    const dish = day.dishes.find((x) => x.id === row.dataset.dish);
+    if (dish && fillFromLibrary(dish, row)) refresh();
   });
   daysEl.addEventListener('keydown', (e) => {
     // Enter in a dish row starts the next dish.
@@ -401,6 +466,14 @@
       q.days = q.days.filter((d) => d !== day);
     } else return;
     renderDays(); refresh();
+  });
+  $('#addPastDay').onclick = () => {
+    $('#pastDays').innerHTML = lib.days.map((d) => `<button type="button" class="rowbtn" data-key="${esc(d.key)}"><span>${esc(d.label)}: ${esc(d.items.map((i) => i.name).join(', '))}<br><small>${esc(d.from || 'Saved quote')} · ${d.prep + d.cook} hrs</small></span><b>${money(d.items.reduce((s, i) => s + scaled(i.perPortion, ''), 0))}</b></button>`).join('');
+    $('#dlgDays').showModal();
+  };
+  $('#pastDays').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-key]'); if (!b) return;
+    addPastDay(b.dataset.key); $('#dlgDays').close();
   });
   $('#addDay').onclick = () => { q.days.push(blankDay(q.days.length + 1)); renderDays(); refresh(); };
 
@@ -490,7 +563,7 @@
     list.innerHTML = '<p class="hint">Loading…</p>';
     try {
       const r = await api('listQuotes');
-      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button>`).join('') : '<p class="hint">Nothing saved yet.</p>';
+      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<div class="saved-row"><button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button><button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button></div>`).join('') : '<p class="hint">Nothing saved yet.</p>';
     } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
   };
   $('#savedList').addEventListener('click', async (e) => {
@@ -498,7 +571,11 @@
     try {
       const r = await api('getQuote', { id: b.dataset.id });
       q = migrate(r.quote);
-      $('#dlgSaved').close(); fillForm(); loadPhotos();
+      if (b.hasAttribute('data-copy')) {
+        // Same menu, costs and photos; a fresh quote for a new client.
+        Object.assign(q, { id: uid(), number: '', date: today(), client: { name: '', email: '' }, invoices: [] });
+      }
+      $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
     } catch (err) { $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`); }
   });
 
@@ -523,6 +600,6 @@
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
-  renderBrand(); fillForm();
+  renderBrand(); fillForm(); loadLibrary();
   if (settings.url) loadPhotos();
 })();

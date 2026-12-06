@@ -26,6 +26,18 @@ creates invoices there.
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
 - Per meal / person / day / week figures divide the pre-tax subtotal.
 
+## Reusing past work
+
+Once the sheet is connected, dishes and days from saved quotes can be reused:
+
+- Typing a dish name suggests past dishes. Picking one fills its description,
+  portion size and grocery cost. Cost is carried per portion and multiplied by
+  this quote's portions; the most recent version of a dish wins.
+- "Add a day from a past quote" brings in a whole day: dishes scaled the same
+  way, hours unchanged.
+- In Saved quotes, "Copy as new" starts a new quote from an old one with the
+  client cleared.
+
 ## Connect the Google Sheet (once, about 5 minutes)
 
 Use the "Watanabe Kitchen — Quotes & Invoices" spreadsheet.

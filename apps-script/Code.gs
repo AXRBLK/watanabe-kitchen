@@ -120,6 +120,25 @@ const ACTIONS = {
     return { quotes: quotes };
   },
 
+  /** Every saved quote, newest first, so the app can offer past dishes, days and menus for reuse. */
+  library: function () {
+    const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
+    const last = sh.getLastRow();
+    if (last < 2) return { quotes: [] };
+    const rows = sh.getRange(2, 1, last - 1, QUOTE_HEADERS.length).getValues();
+    const quotes = [];
+    rows.forEach(function (r) {
+      if (!r[0]) return;
+      try {
+        const quote = JSON.parse(String(r[QUOTE_HEADERS.length - 1]));
+        quote.number = String(r[1]);
+        quotes.push({ saved: r[2] instanceof Date ? r[2].getTime() : 0, quote: quote });
+      } catch (e) { /* skip a row whose data cell was edited by hand */ }
+    });
+    quotes.sort(function (a, b) { return b.saved - a.saved; });
+    return { quotes: quotes.slice(0, 200) };
+  },
+
   getQuote: function (req) {
     const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
     const row = findRow_(sh, 1, req.id);
