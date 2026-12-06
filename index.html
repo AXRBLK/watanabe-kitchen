@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Quote builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <div class="brand" id="brand"></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab on" data-view="build" role="tab">Build</button>
+      <button class="tab" data-view="preview" role="tab">Preview</button>
+    </nav>
+    <div class="top-actions">
+      <button class="link" id="btnNew">New quote</button>
+      <button class="link" id="btnSaved">Saved quotes</button>
+      <button class="link" id="btnSettings">Settings</button>
+    </div>
+  </header>
+
+  <main class="grid" id="buildView">
+    <form class="form" id="form" autocomplete="off" onsubmit="return false">
+
+      <section>
+        <h2>who &amp; when</h2>
+        <div class="row two">
+          <label>Client name <input type="text" data-k="client.name" placeholder="The Tanaka family"></label>
+          <label>Client email <input type="email" data-k="client.email" placeholder="optional"></label>
+        </div>
+        <label>What you're quoting <input type="text" data-k="title" placeholder="Postpartum meals, two weeks"></label>
+        <div class="row two">
+          <label>Quote date <input type="date" data-k="date"></label>
+          <label>Quote is good for <span class="unit"><input type="number" min="0" step="1" data-k="validDays"><i>days</i></span></label>
+        </div>
+        <label>A note to the client <textarea rows="3" data-k="intro" placeholder="Shown under the title on the PDF"></textarea></label>
+      </section>
+
+      <section>
+        <h2>how many</h2>
+        <div class="row four">
+          <label>People <input type="number" min="0" step="1" data-k="people"></label>
+          <label>Meals per person, per day <input type="number" min="0" step="1" data-k="mealsPerDay"></label>
+          <label>Service days per week <input type="number" min="0" step="1" data-k="daysPerWeek"></label>
+          <label>Weeks <input type="number" min="0" step="1" data-k="weeks"></label>
+        </div>
+        <p class="hint" id="servingsHint"></p>
+        <p class="hint">For a single dinner or event, set days and weeks to 1.</p>
+      </section>
+
+      <section>
+        <h2>the menu</h2>
+        <label class="check"><input type="checkbox" data-k="detail"> Cost each dish separately (groceries and hours per dish, gives a la carte prices)</label>
+        <div id="items"></div>
+        <button type="button" class="ghost" id="addItem">+ Add a dish</button>
+      </section>
+
+      <section>
+        <h2>costs</h2>
+        <label>The grocery cost and hours I'm entering cover
+          <select data-k="costScope">
+            <option value="engagement">the whole job</option>
+            <option value="week">one week (multiply by weeks)</option>
+            <option value="day">one service day (multiply by days)</option>
+          </select>
+        </label>
+        <div id="totalsInputs" class="row three">
+          <label>Anticipated groceries <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-k="groceries"></span></label>
+          <label>Prep time <span class="unit"><input type="number" min="0" step="0.25" data-k="prepHours"><i>hrs</i></span></label>
+          <label>Cooking time <span class="unit"><input type="number" min="0" step="0.25" data-k="cookHours"><i>hrs</i></span></label>
+        </div>
+        <p class="hint" id="detailHint" hidden>Groceries and hours are being added up from the dishes above.</p>
+        <label class="narrow">Your hourly rate <span class="unit"><b>$</b><input type="number" min="0" step="1" data-k="rate"><i>/ hr</i></span></label>
+      </section>
+
+      <section>
+        <h2>materials &amp; rentals</h2>
+        <p class="hint">Whole-job amounts, passed to the client at cost.</p>
+        <div id="extras"></div>
+        <button type="button" class="ghost" id="addExtra">+ Add a line</button>
+      </section>
+
+      <section>
+        <h2>your margin</h2>
+        <div class="row two">
+          <label>Markup on your labor <span class="unit"><input type="number" min="0" step="1" data-k="markupPct"><i>%</i></span></label>
+          <label>Sales tax <span class="unit"><input type="number" min="0" step="0.01" data-k="taxPct"><i>%</i></span></label>
+        </div>
+        <p class="hint">Markup is on cost: $1,000 of labor at 20% becomes a $1,200 service fee. Groceries, materials and rentals are not marked up.</p>
+        <div class="checks" id="taxOn">
+          <span>Tax applies to:</span>
+          <label class="check"><input type="checkbox" data-k="taxOn.service"> service fee</label>
+          <label class="check"><input type="checkbox" data-k="taxOn.groceries"> groceries</label>
+          <label class="check"><input type="checkbox" data-k="taxOn.extras"> materials &amp; rentals</label>
+        </div>
+      </section>
+
+      <section>
+        <h2>photos</h2>
+        <div class="drop" id="drop" tabindex="0">
+          <p>Drop food photos here, or <u>choose files</u></p>
+          <p class="hint">The first photo is the cover. JPG or PNG.</p>
+          <input type="file" id="file" accept="image/*" multiple hidden>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+      </section>
+
+      <section>
+        <h2>on the pdf</h2>
+        <div class="row two">
+          <label>Headline price
+            <select data-k="headline">
+              <option value="total">Total for the job</option>
+              <option value="week">Per week</option>
+              <option value="day">Per service day</option>
+              <option value="person">Per person</option>
+              <option value="meal">Per meal</option>
+            </select>
+          </label>
+          <label>Paper
+            <select data-k="theme">
+              <option value="dark">Olive (for screens and email)</option>
+              <option value="light">Cream (saves ink when printed)</option>
+            </select>
+          </label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" data-k="showBreakdown"> Show the client the breakdown (service fee, groceries, rentals)</label>
+          <label class="check"><input type="checkbox" data-k="showItemPrices"> Show a price next to each dish (needs per-dish costing)</label>
+        </div>
+        <label>Terms or closing note <textarea rows="3" data-k="notes" placeholder="Deposit, cancellation, dietary notes"></textarea></label>
+      </section>
+    </form>
+
+    <aside class="summary" id="summary" aria-live="polite"></aside>
+  </main>
+
+  <div class="preview-wrap" id="previewView" hidden>
+    <p class="hint center">This is what the PDF will look like. Use Export PDF, then choose "Save as PDF".</p>
+  </div>
+</div>
+
+<!-- The printable document. On screen it sits inside the Preview tab; in print it is the only thing shown. -->
+<div id="doc" class="doc"></div>
+
+<dialog id="dlgSettings">
+  <form method="dialog" class="dlg">
+    <h2>settings</h2>
+    <div class="row two">
+      <label>Business name <input type="text" data-s="business"></label>
+      <label>Tagline <input type="text" data-s="tagline"></label>
+    </div>
+    <div class="row two">
+      <label>Contact email <input type="email" data-s="email"></label>
+      <label>Instagram <input type="text" data-s="instagram"></label>
+    </div>
+    <label>Logo (shown on the PDF; a cream or white PNG works best on olive)
+      <input type="file" id="logoFile" accept="image/*">
+    </label>
+    <div class="row two">
+      <label>Default hourly rate <span class="unit"><b>$</b><input type="number" min="0" data-s="rate"></span></label>
+      <label>Default markup <span class="unit"><input type="number" min="0" data-s="markupPct"><i>%</i></span></label>
+    </div>
+    <label>Payment instructions (printed on invoices) <textarea rows="2" data-s="payment"></textarea></label>
+    <h3>Google Sheet connection</h3>
+    <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+    <label>Access key <input type="password" data-s="key"></label>
+    <p class="hint">Both come from the one-time Apps Script setup (see README). They are kept in this browser only.</p>
+    <p class="status" id="settingsStatus"></p>
+    <div class="dlg-actions">
+      <button type="button" class="ghost" id="btnTest">Test connection</button>
+      <button class="pill" value="ok">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgSaved">
+  <form method="dialog" class="dlg">
+    <h2>saved quotes</h2>
+    <div id="savedList" class="saved-list"></div>
+    <div class="dlg-actions"><button class="pill" value="close">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgInvoice">
+  <form method="dialog" class="dlg">
+    <h2>create invoice</h2>
+    <p id="invoiceBlurb"></p>
+    <div class="row two">
+      <label>Invoice date <input type="date" id="invDate"></label>
+      <label>Payment due in <span class="unit"><input type="number" min="0" step="1" id="invTerms" value="14"><i>days</i></span></label>
+    </div>
+    <p class="status" id="invoiceStatus"></p>
+    <div class="dlg-actions">
+      <button class="ghost" value="cancel">Cancel</button>
+      <button type="button" class="pill" id="btnInvoiceGo">Create invoice</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

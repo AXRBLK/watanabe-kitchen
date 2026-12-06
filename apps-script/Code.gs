@@ -1,0 +1,299 @@
+/**
+ * Watanabe Kitchen quote builder: Google Sheet backend.
+ *
+ * Lives inside the "Quotes & Invoices" spreadsheet (Extensions > Apps Script).
+ * One-time setup: run setup(), then Deploy > New deployment > Web app,
+ * "Execute as: Me", "Who has access: Anyone". See the README for each step.
+ *
+ * The web app accepts POSTs from the quote builder. Every request must carry
+ * the access key that setup() generates; without it nothing is read or written.
+ */
+
+const QUOTES_TAB = 'Quotes';
+const INVOICES_TAB = 'Invoices';
+const PHOTO_FOLDER_NAME = 'Watanabe Kitchen quote photos';
+const OLIVE = '#2f301f';
+const CREAM = '#ece8df';
+
+const QUOTE_HEADERS = [
+  'Quote ID', 'Quote #', 'Last saved', 'Quote date', 'Client', 'Client email', 'Title',
+  'People', 'Meals / person / day', 'Days / week', 'Weeks', 'Total meals',
+  'Hours', 'Hourly rate', 'Labor', 'Markup %', 'Markup $', 'Service fee',
+  'Groceries (at cost)', 'Materials & rentals (at cost)', 'Subtotal', 'Tax', 'Total',
+  'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices', 'Data (do not edit)',
+];
+const INVOICE_HEADERS = [
+  'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
+  'Service fee', 'Groceries', 'Materials & rentals', 'Subtotal', 'Tax', 'Total',
+  'Status', 'Paid on', 'Invoice tab',
+];
+
+/** Run once from the Apps Script editor. Creates the tabs and the access key. */
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  tab_(ss, QUOTES_TAB, QUOTE_HEADERS);
+  tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
+  photoFolder_();
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty('ACCESS_KEY');
+  if (!key) {
+    key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    props.setProperty('ACCESS_KEY', key);
+  }
+  Logger.log('Access key (paste into the quote builder Settings): ' + key);
+  return key;
+}
+
+/** Run this to replace the access key, e.g. if the old one was shared by mistake. */
+function resetAccessKey() {
+  PropertiesService.getScriptProperties().deleteProperty('ACCESS_KEY');
+  return setup();
+}
+
+function doGet() {
+  return json_({ ok: true, message: 'Quote builder backend is running. It only accepts POST requests from the app.' });
+}
+
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    const key = PropertiesService.getScriptProperties().getProperty('ACCESS_KEY');
+    if (!key) throw new Error('Run setup() in the Apps Script editor first.');
+    if (req.key !== key) throw new Error('Wrong access key. Check Settings in the quote builder.');
+    const fn = ACTIONS[req.action];
+    if (!fn) throw new Error('Unknown action: ' + req.action);
+    out = fn(req) || {};
+    out.ok = true;
+  } catch (err) {
+    out = { ok: false, error: String((err && err.message) || err) };
+  }
+  return json_(out);
+}
+
+const ACTIONS = {
+  ping: function () {
+    return { sheetName: SpreadsheetApp.getActiveSpreadsheet().getName() };
+  },
+
+  saveQuote: function (req) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const sh = tab_(ss, QUOTES_TAB, QUOTE_HEADERS);
+      const q = req.quote, s = req.summary;
+      if (!q || !q.id) throw new Error('Quote is missing its id.');
+      let row = findRow_(sh, 1, q.id);
+      if (!q.number) q.number = row ? String(sh.getRange(row, 2).getValue()) : nextNumber_(sh, 2, 'Q-');
+      if (!row) row = sh.getLastRow() + 1;
+      const client = q.client || {};
+      sh.getRange(row, 1, 1, QUOTE_HEADERS.length).setValues([[
+        q.id, q.number, new Date(), txt_(q.date), txt_(client.name), txt_(client.email), txt_(q.title),
+        n_(q.people), n_(q.mealsPerDay), n_(q.daysPerWeek), n_(q.weeks), n_(s.servings),
+        n_(s.hours), n_(s.rate), n_(s.labor), n_(s.markupPct), n_(s.markup), n_(s.service),
+        n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
+        n_(s.perMeal), n_(s.perPerson), n_(s.perDay), n_(s.perWeek), txt_(s.menu),
+        txt_((q.invoices || []).join(', ')), "'" + JSON.stringify(q),
+      ]]);
+      return { number: q.number, sheetUrl: ss.getUrl() + '#gid=' + sh.getSheetId() };
+    } finally {
+      lock.releaseLock();
+    }
+  },
+
+  listQuotes: function () {
+    const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
+    const last = sh.getLastRow();
+    if (last < 2) return { quotes: [] };
+    const rows = sh.getRange(2, 1, last - 1, 23).getValues();
+    const tz = Session.getScriptTimeZone();
+    const quotes = rows.filter(function (r) { return r[0]; }).map(function (r) {
+      return {
+        id: String(r[0]), number: String(r[1]),
+        saved: r[2] instanceof Date ? r[2].getTime() : 0,
+        date: r[3] instanceof Date ? Utilities.formatDate(r[3], tz, 'yyyy-MM-dd') : String(r[3]),
+        client: String(r[4]), title: String(r[6]), total: Number(r[22]) || 0,
+      };
+    });
+    quotes.sort(function (a, b) { return b.saved - a.saved; });
+    return { quotes: quotes };
+  },
+
+  getQuote: function (req) {
+    const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
+    const row = findRow_(sh, 1, req.id);
+    if (!row) throw new Error('That quote is no longer in the sheet.');
+    const quote = JSON.parse(String(sh.getRange(row, QUOTE_HEADERS.length).getValue()));
+    quote.number = String(sh.getRange(row, 2).getValue());
+    return { quote: quote };
+  },
+
+  uploadPhoto: function (req) {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(req.dataUrl || '');
+    if (!m) throw new Error('Photo must be a JPG, PNG or WebP image.');
+    const name = String(req.name || 'photo.jpg').replace(/[^\w.\-]/g, '_');
+    const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name);
+    const file = photoFolder_().createFile(blob);
+    return { id: file.getId() };
+  },
+
+  getPhoto: function (req) {
+    const folder = photoFolder_();
+    const file = DriveApp.getFileById(String(req.id));
+    // Only hand back files that live in the quote photos folder.
+    let inFolder = false;
+    const parents = file.getParents();
+    while (parents.hasNext()) if (parents.next().getId() === folder.getId()) inFolder = true;
+    if (!inFolder) throw new Error('That file is not a quote photo.');
+    const blob = file.getBlob();
+    return { dataUrl: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
+  },
+
+  createInvoice: function (req) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const log = tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
+      const q = req.quote || {}, s = req.summary || {}, biz = req.business || {};
+      const client = q.client || {};
+      const number = nextNumber_(log, 1, 'INV-');
+      const issued = parseDate_(req.invoiceDate) || new Date();
+      const due = new Date(issued.getTime());
+      due.setDate(due.getDate() + (parseInt(req.termsDays, 10) || 0));
+
+      const lines = [['Chef service: menu planning, shopping, prep and cooking', n_(s.service)]];
+      if (n_(s.groceries) > 0) lines.push(['Groceries, at cost', n_(s.groceries)]);
+      (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label) + ', at cost', n_(x.amount)]); });
+
+      const sh = ss.insertSheet(number, ss.getNumSheets());
+      sh.setHiddenGridlines(true);
+      sh.setColumnWidth(1, 460);
+      sh.setColumnWidth(2, 160);
+      const rows = [
+        [txt_(biz.name || 'Watanabe Kitchen'), ''],
+        [txt_(biz.email), ''],
+        ['', ''],
+        ['INVOICE', number],
+        ['Invoice date', issued],
+        ['Payment due', due],
+        ['Quote reference', txt_(q.number)],
+        ['', ''],
+        ['Bill to', ''],
+        [txt_(client.name), ''],
+        [txt_(client.email), ''],
+        [txt_(q.title), ''],
+        ['', ''],
+        ['Description', 'Amount'],
+      ];
+      const firstLine = rows.length + 1;
+      lines.forEach(function (l) { rows.push(l); });
+      const lastLine = rows.length;
+      rows.push(['Subtotal', '=SUM(B' + firstLine + ':B' + lastLine + ')']);
+      const subRow = rows.length;
+      rows.push(['Sales tax' + (n_(s.taxPct) ? ' (' + n_(s.taxPct) + '%)' : ''), n_(s.tax)]);
+      rows.push(['Total due', '=B' + subRow + '+B' + (subRow + 1)]);
+      const totalRow = rows.length;
+      rows.push(['', '']);
+      if (biz.payment) rows.push([txt_(biz.payment), '']);
+      rows.push(['Thank you. いただきます!', '']);
+
+      sh.getRange(1, 1, rows.length, 2).setValues(rows).setFontFamily('Georgia').setFontSize(11).setVerticalAlignment('middle').setWrap(true);
+      sh.getRange(1, 1, 1, 2).merge().setFontSize(22).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+      sh.getRange(2, 1, 1, 2).merge().setBackground(OLIVE).setFontColor(CREAM);
+      sh.setRowHeight(1, 54);
+      sh.getRange(4, 1, 1, 2).setFontSize(16).setFontWeight('bold');
+      sh.getRange(4, 2, 4, 1).setHorizontalAlignment('right');
+      sh.getRange(5, 2, 2, 1).setNumberFormat('mmmm d, yyyy');
+      sh.getRange(9, 1).setFontWeight('bold');
+      sh.getRange(14, 1, 1, 2).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+      sh.getRange(14, 2, totalRow - 13, 1).setHorizontalAlignment('right');
+      sh.getRange(firstLine, 2, totalRow - firstLine + 1, 1).setNumberFormat('$#,##0.00');
+      sh.getRange(firstLine, 1, lastLine - firstLine + 1, 2).setBorder(null, null, true, null, null, true, '#b9b6a8', SpreadsheetApp.BorderStyle.SOLID);
+      sh.getRange(totalRow, 1, 1, 2).setFontSize(14).setFontWeight('bold').setBorder(true, null, true, null, null, null, OLIVE, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+      sh.getRange(totalRow + 1, 1, rows.length - totalRow, 1).setFontStyle('italic');
+      if (sh.getMaxColumns() > 2) sh.deleteColumns(3, sh.getMaxColumns() - 2);
+      if (sh.getMaxRows() > rows.length + 3) sh.deleteRows(rows.length + 4, sh.getMaxRows() - rows.length - 3);
+
+      const url = ss.getUrl() + '#gid=' + sh.getSheetId();
+      const r = log.getLastRow() + 1;
+      log.getRange(r, 1, 1, INVOICE_HEADERS.length).setValues([[
+        number, issued, due, txt_(client.name), txt_(client.email), txt_(q.number), txt_(q.id),
+        n_(s.service), n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
+        'Unpaid', '', '=HYPERLINK("#gid=' + sh.getSheetId() + '","' + number + '")',
+      ]]);
+      log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Unpaid', 'Paid', 'Void'], true).build());
+      return { number: number, url: url };
+    } finally {
+      lock.releaseLock();
+    }
+  },
+};
+
+/* ---------- helpers ---------- */
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function tab_(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+    sh.setFrozenRows(1);
+    const moneyCols = name === QUOTES_TAB ? [14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : [8, 9, 10, 11, 12, 13];
+    moneyCols.forEach(function (c) { sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00'); });
+    if (name === QUOTES_TAB) sh.hideColumns(headers.length);
+    if (name === INVOICES_TAB) sh.getRange(2, 2, sh.getMaxRows() - 1, 2).setNumberFormat('yyyy-mm-dd');
+  }
+  return sh;
+}
+
+function findRow_(sh, col, value) {
+  const last = sh.getLastRow();
+  if (last < 2) return 0;
+  const vals = sh.getRange(2, col, last - 1, 1).getValues();
+  for (let i = 0; i < vals.length; i++) if (String(vals[i][0]) === String(value)) return i + 2;
+  return 0;
+}
+
+function nextNumber_(sh, col, prefix) {
+  const last = sh.getLastRow();
+  let max = 0;
+  if (last >= 2) {
+    sh.getRange(2, col, last - 1, 1).getValues().forEach(function (r) {
+      const m = new RegExp('^' + prefix + '(\\d+)$').exec(String(r[0]));
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    });
+  }
+  return prefix + ('0000' + (max + 1)).slice(-4);
+}
+
+function photoFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PHOTO_FOLDER_ID');
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { /* folder was deleted; make a new one */ }
+  }
+  const folder = DriveApp.createFolder(PHOTO_FOLDER_NAME);
+  props.setProperty('PHOTO_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function parseDate_(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+
+function n_(v) {
+  const n = Number(v);
+  return isFinite(n) ? n : 0;
+}
+
+/** Text typed in the app is stored as text, never as a formula. */
+function txt_(v) {
+  const s = v == null ? '' : String(v);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}

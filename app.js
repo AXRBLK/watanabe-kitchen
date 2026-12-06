@@ -1,0 +1,438 @@
+/* Quote builder UI. Pricing math lives in calc.js; the Google Sheet side lives in apps-script/Code.gs. */
+(function () {
+  'use strict';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0);
+  const moneyShort = (n) => (Math.abs((n || 0) % 1) < 0.005 ? money(n).replace(/\.00$/, '') : money(n));
+  const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const niceDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }); };
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+
+  const LS_SETTINGS = 'wk.settings.v1';
+  const LS_DRAFT = 'wk.draft.v1';
+  const MAX_PHOTOS = 7;
+
+  const defaultSettings = {
+    business: 'Watanabe Kitchen',
+    tagline: 'home cooked japanese meals for those you call family.',
+    email: 'hellowatanabekitchen@gmail.com',
+    instagram: '@watanabe_kitchen',
+    logo: '',
+    rate: 75,
+    markupPct: 20,
+    payment: '',
+    url: '',
+    key: '',
+  };
+
+  let settings = Object.assign({}, defaultSettings, readJSON(LS_SETTINGS) || {});
+  let q = readJSON(LS_DRAFT) || blankQuote();
+  q = Object.assign(blankQuote(), q);
+
+  function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+  function blankQuote() {
+    return {
+      id: uid(), number: '', date: today(), validDays: 14,
+      client: { name: '', email: '' }, title: '', intro: '',
+      people: 2, mealsPerDay: 3, daysPerWeek: 5, weeks: 1,
+      costScope: 'engagement', detail: false,
+      groceries: 0, prepHours: 0, cookHours: 0,
+      items: [{ id: uid(), name: '', desc: '', groceries: 0, prep: 0, cook: 0 }],
+      rate: settings ? settings.rate : 75,
+      extras: [],
+      markupPct: settings ? settings.markupPct : 20,
+      taxPct: 0, taxOn: { service: true, groceries: false, extras: false },
+      headline: 'total', theme: 'dark', showBreakdown: true, showItemPrices: false,
+      photos: [], notes: '', invoices: [],
+    };
+  }
+
+  /* ---------- state binding ---------- */
+  function getPath(o, path) { return path.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
+  function setPath(o, path, v) { const ks = path.split('.'); const last = ks.pop(); ks.reduce((a, k) => (a[k] = a[k] || {}), o)[last] = v; }
+  function readInput(el) {
+    if (el.type === 'checkbox') return el.checked;
+    if (el.type === 'number') return el.value === '' ? 0 : parseFloat(el.value);
+    return el.value;
+  }
+  function fillInput(el, v) {
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (el.type === 'number') el.value = v === 0 || v == null ? '' : v;
+    else el.value = v == null ? '' : v;
+  }
+  function fillForm() {
+    $$('#form [data-k]').forEach((el) => fillInput(el, getPath(q, el.dataset.k)));
+    renderItems(); renderExtras(); renderThumbs(); refresh();
+  }
+
+  /* ---------- repeating rows ---------- */
+  function renderItems() {
+    $('#items').innerHTML = q.items.map((it, i) => `
+      <div class="item" data-id="${esc(it.id)}">
+        <div class="head">
+          <label>Dish ${i + 1} <input type="text" data-f="name" value="${esc(it.name)}" placeholder="Miso-braised short rib"></label>
+          <button type="button" class="x" data-del title="Remove dish" aria-label="Remove dish">&times;</button>
+        </div>
+        <label>Description <textarea rows="2" data-f="desc" placeholder="What the client reads on the menu">${esc(it.desc)}</textarea></label>
+        <div class="costs row three">
+          <label>Groceries <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="groceries" value="${it.groceries || ''}"></span></label>
+          <label>Prep <span class="unit"><input type="number" min="0" step="0.25" data-f="prep" value="${it.prep || ''}"><i>hrs</i></span></label>
+          <label>Cooking <span class="unit"><input type="number" min="0" step="0.25" data-f="cook" value="${it.cook || ''}"><i>hrs</i></span></label>
+        </div>
+      </div>`).join('');
+  }
+  function renderExtras() {
+    $('#extras').innerHTML = q.extras.map((x) => `
+      <div class="extra" data-id="${esc(x.id)}">
+        <label>What it is <input type="text" data-f="label" value="${esc(x.label)}" placeholder="Table linens rental"></label>
+        <label>Cost <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="amount" value="${x.amount || ''}"></span></label>
+        <button type="button" class="x" data-del title="Remove line" aria-label="Remove line">&times;</button>
+      </div>`).join('');
+  }
+  function wireList(rootSel, listKey) {
+    const root = $(rootSel);
+    root.addEventListener('input', (e) => {
+      const row = e.target.closest('[data-id]'); const f = e.target.dataset.f;
+      if (!row || !f) return;
+      const obj = q[listKey].find((o) => o.id === row.dataset.id);
+      if (obj) { obj[f] = readInput(e.target); refresh(); }
+    });
+    root.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-del]')) return;
+      const row = e.target.closest('[data-id]');
+      q[listKey] = q[listKey].filter((o) => o.id !== row.dataset.id);
+      listKey === 'items' ? renderItems() : renderExtras();
+      refresh();
+    });
+  }
+
+  /* ---------- photos ---------- */
+  async function addFiles(files) {
+    for (const f of Array.from(files)) {
+      if (q.photos.length >= MAX_PHOTOS) { say(`Up to ${MAX_PHOTOS} photos per quote.`, true); break; }
+      if (!/^image\//.test(f.type)) continue;
+      try {
+        const dataUrl = await shrink(f, 1600);
+        q.photos.push({ id: uid(), dataUrl, driveId: '', caption: '' });
+      } catch (err) {
+        say(`Couldn't read ${f.name}. iPhone HEIC photos need converting to JPG first.`, true);
+      }
+    }
+    renderThumbs(); refresh();
+  }
+  function shrink(file, max) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file); const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+      img.src = url;
+    });
+  }
+  function renderThumbs() {
+    $('#thumbs').innerHTML = q.photos.map((p, i) => `
+      <div class="thumb" data-id="${esc(p.id)}">
+        ${p.dataUrl ? `<img src="${p.dataUrl}" alt="">` : '<div class="ph"></div>'}
+        <input type="text" data-f="caption" value="${esc(p.caption)}" placeholder="Caption (optional)">
+        <div class="bar">
+          ${i === 0 ? '<span class="tag">Cover</span>' : '<button type="button" data-cover>Make cover</button>'}
+          <button type="button" data-del>Remove</button>
+        </div>
+      </div>`).join('');
+  }
+
+  /* ---------- summary + document ---------- */
+  const VIEW_LABEL = { total: 'Total', week: 'Per week', day: 'Per service day', person: 'Per person', meal: 'Per meal' };
+  const PER = { total: '', week: 'per week', day: 'per day', person: 'per person', meal: 'per meal' };
+
+  function basisText(c) {
+    const bits = [plural(c.people, 'person', 'people'), `${plural(c.mealsPerDay, 'meal')} a day`];
+    if (c.serviceDays > 1) bits.push(c.weeks > 1 ? `${plural(c.daysPerWeek, 'day')} a week` : plural(c.daysPerWeek, 'day'));
+    if (c.weeks > 1) bits.push(plural(c.weeks, 'week'));
+    return bits.join(' · ');
+  }
+
+  function renderSummary(c) {
+    const taxNote = c.tax > 0 ? ' before tax' : '';
+    const views = ['meal', 'person', 'day', 'week'].map((k) => `<div class="${q.headline === k ? 'on' : ''}"><span>${VIEW_LABEL[k]}</span><b>${money(c.views[k])}</b></div>`).join('');
+    const alacarte = q.detail && c.itemPrices.some((i) => i.price > 0)
+      ? `<h3>A la carte</h3><div class="alacarte">${c.itemPrices.map((i, n) => `<div><span>${esc(i.name || 'Dish ' + (n + 1))}</span><b>${money(i.price)}</b></div>`).join('')}</div>` : '';
+    const connected = !!settings.url;
+    $('#summary').innerHTML = `
+      <h2>the quote</h2>
+      <div class="big">${moneyShort(c.total)}</div>
+      <p class="hint">${esc(basisText(c))} · ${plural(c.servings, 'meal')} in all</p>
+      <div class="lines">
+        <div><span>Service fee</span><b>${money(c.service)}</b></div>
+        <div class="sub"><span>${c.hours} hrs × ${money(c.rate)}</span><span>${money(c.labor)}</span></div>
+        <div class="sub"><span>Markup ${c.markupPct}%</span><span>${money(c.markup)}</span></div>
+        <div><span>Groceries, at cost</span><b>${money(c.groceries)}</b></div>
+        <div><span>Materials &amp; rentals, at cost</span><b>${money(c.extras)}</b></div>
+        ${c.tax > 0 ? `<div><span>Subtotal</span><b>${money(c.subtotal)}</b></div><div><span>Tax ${c.taxPct}%</span><b>${money(c.tax)}</b></div>` : ''}
+        <div><span>Client pays</span><b>${money(c.total)}</b></div>
+      </div>
+      <h3>Same job, other ways to price it${taxNote}</h3>
+      <div class="views">${views}</div>
+      ${alacarte}
+      <p class="take">You keep <b>${money(c.service)}</b> for ${c.hours} hours, which is <b>${money(c.effectiveHourly)}</b> an hour.</p>
+      <div class="actions">
+        <button type="button" class="pill" id="btnPdf">Export PDF</button>
+        <button type="button" class="ghost" id="btnSave" ${connected ? '' : 'disabled'}>Save to Google Sheet</button>
+        <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
+      </div>
+      ${connected ? '' : '<p class="hint">Connect the Google Sheet in Settings to save quotes and create invoices.</p>'}
+      ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? ' · invoiced: ' + q.invoices.map(esc).join(', ') : ''}</p>` : ''}
+      <p class="status" id="status"></p>`;
+  }
+
+  function renderDoc(c) {
+    const doc = $('#doc');
+    doc.className = 'doc' + (q.theme === 'light' ? ' light' : '');
+    document.documentElement.classList.toggle('paper-light', q.theme === 'light');
+    document.body.classList.toggle('paper-light', q.theme === 'light');
+    const shown = q.photos.filter((p) => p.dataUrl);
+    const hero = shown[0]; const rest = shown.slice(1);
+    const items = q.items.filter((i) => (i.name || '').trim() || (i.desc || '').trim());
+    const priceOf = (id) => (c.itemPrices.find((p) => p.id === id) || {}).price || 0;
+    const showPrices = q.showItemPrices && q.detail;
+    const k = q.headline;
+    const meta = [q.client.name && 'Prepared for ' + q.client.name, niceDate(q.date), q.number && 'Quote ' + q.number].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+    const valid = q.validDays > 0 ? `This quote is good for ${plural(q.validDays, 'day')}.` : '';
+    const extrasLines = q.extras.filter((x) => x.amount > 0).map((x) => `<div><span>${esc(x.label || 'Materials & rentals')}</span><span>${money(x.amount)}</span></div>`).join('');
+    const breakdown = q.showBreakdown ? `
+        <div><span>Chef service: menu planning, shopping, prep and cooking</span><span>${money(c.service)}</span></div>
+        ${c.groceries > 0 ? `<div><span>Groceries, estimated and billed at cost</span><span>${money(c.groceries)}</span></div>` : ''}
+        ${extrasLines}` : '';
+    const lines = (breakdown || c.tax > 0 || k !== 'total') ? `
+      <div class="d-lines">
+        ${breakdown}
+        ${c.tax > 0 ? `<div><span>Subtotal</span><span>${money(c.subtotal)}</span></div><div><span>Sales tax ${c.taxPct}%</span><span>${money(c.tax)}</span></div>` : ''}
+        <div class="tot"><span>Total</span><span>${money(c.total)}</span></div>
+      </div>` : '';
+
+    doc.innerHTML = `
+    <table class="doc-frame">
+      <thead><tr><td><div class="pad"></div></td></tr></thead>
+      <tfoot><tr><td><div class="pad"></div></td></tr></tfoot>
+      <tbody><tr><td>
+        <div class="d-head">${settings.logo ? `<img src="${settings.logo}" alt="${esc(settings.business)}">` : `<div class="wordmark">${esc(settings.business)}</div>`}</div>
+        <h1 class="d-title">${esc(q.title || 'Your menu')}</h1>
+        ${meta ? `<p class="d-meta">${meta}</p>` : ''}
+        ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
+        ${hero ? `<div class="d-hero"><img src="${hero.dataUrl}" alt=""></div>` : ''}
+        ${items.length ? `<section class="d-sec"><h2>the menu</h2>${items.map((i) => `
+          <div class="d-item"><div><h3>${esc(i.name)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ''}</div>${showPrices && priceOf(i.id) > 0 ? `<div class="p">${money(priceOf(i.id))}</div>` : ''}</div>`).join('')}</section>` : ''}
+        ${rest.length ? `<div class="d-gallery">${rest.map((p) => `<figure><img src="${p.dataUrl}" alt="">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
+        <section class="d-sec">
+          <h2>the price</h2>
+          <div class="d-price">
+            <span class="amt">${moneyShort(c.views[k])}</span>${PER[k] ? `<span class="per">${PER[k]}</span>` : ''}
+            <p class="basis">${esc(basisText(c))}${c.tax > 0 && k !== 'total' ? ' · before tax' : ''}</p>
+          </div>
+          ${lines}
+        </section>
+        ${q.notes || valid ? `<section class="d-sec"><h2>the details</h2><p class="d-notes">${esc([q.notes, valid].filter(Boolean).join('\n\n'))}</p></section>` : ''}
+        <div class="d-foot">
+          <p class="jp">いただきます!</p>
+          ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
+          <p class="sm">${[settings.email, settings.instagram].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</p>
+        </div>
+      </td></tr></tbody>
+    </table>`;
+  }
+
+  function renderBrand() {
+    $('#brand').innerHTML = (settings.logo ? `<img src="${settings.logo}" alt="">` : '') + `<span>${esc(settings.business)}</span><small>quote builder</small>`;
+  }
+
+  let lastCalc = null;
+  function refresh() {
+    const c = (lastCalc = WKCalc.calc(q));
+    $('#form').classList.toggle('detail-on', !!q.detail);
+    $('#totalsInputs').hidden = !!q.detail;
+    $('#detailHint').hidden = !q.detail;
+    $('#servingsHint').textContent = `${plural(c.servings, 'meal')} in all, over ${plural(c.serviceDays, 'service day')}.`;
+    renderSummary(c); renderDoc(c); saveDraft();
+  }
+  function saveDraft() {
+    if (!writeJSON(LS_DRAFT, q)) {
+      // Photos can exceed browser storage; keep the draft without the image data.
+      writeJSON(LS_DRAFT, Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption, dataUrl: '' })) }));
+    }
+  }
+  function say(msg, isErr, html) {
+    const el = $('#status'); if (!el) return;
+    el.className = 'status' + (isErr ? ' err' : '');
+    if (html) el.innerHTML = msg; else el.textContent = msg;
+  }
+
+  /* ---------- Google Sheet (Apps Script web app) ---------- */
+  async function api(action, payload) {
+    if (!settings.url) throw new Error('Add the web app URL in Settings first.');
+    // Sent as text/plain on purpose: it avoids a CORS preflight, which Apps Script cannot answer.
+    const res = await fetch(settings.url, { method: 'POST', body: JSON.stringify(Object.assign({ key: settings.key, action }, payload || {})), redirect: 'follow' });
+    let out;
+    try { out = await res.json(); } catch (e) { throw new Error('The sheet did not answer. Check the web app URL and that it is deployed for "Anyone".'); }
+    if (!out.ok) throw new Error(out.error || 'Something went wrong on the sheet side.');
+    return out;
+  }
+  function summaryForSheet(c) {
+    return {
+      servings: c.servings, serviceDays: c.serviceDays, hours: c.hours, rate: c.rate, labor: c.labor,
+      markupPct: c.markupPct, markup: c.markup, service: c.service, groceries: c.groceries, extras: c.extras,
+      subtotal: c.subtotal, taxPct: c.taxPct, tax: c.tax, total: c.total,
+      perMeal: c.views.meal, perPerson: c.views.person, perDay: c.views.day, perWeek: c.views.week,
+      menu: q.items.map((i) => i.name).filter(Boolean).join('; '),
+      extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & rentals', amount: WKCalc.cents(x.amount) })),
+    };
+  }
+  async function saveToSheet() {
+    const todo = q.photos.filter((p) => p.dataUrl && !p.driveId);
+    for (let i = 0; i < todo.length; i++) {
+      say(`Uploading photo ${i + 1} of ${todo.length}…`);
+      const r = await api('uploadPhoto', { quoteId: q.id, name: `${q.id}-${todo[i].id}.jpg`, dataUrl: todo[i].dataUrl });
+      todo[i].driveId = r.id;
+    }
+    say('Saving quote…');
+    const lean = Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
+    const r = await api('saveQuote', { quote: lean, summary: summaryForSheet(lastCalc) });
+    q.number = r.number;
+    return r;
+  }
+  async function loadPhotos() {
+    for (const p of q.photos) {
+      if (p.dataUrl || !p.driveId) continue;
+      try { p.dataUrl = (await api('getPhoto', { id: p.driveId })).dataUrl; renderThumbs(); refresh(); }
+      catch (e) { say('A photo could not be loaded from Drive: ' + e.message, true); }
+    }
+  }
+
+  /* ---------- events ---------- */
+  $('#form').addEventListener('input', (e) => {
+    const k = e.target.dataset.k; if (!k) return;
+    setPath(q, k, readInput(e.target)); refresh();
+  });
+  wireList('#items', 'items'); wireList('#extras', 'extras');
+  $('#addItem').onclick = () => { q.items.push({ id: uid(), name: '', desc: '', groceries: 0, prep: 0, cook: 0 }); renderItems(); refresh(); };
+  $('#addExtra').onclick = () => { q.extras.push({ id: uid(), label: '', amount: 0 }); renderExtras(); refresh(); };
+
+  const drop = $('#drop'); const file = $('#file');
+  drop.onclick = () => file.click();
+  drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } };
+  file.onchange = () => { addFiles(file.files); file.value = ''; };
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
+  $('#thumbs').addEventListener('input', (e) => {
+    const row = e.target.closest('[data-id]'); const p = row && q.photos.find((o) => o.id === row.dataset.id);
+    if (p && e.target.dataset.f === 'caption') { p.caption = e.target.value; refresh(); }
+  });
+  $('#thumbs').addEventListener('click', (e) => {
+    const row = e.target.closest('[data-id]'); if (!row) return;
+    const i = q.photos.findIndex((o) => o.id === row.dataset.id);
+    if (e.target.closest('[data-del]')) q.photos.splice(i, 1);
+    else if (e.target.closest('[data-cover]')) q.photos.unshift(q.photos.splice(i, 1)[0]);
+    else return;
+    renderThumbs(); refresh();
+  });
+
+  $$('.tab').forEach((t) => (t.onclick = () => {
+    $$('.tab').forEach((x) => x.classList.toggle('on', x === t));
+    const prev = t.dataset.view === 'preview';
+    document.body.classList.toggle('preview', prev);
+    $('#previewView').hidden = !prev;
+    window.scrollTo(0, 0);
+  }));
+
+  // Summary buttons are re-rendered on every change, so listen on the container.
+  $('#summary').addEventListener('click', async (e) => {
+    const id = e.target.id;
+    if (id === 'btnPdf') {
+      const old = document.title;
+      document.title = [settings.business, q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');
+      window.print();
+      document.title = old;
+    } else if (id === 'btnSave') {
+      e.target.disabled = true;
+      try { const r = await saveToSheet(); refresh(); say(`Saved as ${esc(r.number)}. <a href="${esc(r.sheetUrl)}" target="_blank" rel="noopener">Open the sheet</a>`, false, true); }
+      catch (err) { refresh(); say(err.message, true); }
+    } else if (id === 'btnInvoice') {
+      $('#invDate').value = today();
+      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log.` + (q.invoices.length ? ` This quote already has ${q.invoices.join(', ')}; this will create another.` : '');
+      $('#invoiceStatus').textContent = '';
+      $('#dlgInvoice').showModal();
+    }
+  });
+  $('#btnInvoiceGo').onclick = async () => {
+    const st = $('#invoiceStatus'); const btn = $('#btnInvoiceGo');
+    btn.disabled = true; st.className = 'status'; st.textContent = 'Saving quote…';
+    try {
+      await saveToSheet();
+      st.textContent = 'Creating invoice…';
+      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(lastCalc), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, business: { name: settings.business, email: settings.email, payment: settings.payment } });
+      q.invoices.push(r.number);
+      await api('saveQuote', { quote: Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) }), summary: summaryForSheet(lastCalc) });
+      $('#dlgInvoice').close(); refresh();
+      say(`Invoice ${esc(r.number)} created. <a href="${esc(r.url)}" target="_blank" rel="noopener">Open it in the sheet</a>`, false, true);
+    } catch (err) { st.className = 'status err'; st.textContent = err.message; }
+    btn.disabled = false;
+  };
+
+  $('#btnNew').onclick = () => {
+    if (!confirm('Start a new quote? Anything not saved to the sheet will be cleared.')) return;
+    q = blankQuote(); fillForm();
+  };
+
+  $('#btnSaved').onclick = async () => {
+    const list = $('#savedList'); $('#dlgSaved').showModal();
+    if (!settings.url) { list.innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see saved quotes.</p>'; return; }
+    list.innerHTML = '<p class="hint">Loading…</p>';
+    try {
+      const r = await api('listQuotes');
+      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button>`).join('') : '<p class="hint">Nothing saved yet.</p>';
+    } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
+  };
+  $('#savedList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    try {
+      const r = await api('getQuote', { id: b.dataset.id });
+      q = Object.assign(blankQuote(), r.quote);
+      q.photos = (q.photos || []).map((p) => Object.assign({ dataUrl: '' }, p));
+      $('#dlgSaved').close(); fillForm(); loadPhotos();
+    } catch (err) { $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`); }
+  });
+
+  $('#btnSettings').onclick = () => {
+    $$('#dlgSettings [data-s]').forEach((el) => fillInput(el, settings[el.dataset.s]));
+    $('#settingsStatus').textContent = ''; $('#dlgSettings').showModal();
+  };
+  $('#dlgSettings').addEventListener('input', (e) => {
+    const k = e.target.dataset.s; if (!k) return;
+    settings[k] = typeof readInput(e.target) === 'string' ? readInput(e.target).trim() : readInput(e.target);
+    writeJSON(LS_SETTINGS, settings); renderBrand(); refresh();
+  });
+  $('#logoFile').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { settings.logo = r.result; if (!writeJSON(LS_SETTINGS, settings)) $('#settingsStatus').textContent = 'That logo file is too large to keep. Try one under 1 MB.'; renderBrand(); refresh(); };
+    r.readAsDataURL(f);
+  };
+  $('#btnTest').onclick = async () => {
+    const st = $('#settingsStatus'); st.className = 'status'; st.textContent = 'Checking…';
+    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}".`; }
+    catch (err) { st.className = 'status err'; st.textContent = err.message; }
+  };
+
+  renderBrand(); fillForm();
+  if (settings.url) loadPhotos();
+})();
