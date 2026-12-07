@@ -198,6 +198,7 @@
     if (sig === listSig) return; listSig = sig;
     const active = document.activeElement;
     if (!$('#actuals').contains(active)) renderActuals();
+    if (!$('#thumbs').contains(active)) renderThumbs();
   }
 
   /* ---------- schedule: X days, or N weeks on chosen weekdays ---------- */
@@ -532,6 +533,17 @@
       img.src = url;
     });
   }
+  /* Dishes a photo can be linked to: each named dish once, even if it appears on several days. */
+  function photoDishes() {
+    if (q.menuMode === 'seasonal') return [];
+    const seen = new Map();
+    q.days.forEach((d) => orderedDishes(d).forEach((x) => {
+      const name = (x.name || '').trim(); if (!name || seen.has(name.toLowerCase())) return;
+      const meal = mealInList(x.meal);
+      seen.set(name.toLowerCase(), { name, label: meal ? `${name} (${meal})` : name });
+    }));
+    return Array.from(seen.values());
+  }
   /* The default cover (from Settings) is the cover unless she makes one of this quote's photos the cover. */
   const defaultCoverOn = () => !!settings.coverImg && (q.useDefaultCover !== false || !q.photos.some((p) => p.dataUrl || p.driveId));
   function renderThumbs() {
@@ -543,10 +555,12 @@
           ${defaultCoverOn() ? '<span class="tag">Cover</span>' : '<button type="button" data-default-cover>Make cover</button>'}
         </div>
       </div>` : '';
+    const dishes = photoDishes();
     $('#thumbs').innerHTML = dflt + q.photos.map((p, i) => `
       <div class="thumb" data-id="${esc(p.id)}">
         ${p.dataUrl ? `<img src="${p.dataUrl}" alt="">` : '<div class="ph"></div>'}
-        <input type="text" data-f="caption" value="${esc(p.caption)}" placeholder="Caption (optional)">
+        ${dishes.length ? `<select data-f="dish" aria-label="Which dish is this?"><option value="">Which dish is this?</option>${dishes.map((d) => `<option value="${esc(d.name)}"${sameText(d.name, p.dish) ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}${p.dish && !dishes.some((d) => sameText(d.name, p.dish)) ? `<option value="${esc(p.dish)}" selected>${esc(p.dish)} (no longer on the menu)</option>` : ''}</select>` : ''}
+        <input type="text" data-f="caption" value="${esc(p.caption)}" placeholder="${esc(p.dish ? p.dish + ' (caption)' : 'Caption (optional)')}">
         <div class="bar">
           ${i === 0 && !defaultCoverOn() ? '<span class="tag">Cover</span>' : '<button type="button" data-cover>Make cover</button>'}
           <button type="button" data-del>Remove</button>
@@ -734,7 +748,7 @@
         ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
         ${hero ? `<div class="d-hero"><img src="${hero.dataUrl}" alt=""></div>` : ''}
         ${menu}
-        ${rest.length ? `<div class="d-gallery">${rest.map((p) => `<figure><img src="${p.dataUrl}" alt="">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
+        ${rest.length ? `<div class="d-gallery">${rest.map((p) => { const cap = (p.caption || '').trim() || (p.dish || '').trim(); return `<figure><img src="${p.dataUrl}" alt="${esc(cap)}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`; }).join('')}</div>` : ''}
         <section class="d-sec">
           <h2>the price</h2>
           <div class="d-price">
@@ -872,7 +886,7 @@
   function saveDraft() {
     if (!writeJSON(LS_DRAFT, q)) {
       // Photos can exceed browser storage; keep the draft without the image data.
-      writeJSON(LS_DRAFT, Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption, dataUrl: '' })) }));
+      writeJSON(LS_DRAFT, Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption, dish: p.dish || '', dataUrl: '' })) }));
     }
   }
   /* A small spinning P-Chan at the bottom of the screen while the app waits on the sheet. Nested calls are counted. */
@@ -930,7 +944,7 @@
   /* The copy stored in the sheet: no image data, and the day count the sheet's columns expect. */
   function leanQuote() {
     const c = lastCalc || WKCalc.calc(q);
-    return Object.assign({}, q, { daysPerWeek: c.mode === 'weeks' ? c.daysPerWeek : c.serviceDays, weeks: c.mode === 'weeks' ? c.weeks : 1, mealsPerDay: q.meals.length, photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
+    return Object.assign({}, q, { daysPerWeek: c.mode === 'weeks' ? c.daysPerWeek : c.serviceDays, weeks: c.mode === 'weeks' ? c.weeks : 1, mealsPerDay: q.meals.length, photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption, dish: p.dish || '' })) });
   }
   async function saveToSheet() {
     const todo = q.photos.filter((p) => p.dataUrl && !p.driveId);
@@ -1233,6 +1247,12 @@
   $('#thumbs').addEventListener('input', (e) => {
     const row = e.target.closest('[data-id]'); const p = row && q.photos.find((o) => o.id === row.dataset.id);
     if (p && e.target.dataset.f === 'caption') { p.caption = e.target.value; refresh(); }
+    if (p && e.target.dataset.f === 'dish') {
+      p.dish = e.target.value;
+      const cap = e.target.closest('.thumb').querySelector('[data-f="caption"]');
+      cap.placeholder = p.dish ? p.dish + ' (caption)' : 'Caption (optional)';
+      refresh();
+    }
   });
   $('#thumbs').addEventListener('click', (e) => {
     if (e.target.closest('[data-default-cover]')) { q.useDefaultCover = true; renderThumbs(); return refresh(); }

@@ -326,6 +326,7 @@ input[type='radio'] { display: inline-block; width: 16px; height: 16px; margin: 
 .thumb { position: relative; }
 .thumb img, .thumb .ph { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 999px 999px 12px 12px; display: block; background: var(--olive-2); }
 .thumb input { font-size: 13px; padding: 6px 8px; }
+.thumb select { font-size: 13px; padding: 6px 8px; margin-bottom: 6px; }
 .thumb .bar { display: flex; justify-content: space-between; align-items: center; font-family: var(--sans); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 6px; }
 .thumb .bar button { background: none; border: 0; color: var(--cream-dim); cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 2px 0; }
 .thumb .bar button:hover { color: var(--cream); }
