@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206t">
+<link rel="stylesheet" href="styles.css?v=20261206v">
 </head>
 <body>
 
@@ -94,13 +94,15 @@
         <label id="seasonalNoteWrap">A note about the menu, for the client <textarea rows="3" data-k="seasonalNote"></textarea></label>
         <p class="hint" id="rotationHint"></p>
         <p class="hint" id="detailHint">Build each menu day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
-        <div id="days"></div>
-        <div class="day-tools">
+        <div class="day-switch-row">
           <label class="switch" id="applyAllWrap" hidden>
             <input type="checkbox" id="applyAll" role="switch">
             <span class="track" aria-hidden="true"><span class="knob"></span></span>
             <span class="switch-text">Apply to all days</span>
           </label>
+        </div>
+        <div id="days"></div>
+        <div class="day-tools">
           <div class="day-tools-btns">
             <button type="button" class="ghost sm" id="addDay">+ Add custom menu day</button>
             <button type="button" class="ghost sm" id="addPastDay">Copy day from past quote</button>
@@ -336,7 +338,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261206t"></script>
-<script src="app.js?v=20261206t"></script>
+<script src="calc.js?v=20261206v"></script>
+<script src="app.js?v=20261206v"></script>
 </body>
 </html>

@@ -290,7 +290,9 @@ input[type='radio'] { display: inline-block; width: 16px; height: 16px; margin: 
 .spend-banner { border: 1px solid var(--hi); border-radius: 10px; padding: 10px 14px; font-family: var(--sans); font-size: 13px; color: var(--hi); }
 /* menu day tools: switch on the left, buttons on the right */
 .day-tools { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin: 6px 0 8px; }
-.day-tools-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+.day-tools-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.day-switch-row { margin: 4px 0 14px; }
+.day-switch-row:has(> [hidden]) { display: none; }
 .ghost.sm, .pill.sm { padding: 10px 18px; font-size: 11px; }
 .switch { display: inline-flex; align-items: center; gap: 12px; margin: 0; cursor: pointer; font-family: var(--sans); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }

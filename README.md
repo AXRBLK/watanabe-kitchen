@@ -60,9 +60,13 @@ quote changes later.
 
 ## Menu days
 
-- "Apply to all days" (on by default, days mode): one menu serves every cooking
-  day. Switching it off copies that menu forward so each cooking day has its own;
-  switching it back on keeps only the first (after asking, if the others differ).
+- "Apply to all days" (days mode, on by default) and "Same cost & portions every
+  day" (weeks mode): one template day, named "All Service Days", sets the menu,
+  groceries, portions and hours for every service day, so a quote can be built
+  from a simple per-day budget. In weeks mode the weekday chips just choose
+  which days are served. Switching it off gives each day (or weekday) its own
+  copy to change; switching it back on keeps only the first, after asking if the
+  others differ.
 - "+ Add custom menu day" adds a different day to the rotation; "Copy day from
   past quote" brings one in from a saved quote.
 

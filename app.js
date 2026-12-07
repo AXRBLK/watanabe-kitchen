@@ -25,7 +25,10 @@
   const SEASONAL_NOTE = "Menus are planned week to week around what's freshest and in season, so the dishes for each day are chosen closer to the time. Every meal is cooked for the people and dietary needs listed above.";
   const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const isDefaultLabel = (l) => !String(l || '').trim() || /^Day \d+$/.test(String(l).trim()) || WEEKDAYS.indexOf(String(l).trim()) >= 0;
+  const ALL_DAYS = 'All Service Days';
+  const isDefaultLabel = (l) => !String(l || '').trim() || /^Day \d+$/.test(String(l).trim()) || WEEKDAYS.indexOf(String(l).trim()) >= 0 || String(l).trim() === ALL_DAYS;
+  /* One menu, cost and portions for every service day: always so with one menu day in days mode; a switch in weeks mode. */
+  const sameEveryDay = () => (q.schedule.mode === 'weeks' ? !!q.schedule.same : q.days.length === 1);
 
   const defaultSettings = {
     business: 'Watanabe Kitchen',
@@ -209,10 +212,11 @@
     $('#weekdayWrap').hidden = !weeks;
     $('#weekdays').innerHTML = WEEKDAY_SHORT.map((w, i) => { const on = s.weekdays.indexOf(i) >= 0; return `<button type="button" class="chip${on ? ' on' : ''}" data-wd="${i}" aria-pressed="${on}" title="${WEEKDAYS[i]}">${w}</button>`; }).join('');
     $('#addDay').textContent = weeks ? '+ Add serving day' : '+ Add custom menu day';
+    $('#addDay').hidden = weeks && !!s.same; // with one template for every weekday, days are chosen with the chips above
   }
   /* In weeks mode each built day belongs to a weekday; keep the list, the order and the default names in step. */
   function syncWeekdays() {
-    if (q.schedule.mode !== 'weeks') return;
+    if (q.schedule.mode !== 'weeks' || q.schedule.same) return; // with one template, the chips own the weekday list
     q.days.sort((a, b) => (a.weekday == null ? 9 : a.weekday) - (b.weekday == null ? 9 : b.weekday));
     q.schedule.weekdays = q.days.map((d) => d.weekday).filter((w) => w != null);
     q.days.forEach((d) => { if (d.weekday != null && isDefaultLabel(d.label)) d.label = WEEKDAYS[d.weekday]; });
@@ -243,16 +247,28 @@
       // Give the built days weekdays, Monday onwards, keeping any they already had.
       const used = [];
       q.days.forEach((d) => { if (d.weekday != null && d.weekday < 7 && used.indexOf(d.weekday) < 0) used.push(d.weekday); else d.weekday = null; });
-      q.days.forEach((d) => { if (d.weekday == null) for (let w = 0; w < 7; w++) if (used.indexOf(w) < 0) { d.weekday = w; used.push(w); break; } });
-      s.weeks = s.weeks || 2; s.mode = 'weeks'; syncWeekdays();
+      s.weeks = s.weeks || 2; s.mode = 'weeks';
+      if (q.days.length === 1 && q.days[0].label === ALL_DAYS) {
+        // One template already: keep it for every weekday served.
+        s.same = true; if (!s.weekdays.length) s.weekdays = [0, 1, 2, 3, 4];
+      } else {
+        q.days.forEach((d) => { if (d.weekday == null) for (let w = 0; w < 7; w++) if (used.indexOf(w) < 0) { d.weekday = w; used.push(w); break; } });
+        s.same = false; syncWeekdays();
+      }
     } else {
       s.count = (lastCalc && lastCalc.serviceDays) || q.days.length;
-      s.mode = 'days';
-      q.days.forEach((d, i) => { if (isDefaultLabel(d.label)) d.label = 'Day ' + (i + 1); });
+      s.mode = 'days'; s.same = false;
+      q.days.forEach((d, i) => { if (isDefaultLabel(d.label)) d.label = q.days.length === 1 && s.count > 1 ? ALL_DAYS : 'Day ' + (i + 1); });
     }
     renderSchedule(); renderDays(); refresh();
   }
   function toggleWeekday(w) {
+    if (q.schedule.same) {
+      const s = q.schedule; const on = s.weekdays.indexOf(w) >= 0;
+      if (on && s.weekdays.length === 1) return say('A job needs at least one serving day.', true);
+      s.weekdays = on ? s.weekdays.filter((x) => x !== w) : s.weekdays.concat(w).sort();
+      renderSchedule(); return refresh();
+    }
     const day = q.days.find((d) => d.weekday === w);
     if (!day) placeDay(blankDay(q.days.length + 1), w - 1);
     else {
@@ -265,9 +281,10 @@
   }
   function rotationText(c) {
     if (!q.days.length) return '';
+    if (c.mode === 'weeks' && q.schedule.same) return c.daysPerWeek ? `One menu, cost and portions for every ${q.schedule.weekdays.map((w) => WEEKDAYS[w]).join(', ')}.` : 'Pick at least one day of the week to serve on.';
     if (c.mode === 'weeks') return c.daysPerWeek ? `Each week: ${q.days.map((d, i) => dayName(d, i)).join(', ')}.` : 'Pick at least one day of the week to serve on.';
     if (!c.serviceDays) return 'Enter how many cooking days the job has.';
-    if (c.built === 1) return c.serviceDays > 1 ? `${dayName(q.days[0], 0)}'s menu is served on all ${c.serviceDays} cooking days. Switch off "Apply to all days" to give each day its own menu.` : '';
+    if (c.built === 1) return c.serviceDays > 1 ? `One menu, cost and portions for all ${c.serviceDays} cooking days. Switch off "Apply to all days" to give each day its own.` : '';
     if (c.built === c.serviceDays) return `Each of the ${c.serviceDays} cooking days has its own menu.`;
     const order = []; for (let i = 0; i < Math.min(c.serviceDays, 8); i++) order.push(dayName(q.days[i % c.built], i % c.built));
     return `${plural(c.built, 'menu day')} rotate over ${plural(c.serviceDays, 'cooking day')}: ${order.join(', ')}${c.serviceDays > 8 ? ', …' : ''}.`;
@@ -395,7 +412,7 @@
         <div class="day-head">
           <input type="text" class="day-label" data-df="label" value="${esc(d.label)}" placeholder="Monday" aria-label="Day name">
           <span class="day-sum"></span>
-          <button type="button" class="mini" data-dup>Duplicate day</button>
+          ${q.schedule.mode === 'weeks' && q.schedule.same ? '' : '<button type="button" class="mini" data-dup>Duplicate day</button>'}
           <button type="button" class="x" data-del-day title="Remove day" aria-label="Remove day">&times;</button>
         </div>
         <div class="cover"></div>
@@ -733,7 +750,7 @@
       : menuDays.map((d) => `
         <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}${dayDishes(d.dishes)}</div>`).join('');
     const menu = (c.seasonal ? (q.seasonalNote || seasonalDays.length || q.meals.length) : menuDays.length) ? `<section class="d-sec"><h2>the menu</h2>${menuInner}
-        ${c.mode === 'weeks' && c.weeks > 1 ? `<p class="d-repeat">Served every ${esc(q.days.map((d) => WEEKDAYS[d.weekday]).filter(Boolean).join(', '))} for ${plural(c.weeks, 'week')}.</p>` : ''}
+        ${c.mode === 'weeks' && c.weeks > 1 ? `<p class="d-repeat">Served every ${esc(q.schedule.weekdays.map((w) => WEEKDAYS[w]).filter(Boolean).join(', '))} for ${plural(c.weeks, 'week')}.</p>` : ''}
         ${c.mode === 'days' && c.built > 1 && c.serviceDays > c.built ? `<p class="d-repeat">These menus rotate over ${plural(c.serviceDays, 'cooking day')}.</p>` : ''}
         ${c.mode === 'days' && c.built === 1 && c.serviceDays > 1 ? `<p class="d-repeat">Served on ${plural(c.serviceDays, 'cooking day')}.</p>` : ''}</section>` : '';
 
@@ -843,7 +860,7 @@
   function renderPrep(c) {
     const range = dateRange(c);
     const meta = [q.client.name, q.number, range].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
-    const schedule = c.mode === 'weeks' ? `${q.days.map((d) => WEEKDAY_SHORT[d.weekday]).filter(Boolean).join(', ')} × ${plural(c.weeks, 'week')}` : (c.built > 1 ? `${plural(c.built, 'menu')} rotating` : '');
+    const schedule = c.mode === 'weeks' ? `${q.schedule.weekdays.map((w) => WEEKDAY_SHORT[w]).filter(Boolean).join(', ')} × ${plural(c.weeks, 'week')}` : (c.built > 1 ? `${plural(c.built, 'menu')} rotating` : '');
     const diet = c.diet.groups.length
       ? c.diet.groups.map((g) => `<div class="alert"><b>${g.count}</b><span>${esc(g.name)}</span></div>`).join('') + (c.diet.open ? `<div><b>${c.diet.open}</b><span>no restrictions</span></div>` : '')
       : '<div class="none">No dietary restrictions</div>';
@@ -920,8 +937,14 @@
     dh.className = 'hint' + (notes.length ? ' soft' : '');
     dh.innerHTML = notes.map(esc).concat(lines).join(' ') || (q.start ? `Shown at the top of the quote and invoice: ${esc(dateRange(c))}.` : '');
     // "Apply to all days": one menu serves every cooking day. Off means each cooking day has its own menu.
-    $('#applyAllWrap').hidden = !(c.mode === 'days' && c.serviceDays > 1);
-    $('#applyAll').checked = c.built === 1;
+    const weeksMode = c.mode === 'weeks';
+    $('#applyAllWrap').hidden = !(weeksMode ? (q.schedule.weekdays.length > 1 || q.schedule.same) : c.serviceDays > 1);
+    $('#applyAll').checked = sameEveryDay();
+    $('#applyAllWrap .switch-text').textContent = weeksMode ? 'Same cost & portions every day' : 'Apply to all days';
+    // The template day's name says what it is.
+    const tplOn = q.days.length === 1 && c.serviceDays > 1 && (weeksMode ? q.schedule.same : true);
+    const want = tplOn ? ALL_DAYS : (q.days.length === 1 && q.days[0].label === ALL_DAYS ? (weeksMode && q.days[0].weekday != null ? WEEKDAYS[q.days[0].weekday] : 'Day 1') : null);
+    if (want && isDefaultLabel(q.days[0].label) && q.days[0].label !== want) { q.days[0].label = want; const l = $('#days .day-label'); if (l && document.activeElement !== l) l.value = want; }
     const rh = $('#rotationHint');
     rh.className = 'hint' + (c.unserved ? ' warn' : '');
     rh.innerHTML = c.unserved
@@ -1200,14 +1223,28 @@
   });
   /* Apply to all days: on keeps just the first menu day for every cooking day; off copies it forward, one per day. */
   $('#applyAll').addEventListener('change', (e) => {
-    if (!e.target.checked) return copyForward();
+    const weeks = q.schedule.mode === 'weeks';
+    if (!e.target.checked) {
+      // Back to one menu per day, each starting as a copy of the template.
+      const tpl = q.days[0];
+      if (tpl.label === ALL_DAYS) tpl.label = '';
+      if (weeks) {
+        const wds = q.schedule.weekdays.slice().sort();
+        q.days = wds.map((w, i) => { const d = i === 0 ? tpl : JSON.parse(JSON.stringify(tpl)); if (i) { d.id = uid(); d.dishes.forEach((x) => (x.id = uid())); d.label = ''; } d.weekday = w; return d; });
+        q.schedule.same = false; syncWeekdays(); renderSchedule(); renderDays(); return refresh();
+      }
+      tpl.label = 'Day 1';
+      return copyForward();
+    }
     if (q.days.length > 1) {
       const strip = (d) => JSON.stringify(d.dishes.map((x) => [x.meal, x.name, x.desc, x.size, x.portions, x.groceries, x.safe]).concat([d.prep, d.cook, seas(d)]));
       const differs = q.days.slice(1).some((d) => strip(d) !== strip(q.days[0]));
       if (differs && !confirm(`Use ${dayName(q.days[0], 0)} for every day? The other ${plural(q.days.length - 1, 'menu day')} will be removed.`)) { e.target.checked = false; return; }
       q.days = [q.days[0]];
     }
-    renderDays(); refresh();
+    if (weeks) q.schedule.same = true; // the weekday chips keep their current selection
+    if (isDefaultLabel(q.days[0].label)) q.days[0].label = ALL_DAYS;
+    renderSchedule(); renderDays(); refresh();
   });
   $('#rotationHint').addEventListener('click', (e) => { if (e.target.closest('[data-copy-forward]')) copyForward(); });
   $('#addDay').onclick = () => { if (placeDay(blankDay(q.days.length + 1))) { renderSchedule(); renderDays(); refresh(); } };
