@@ -1003,8 +1003,16 @@
       </div>
     </div>`;
   }
+  // Fetch the receipt logo early, so it's ready the first time she prints.
+  const receiptLogo = new Image(); receiptLogo.src = 'receipt-logo.png';
   async function printReceipt() {
     renderReceipt(lastCalc);
+    // Wait for the logo too: an image that hasn't arrived yet prints as a blank space.
+    const logo = $('#receipt .r-brand img');
+    if (logo && !(logo.complete && logo.naturalWidth)) {
+      await new Promise((res) => { logo.onload = logo.onerror = res; setTimeout(res, 4000); });
+    }
+    try { if (logo) await logo.decode(); } catch (e) { /* print anyway */ }
     // The receipt is built while hidden, so ask for its fonts by name (with the text they'll draw: the Japanese font arrives in pieces) before printing.
     try {
       const text = $('#receipt').textContent;
