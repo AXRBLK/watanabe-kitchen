@@ -806,3 +806,9 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .pay-hint { grid-column: 1 / -1; margin: 0; font-size: 11.5px; color: var(--cream-dim); }
 .inv-paid b { font-weight: 600; color: var(--cream); }
 .inv-paid .tip { color: var(--good); font-weight: 500; }
+
+/* Tax checkboxes: small, stacked under the Sales tax field. */
+.checks.stack { flex-direction: column; align-items: flex-start; gap: 4px; margin: -6px 0 0; }
+.checks.stack > span { font-size: 13px; }
+.checks.stack .check { font-size: 13px; margin: 0; }
+.checks.stack .check input { width: 14px; height: 14px; }
