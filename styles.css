@@ -1104,3 +1104,5 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .sub-batch.tc-magenta { background: color-mix(in srgb, var(--tc-magenta) 12%, transparent); }
 .sub-batch.tc-yellow { background: color-mix(in srgb, var(--tc-yellow) 14%, transparent); }
 .sub-batch.tc-graphite { background: color-mix(in srgb, var(--tc-graphite) 14%, transparent); }
+
+.eff-note { font-size: 0.88em; opacity: 0.75; font-weight: 400; }

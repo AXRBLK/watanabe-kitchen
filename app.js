@@ -714,6 +714,16 @@
   const headlineKey = (c) => (q.headline === 'week' && c.mode !== 'weeks' ? 'total' : q.headline || 'total');
   const headlineText = (c) => { const k = headlineKey(c); return k === 'total' ? `${money(c.total)} in total` : `${money(c.views[k])} ${PER[k]}`; };
   const markupWhat = (c) => ['groceries', 'labor', 'extras'].filter((k) => c.markupOn[k]).map((k) => ({ groceries: 'groceries', labor: 'labor', extras: 'materials & misc.' }[k])).join(', ');
+  /* Markup with the $5 rounding folded in: the rounding becomes part of the markup, shown as the effective %. */
+  function effMarkup(c) {
+    const r = c.markupParts.rounding || 0; const own = cents2(c.markup - r);
+    const base = c.markupPct ? own / (c.markupPct / 100) : ['groceries', 'labor', 'extras'].filter((k) => c.markupOn[k]).reduce((t, k) => t + (c[k] || 0), 0);
+    const pct = base > 0 ? (c.markup / base) * 100 : null;
+    const pctTxt = pct == null ? '' : `${+pct.toFixed(1)}%`;
+    const on = markupWhat(c) ? ' on ' + markupWhat(c) : '';
+    const label = !r ? `Markup ${c.markupPct}%${on}` : pct == null ? `Rounding to $5` : `Effective markup ${pctTxt}${on} <small class="eff-note">(${c.markupPct}% with rounding to $5 applied)</small>`;
+    return { amt: c.markup, label, rounded: !!r };
+  }
   /* The markup, worked out line by line: what each ticked line costs and what the markup adds to it. */
   function renderMarkupHint(c) {
     const el = $('#markupHint');
@@ -853,11 +863,10 @@
     const keep = C(c.service + savings + xSave);
     const ha = hoursActual(c); const H = ha ? ha.act : c.hours; // what she really worked, once entered
     const per = (v) => (H > 0 ? `${v < 0 ? '−' : '+'}${money(Math.abs(v / H))}/hr` : '');
-    const markupOnly = C(c.markup - c.markupParts.rounding);
+    const em = effMarkup(c);
     const rows = [];
     rows.push(`<div class="row"><span>Labor: ${hrs(c.hours)} × ${money(c.rate)}</span><span>${money(c.labor)}${c.hours ? ` · ${money(c.rate)}/hr` : ''}</span></div>`);
-    if (markupOnly) rows.push(`<div class="row plus"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>+${money(markupOnly)} · ${per(markupOnly)}</span></div>`);
-    if (c.markupParts.rounding) { const r = c.markupParts.rounding; rows.push(`<div class="row ${r > 0 ? 'plus' : 'minus'}"><span>Rounding to $5</span><span>${r > 0 ? '+' : '−'}${money(Math.abs(r))} · ${per(r)}</span></div>`); }
+    if (em.amt) rows.push(`<div class="row ${em.amt > 0 ? 'plus' : 'minus'}"><span>${em.label}</span><span>${em.amt > 0 ? '+' : '−'}${money(Math.abs(em.amt))} · ${per(em.amt)}</span></div>`);
     if (savings) rows.push(`<div class="row ${savings > 0 ? 'plus' : 'minus'}"><span>Groceries ${savings > 0 ? 'under' : 'over'} estimate (spent ${money(c.actual.total)} of ${money(c.actual.estimate)})</span><span>${savings > 0 ? '+' : '−'}${money(Math.abs(savings))} · ${per(savings)}</span></div>`);
     if (xSave) rows.push(`<div class="row ${xSave > 0 ? 'plus' : 'minus'}"><span>Materials & misc. ${xSave > 0 ? 'under' : 'over'} quote (spent ${money(c.extrasActual.total)} of ${money(c.extrasActual.estimate)})</span><span>${xSave > 0 ? '+' : '−'}${money(Math.abs(xSave))} · ${per(xSave)}</span></div>`);
     const note = savings ? `<div class="note">Assumes you invoice groceries at the estimate. Billing what you actually spent removes the grocery difference.</div>` : '';
@@ -881,8 +890,7 @@
         <div><span>Service fee</span><b>${money(c.service)}</b></div>
         <div class="sub"><span>${hrs(c.hours)} × ${money(c.rate)}</span><span>${money(c.labor)}</span></div>
         ${hoursBreakdown(c)}
-        <div class="sub"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>${money(cents2(c.markup - c.markupParts.rounding))}</span></div>
-        ${c.markupParts.rounding ? `<div class="sub"><span>Rounded ${c.roundMode === 'nearest' ? 'to the nearest' : c.roundMode + ' to'} $5${c.roundedBeforeTax ? ' (before tax)' : ''}</span><span>${c.markupParts.rounding > 0 ? '+' : '−'}${money(Math.abs(c.markupParts.rounding))}</span></div>` : ''}
+        ${c.markup || c.markupParts.rounding ? `<div class="sub"><span>${effMarkup(c).label}</span><span>${c.markup < 0 ? '−' : ''}${money(Math.abs(c.markup))}</span></div>` : ''}
         <div><span>Groceries (estimate)</span><b>${money(c.groceries)}</b></div>
         ${groceriesByMeal(c)}
         ${c.shopEstimate > 0 ? `<div class="sub"><span>Shopping list so far</span><span>${money(c.shopEstimate)}</span></div>` : ''}
