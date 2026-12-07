@@ -2195,9 +2195,22 @@
   const subTypes = () => splitList(settings.subTypes);
   // A colour per type (shared setting, JSON: {"Postpartum":"magenta"}). Violet is the default; the others are picked to stay
   // clear of the blue/orange/green the calendar uses for quote status. Every use also carries the type's name, so colour is never alone.
-  const TYPE_COLORS = [['violet', 'Violet'], ['magenta', 'Pink'], ['yellow', 'Gold'], ['graphite', 'Graphite']];
+  const BASE_COLORS = [['violet', 'Violet'], ['magenta', 'Pink'], ['yellow', 'Gold'], ['graphite', 'Graphite']];
+  // Up to 2 colours of her own (shared setting: JSON list of hex codes), offered as c1 / c2 after the built-in four.
+  const customColors = () => { try { return (JSON.parse(settings.subCustomColors || '[]') || []).filter((h) => /^#[0-9a-f]{6}$/i.test(h)).slice(0, 2); } catch (e) { return []; } };
+  const TYPE_COLORS_ = () => BASE_COLORS.concat(customColors().map((h, i) => ['c' + (i + 1), 'Your colour ' + h.toUpperCase()]));
   const typeColors = () => { try { return JSON.parse(settings.subTypeColors || '{}') || {}; } catch (e) { return {}; } };
-  const typeCls = (t) => { const c = typeColors()[t]; return 'tc-' + (TYPE_COLORS.some((x) => x[0] === c) ? c : 'violet'); };
+  const typeCls = (t) => { const c = typeColors()[t]; return 'tc-' + (TYPE_COLORS_().some((x) => x[0] === c) ? c : 'violet'); };
+  // Custom colours get their CSS here; text on them is dark or white, whichever reads better.
+  function paintCustomColors() {
+    let st = $('#tcCustom'); if (!st) { st = document.createElement('style'); st.id = 'tcCustom'; document.head.appendChild(st); }
+    st.textContent = customColors().map((h, i) => {
+      const [r, g, b] = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#1f1f1a' : '#fff'; const c = '.tc-c' + (i + 1);
+      return `.sw${c}, .map-pin${c} i, .cal-ev${c}, .cal-card${c}, .tc-dot${c} { background: ${h}; } .cal-ev${c}, .cal-card${c} { color: ${ink}; } .sub-batch${c} { background: color-mix(in srgb, ${h} 13%, transparent); }`;
+    }).join('\n');
+  }
+  function setCustomColors(list) { settings.subCustomColors = JSON.stringify(list.slice(0, 2)); writeJSON(LS_SETTINGS, settings); paintCustomColors(); renderReports(); if (settings.url) pushShared(['subCustomColors']).catch(() => {}); }
   function setTypeColor(t, c) { const m = typeColors(); m[t] = c; settings.subTypeColors = JSON.stringify(m); writeJSON(LS_SETTINGS, settings); renderReports(); if (settings.url) pushShared(['subTypeColors']).catch(() => {}); }
   const dietsOf = (s) => splitList(s.diet); // stored as "Vegetarian, Gluten-free"
   let typesOpen = false;
@@ -2243,13 +2256,15 @@
       const wk = who.reduce((x, s) => x + (Number(s.price) || 0), 0);
       return `<div class="sub-group"><div class="sub-batch ${t ? typeCls(t) : 'tc-violet'}"><b><i class="sw ${t ? typeCls(t) : 'tc-violet'}"></i>${esc(t || 'No type')}</b><span>${plural(who.length, 'client')}${wk ? ` · ${money(wk)}/wk` : ''}</span><span>${perDay.map(([d, n]) => `${d} ×${n}`).join(' · ') || 'no days set'}</span><span class="dim">${Object.entries(diet).map(([d, n]) => `${n} ${esc(d.toLowerCase())}`).join(', ') || 'no dietary needs'}</span></div><div class="sub-list">${all.map(item).join('')}</div></div>`;
     }).join('');
-    return `<div class="rep-card wide subs"><div class="cal-head"><h3>Meal subscriptions</h3><div class="sub-head-acts"><button type="button" class="mini" data-types-toggle>${typesOpen ? 'Done with types' : 'Meal subscription types'}</button>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add meal subscription</button>'}</div></div>
-      ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip type-chip ${typeCls(t)}">${esc(t)}<span class="tc-pick" role="group" aria-label="Colour for ${esc(t)}">${TYPE_COLORS.map(([c, n]) => `<button type="button" class="tc-dot tc-${c}${typeCls(t) === 'tc-' + c ? ' on' : ''}" data-type-color="${c}" data-type="${esc(t)}" title="${n}" aria-label="${n}" aria-pressed="${typeCls(t) === 'tc-' + c}"></button>`).join('')}</span><button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
+    return `<div class="rep-card wide subs"><div class="cal-head"><h3>Meal subscriptions</h3><div class="sub-head-acts"><button type="button" class="mini" data-types-toggle>${typesOpen ? 'Done with types' : 'Edit meal subscription types'}</button>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add meal subscription</button>'}</div></div>
+      ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip type-chip ${typeCls(t)}">${esc(t)}<span class="tc-pick" role="group" aria-label="Colour for ${esc(t)}">${TYPE_COLORS_().map(([c, n]) => `<button type="button" class="tc-dot tc-${c}${typeCls(t) === 'tc-' + c ? ' on' : ''}" data-type-color="${c}" data-type="${esc(t)}" title="${n}" aria-label="${n}" aria-pressed="${typeCls(t) === 'tc-' + c}"></button>`).join('')}</span><button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<span class="tc-custom" role="group" aria-label="Your colours">Your colours ${customColors().map((h, i) => `<span class="tc-own"><i class="tc-dot tc-c${i + 1}" title="${h.toUpperCase()}"></i><button type="button" class="x" data-custom-del="${i}" aria-label="Remove colour ${h.toUpperCase()}">&times;</button></span>`).join('')}${customColors().length < 2 ? '<label class="tc-add" title="Add a colour of your own"><input type="color" id="newCustomColor" value="#2a9d8f" aria-label="Add a colour of your own"><span aria-hidden="true">+</span></label>' : ''}</span><input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
       ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
       ${groups}
     </div>`;
   }
+  $('#repBody').addEventListener('change', (e) => { if (e.target.id === 'newCustomColor') setCustomColors(customColors().concat([e.target.value.toLowerCase()])); });
+  paintCustomColors();
   $('#repBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newSubType') { e.preventDefault(); $('[data-type-add]').click(); } });
   async function saveTypes(list) { settings.subTypes = list.join(', '); writeJSON(LS_SETTINGS, settings); renderReports(); if (settings.url) pushShared(['subTypes']).catch(() => {}); }
   // Live end date and expected revenue while she types price, start or weeks.
@@ -2263,6 +2278,7 @@
     if (t.closest('[data-sub-add]')) { subEdit = 'new'; renderReports(); return; }
     if (t.closest('[data-types-toggle]')) { typesOpen = !typesOpen; renderReports(); if (typesOpen) setTimeout(() => $('#newSubType') && $('#newSubType').focus(), 0); return; }
     if (t.closest('[data-type-add]')) { const v = ($('#newSubType').value || '').trim(); if (v && subTypes().map((x) => x.toLowerCase()).indexOf(v.toLowerCase()) < 0) saveTypes(subTypes().concat([v])); return; }
+    const cd = t.closest('[data-custom-del]'); if (cd) { const l = customColors(); l.splice(Number(cd.dataset.customDel), 1); setCustomColors(l); return; }
     const tcb = t.closest('[data-type-color]'); if (tcb) { setTypeColor(tcb.dataset.type, tcb.dataset.typeColor); return; }
     const td = t.closest('[data-type-del]'); if (td) { saveTypes(subTypes().filter((x) => x !== td.dataset.typeDel)); return; }
     const dc = t.closest('[data-sdiet]'); if (dc) { dc.classList.toggle('on'); return; }
@@ -2698,6 +2714,7 @@
     ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
     ['subTypes', 'Meal subscription types', 'Comma-separated; set in Reports > Meal subscriptions'],
     ['subTypeColors', 'Meal subscription type colours', 'Set in Reports > Meal subscriptions'],
+    ['subCustomColors', 'Meal subscription custom colours', 'Up to 2; set in Reports > Meal subscriptions'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],
