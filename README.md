@@ -61,6 +61,17 @@ creates invoices there.
 - Dishes reused from a past quote note how that job's groceries ran against the
   estimate ("groceries ran 12% over"); the cost itself is not changed.
 
+## Menu style
+
+- **Detailed menu:** dishes per day, each with meal, portions and grocery cost.
+- **Seasonal selection:** per cooking day, one grocery amount, an optional note
+  ("root vegetables, miso soups"), portions per meal (blank = one per person) and
+  safe portions per dietary group (blank = the group's size). Coverage checks
+  those numbers against the headcount and dietary groups. The PDF shows an
+  editable seasonal note, the meals served each day, and each day's note.
+- Each style keeps its own entries, so switching back and forth loses nothing.
+  Prep and cooking hours are shared.
+
 ## Coverage and dietary needs
 
 - The meals a job includes (Breakfast, Lunch, Dinner, Snack, or her own) are

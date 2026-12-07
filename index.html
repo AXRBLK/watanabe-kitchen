@@ -85,8 +85,14 @@
 
       <section>
         <h2>the menu, day by day</h2>
+        <div class="seg seg-wide" role="group" aria-label="Menu style" id="menuMode">
+          <button type="button" data-menu="seasonal">Seasonal selection</button>
+          <button type="button" data-menu="detailed">Detailed menu</button>
+        </div>
+        <p class="hint" id="menuModeHint"></p>
+        <label id="seasonalNoteWrap">A note about the menu, for the client <textarea rows="3" data-k="seasonalNote"></textarea></label>
         <p class="hint" id="rotationHint"></p>
-        <p class="hint">Build each menu day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
+        <p class="hint" id="detailHint">Build each menu day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
         <div id="days"></div>
         <button type="button" class="ghost" id="addDay">+ Add a cooking day</button>
         <button type="button" class="ghost" id="addPastDay">+ Add a day from a past quote</button>

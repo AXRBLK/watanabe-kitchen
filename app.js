@@ -20,6 +20,7 @@
   const logoSrc = () => settings.logo || DEFAULT_LOGO;
 
   const MEAL_PRESETS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+  const SEASONAL_NOTE = "Menus are planned week to week around what's freshest and in season, so the dishes for each day are chosen closer to the time. Every meal is cooked for the people and dietary needs listed above.";
   const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const isDefaultLabel = (l) => !String(l || '').trim() || /^Day \d+$/.test(String(l).trim()) || WEEKDAYS.indexOf(String(l).trim()) >= 0;
@@ -48,7 +49,9 @@
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 
   function blankDish() { return { id: uid(), meal: '', name: '', desc: '', size: '', portions: '', groceries: 0, safe: [] }; }
-  function blankDay(n) { return { id: uid(), label: 'Day ' + n, prep: 0, cook: 0, dishes: [blankDish()] }; }
+  function blankDay(n) { return { id: uid(), label: 'Day ' + n, prep: 0, cook: 0, dishes: [blankDish()], seasonal: blankSeasonal() }; }
+  function blankSeasonal() { return { groceries: 0, note: '', portions: '', safe: {} }; }
+  function seas(d) { return d.seasonal || (d.seasonal = blankSeasonal()); }
   function blankQuote() {
     return {
       id: uid(), number: '', date: today(), start: '', end: '', endAuto: true,
@@ -62,6 +65,7 @@
       markupPct: settings ? settings.markupPct : 20,
       taxPct: 0, taxOn: { service: true, groceries: false, extras: false },
       headline: 'total', theme: 'dark', showBreakdown: true,
+      menuMode: 'detailed', seasonalNote: SEASONAL_NOTE,
       shop: [], actuals: [],
       photos: [], notes: '', invoices: [],
     };
@@ -95,6 +99,7 @@
       out.meals = used;
     }
     out.days.forEach((d) => {
+      seas(d); if (!d.seasonal.safe) d.seasonal.safe = {};
       if (!Array.isArray(d.dishes)) d.dishes = [];
       d.dishes.forEach((x) => { x.meal = x.meal || ''; x.safe = Array.isArray(x.safe) ? x.safe : []; });
     });
@@ -312,7 +317,30 @@
         <div class="dish-sub">${namedGroups().length ? '<span>Safe for</span>' : ''}${chipsHtml(x)}<small class="pp"></small></div>
       </div>`;
   }
+  function renderMenuMode() {
+    const seasonal = q.menuMode === 'seasonal';
+    $$('#menuMode [data-menu]').forEach((b) => { const on = b.dataset.menu === q.menuMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('#menuModeHint').textContent = seasonal
+      ? 'Set one grocery amount and the portions you plan for each cooking day. Dishes can be decided later.'
+      : 'List the dishes for each day, with portions and grocery costs.';
+    $('#seasonalNoteWrap').hidden = !seasonal;
+    $('#addPastDay').hidden = seasonal;
+    $('#detailHint').hidden = seasonal;
+  }
+  function seasonalBody(d) {
+    const s = seas(d);
+    return `
+        <div class="seasonal">
+          <label class="note">What's on the menu (optional) <input type="text" data-sf="note" value="${esc(s.note)}" placeholder="Root vegetables, miso soups, slow-braised meats"></label>
+          <label>Groceries for the day <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-sf="groceries" value="${s.groceries || ''}"></span></label>
+          <label>Portions per meal <input type="number" min="0" step="1" data-sf="portions" value="${s.portions || s.portions === 0 ? s.portions : ''}"></label>
+          <span></span>
+          ${namedGroups().length ? `<div class="safe"><span>Of those, safe for</span>${namedGroups().map((g) => `<label>${esc(g.name)} <input type="number" min="0" step="1" data-sf-safe="${esc(g.id)}" value="${s.safe[g.id] === undefined ? '' : esc(s.safe[g.id])}"></label>`).join('')}</div>` : ''}
+        </div>`;
+  }
   function renderDays() {
+    renderMenuMode();
+    const seasonal = q.menuMode === 'seasonal';
     $('#days').innerHTML = q.days.map((d) => `
       <div class="day" data-day="${esc(d.id)}">
         <div class="day-head">
@@ -322,10 +350,11 @@
           <button type="button" class="x" data-del-day title="Remove day" aria-label="Remove day">&times;</button>
         </div>
         <div class="cover"></div>
+        ${seasonal ? seasonalBody(d) : `
         <div class="dish dish-cols" aria-hidden="true"><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions</span><span>Groceries</span><span></span></div>
-        ${d.dishes.map(dishRow).join('')}
+        ${d.dishes.map(dishRow).join('')}`}
         <div class="day-foot">
-          <button type="button" class="mini" data-add-dish>+ Add a dish</button>
+          ${seasonal ? '<span></span>' : '<button type="button" class="mini" data-add-dish>+ Add a dish</button>'}
           <label>Prep <span class="unit"><input type="number" min="0" step="0.25" data-df="prep" value="${d.prep || ''}"><i>hrs</i></span></label>
           <label>Cooking <span class="unit"><input type="number" min="0" step="0.25" data-df="cook" value="${d.cook || ''}"><i>hrs</i></span></label>
         </div>
@@ -521,6 +550,8 @@
       cover.innerHTML = cv.empty ? '' : `<div class="tally">${tally}</div>` + (cv.ok
         ? `Covered: every meal has a portion for everyone.`
         : `<ul>${cv.issues.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`);
+      const pIn = $('[data-sf="portions"]', node); if (pIn) pIn.placeholder = c.people || '';
+      $$('[data-sf-safe]', node).forEach((el) => { const g = c.diet.groups.find((x) => x.id === el.dataset.sfSafe); el.placeholder = g ? g.count : 0; });
       $$('.dish[data-dish]', node).forEach((row) => {
         const x = t.dishes.find((d) => d.id === row.dataset.dish); if (!x) return;
         $('[data-f="portions"]', row).placeholder = c.people || '';
@@ -564,8 +595,13 @@
     }).join('');
     const dishHtml = (x) => `
           <div class="d-item"><div><h3>${esc(x.name)}</h3>${x.desc ? `<p>${esc(x.desc)}</p>` : ''}${tagsOf(x).length ? `<p class="d-tags">${tagsOf(x).map(esc).join(' &nbsp;·&nbsp; ')}</p>` : ''}</div>${(x.size || '').trim() ? `<div class="p">${esc(x.size)}</div>` : ''}</div>`;
-    const menu = menuDays.length ? `<section class="d-sec"><h2>the menu</h2>${menuDays.map((d) => `
-        <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}${dayDishes(d.dishes)}</div>`).join('')}
+    const seasonalDays = q.days.map((d, i) => ({ name: dayName(d, i), note: String(seas(d).note || '').trim() })).filter((d) => d.note);
+    const menuInner = c.seasonal
+      ? `${q.seasonalNote ? `<p class="d-intro">${esc(q.seasonalNote)}</p>` : ''}${q.meals.length ? `<p class="d-meal">Each day: ${esc(q.meals.join(', '))}</p>` : ''}${seasonalDays.map((d) => `
+        <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}<p class="d-note">${esc(d.note)}</p></div>`).join('')}`
+      : menuDays.map((d) => `
+        <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}${dayDishes(d.dishes)}</div>`).join('');
+    const menu = (c.seasonal ? (q.seasonalNote || seasonalDays.length || q.meals.length) : menuDays.length) ? `<section class="d-sec"><h2>the menu</h2>${menuInner}
         ${c.mode === 'weeks' && c.weeks > 1 ? `<p class="d-repeat">Served every ${esc(q.days.map((d) => WEEKDAYS[d.weekday]).filter(Boolean).join(', '))} for ${plural(c.weeks, 'week')}.</p>` : ''}
         ${c.mode === 'days' && c.built > 1 && c.serviceDays > c.built ? `<p class="d-repeat">These menus rotate over ${plural(c.serviceDays, 'cooking day')}.</p>` : ''}
         ${c.mode === 'days' && c.built === 1 && c.serviceDays > 1 ? `<p class="d-repeat">Served on ${plural(c.serviceDays, 'cooking day')}.</p>` : ''}</section>` : '';
@@ -684,7 +720,9 @@
       markupPct: c.markupPct, markup: c.markup, service: c.service, groceries: c.groceries, extras: c.extras,
       subtotal: c.subtotal, taxPct: c.taxPct, tax: c.tax, total: c.total,
       perMeal: c.views.meal, perPerson: c.views.person, perDay: c.views.day, perWeek: c.views.week,
-      menu: q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
+      menu: q.menuMode === 'seasonal'
+        ? 'Seasonal selection' + q.days.map((d, i) => (seas(d).note ? ` | ${dayName(d, i)}: ${seas(d).note}` : '')).join('')
+        : q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
       dates: dateRange(c),
       extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & rentals', amount: WKCalc.cents(x.amount) })),
     };
@@ -742,6 +780,12 @@
       if (dish && e.target.dataset.f === 'name' && e.inputType !== 'insertText' && !/^delete/.test(e.inputType || '')) fillFromLibrary(dish, row);
     } else if (e.target.dataset.df) {
       day[e.target.dataset.df] = readInput(e.target);
+    } else if (e.target.dataset.sf) {
+      const v = e.target.value;
+      seas(day)[e.target.dataset.sf] = e.target.dataset.sf === 'note' ? v : (v === '' ? '' : parseFloat(v));
+    } else if (e.target.dataset.sfSafe) {
+      const v = e.target.value;
+      if (v === '') delete seas(day).safe[e.target.dataset.sfSafe]; else seas(day).safe[e.target.dataset.sfSafe] = parseFloat(v);
     } else return;
     refresh();
   });
@@ -822,6 +866,7 @@
     } else return;
     renderDays(); refresh();
   });
+  $$('#menuMode [data-menu]').forEach((b) => (b.onclick = () => { if (q.menuMode !== b.dataset.menu) { q.menuMode = b.dataset.menu; renderDays(); refresh(); } }));
   $('#addPastDay').onclick = () => {
     $('#pastDays').innerHTML = lib.days.map((d) => `<button type="button" class="rowbtn" data-key="${esc(d.key)}"><span>${esc(d.label)}: ${esc(d.items.map((i) => i.name).join(', '))}<br><small>${esc(d.from || 'Saved quote')} · ${d.prep + d.cook} hrs</small></span><b>${money(d.items.reduce((s, i) => s + scaled(i.perPortion, ''), 0))}</b></button>`).join('');
     $('#dlgDays').showModal();

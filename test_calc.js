@@ -153,4 +153,25 @@ assert.deepStrictEqual(dateNotes(dq1, dc1), ['Dec 26 is a Saturday, which isn\'t
 [dq1, dc1] = dq({ mode: 'days', count: 1 }, '2026-12-08');
 assert.strictEqual(suggestEnd(dq1, dc1), '');
 
+// ---------- seasonal selection ----------
+const sday = (id, seasonal, extra) => Object.assign({ id, prep: 2, cook: 4, dishes: [{ id: id + 'x', meal: 'Dinner', name: 'Ignored dish', groceries: 999 }], seasonal }, extra);
+const sq = (days, extra) => calc(Object.assign({ menuMode: 'seasonal', people: 4, meals: ['Breakfast', 'Dinner'], rate: 50, markupPct: 0,
+  groups: [{ id: 'v', name: 'Vegetarian', count: 1 }], days, schedule: { mode: 'days', count: 2 } }, extra));
+// groceries come from the day's amount, never the dishes; hours are shared
+let ss = sq([sday('a', { groceries: 120, note: 'Root veg', portions: '', safe: {} }), sday('b', { groceries: 80, portions: '', safe: {} })]);
+assert.deepStrictEqual([ss.groceries, ss.hours, ss.total], [200, 12, 800]);
+assert.deepStrictEqual(ss.dayTotals.map((d) => d.coverage.ok), [true, true]);
+assert.deepStrictEqual(ss.dayTotals[0].coverage.meals.map((m) => [m.label, m.portions]), [['Breakfast', 4], ['Dinner', 4]]);
+// typed portions below headcount, and too few vegetarian portions
+ss = sq([sday('a', { groceries: 120, portions: 3, safe: { v: 0 } })], { schedule: { mode: 'days', count: 1 } });
+assert.deepStrictEqual(ss.dayTotals[0].coverage.issues, ['3 portions a meal for 4 people', 'nothing planned for Vegetarian']);
+// headcount rises after numbers were typed: the check catches it
+ss = sq([sday('a', { groceries: 120, portions: 4, safe: { v: 1 } })], { people: 6, groups: [{ id: 'v', name: 'Vegetarian', count: 2 }], schedule: { mode: 'days', count: 1 } });
+assert.deepStrictEqual(ss.dayTotals[0].coverage.issues, ['4 portions a meal for 6 people', '1 safe portion a meal for 2 Vegetarian']);
+// a day with nothing entered is neither ok nor flagged; a day with hours but no groceries is flagged
+ss = sq([sday('a', { groceries: 0, portions: '', safe: {} }, { prep: 0, cook: 0 }), sday('b', { groceries: 0, portions: '', safe: {} })]);
+assert.deepStrictEqual([ss.dayTotals[0].coverage.empty, ss.dayTotals[0].coverage.issues, ss.dayTotals[1].coverage.issues], [true, [], ['no grocery amount yet']]);
+// switching back to detailed uses the dishes again
+assert.strictEqual(calc({ people: 4, meals: ['Dinner'], days: [sday('a', { groceries: 120 })], schedule: { mode: 'days', count: 1 } }).groceries, 999);
+
 console.log('calc: all assertions passed');

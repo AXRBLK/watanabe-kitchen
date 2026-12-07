@@ -13,6 +13,12 @@
  *    chosen is "meals per person per day". A day is covered when every chosen
  *    meal has a dish and, at every meal, each person can get at least one
  *    portion of a dish they can eat.
+ *  - Menu style. "Detailed menu": groceries add up from the dishes, and
+ *    coverage is checked meal by meal from the dishes. "Seasonal selection":
+ *    each day has one grocery amount, a portions-per-meal count (blank = one
+ *    per person) and a safe-portions count per dietary group (blank = the
+ *    group's size); every meal is assumed to get that many portions. Each mode
+ *    keeps its own entries; prep and cooking hours are shared.
  *  - Dietary groups are non-overlapping subsets of the headcount; everyone
  *    else has no restrictions and can eat any dish. A dish lists the groups
  *    it is safe for; people in a group can only be fed from those dishes.
@@ -110,7 +116,29 @@
     return { planned: meals.size, needed: mealsPerDay, unassigned, issues, meals: tally, empty: dishes.length === 0, ok: dishes.length > 0 && issues.length === 0 };
   }
 
+  /* Seasonal days: the planned portions per meal, checked against people and dietary groups. */
+  function seasonalCoverage(d, people, mealList, mealsPerDay, diet) {
+    const s = d.seasonal || {};
+    const empty = !(num(s.groceries) || String(s.note || '').trim() || num(d.prep) || num(d.cook));
+    const portions = num(s.portions) || people;
+    const issues = [];
+    if (!empty) {
+      if (portions < people) issues.push(`${plural(portions, 'portion')} a meal for ${plural(people, 'person').replace('persons', 'people')}`);
+      diet.groups.forEach((g) => {
+        const v = s.safe ? s.safe[g.id] : undefined;
+        const safe = v === undefined || v === '' || v === null ? g.count : num(v);
+        if (safe < g.count) issues.push(safe === 0 ? `nothing planned for ${g.name}` : `${plural(safe, 'safe portion')} a meal for ${g.count} ${g.name}`);
+      });
+      if (!num(s.groceries)) issues.push('no grocery amount yet');
+    }
+    const labels = mealList || Array.from({ length: mealsPerDay }, (_, i) => 'Meal ' + (i + 1));
+    const ok = !empty && issues.length === 0;
+    return { planned: labels.length, needed: mealsPerDay, unassigned: 0, issues, empty, ok,
+      meals: empty ? [] : labels.map((label) => ({ label, dishes: 0, portions, people, ok: portions >= people })) };
+  }
+
   function calc(q) {
+    const seasonal = q.menuMode === 'seasonal';
     const people = num(q.people);
     const mealList = Array.isArray(q.meals) ? q.meals.map((m) => String(m || '').trim()).filter(Boolean) : null;
     const mealsPerDay = mealList ? mealList.length : num(q.mealsPerDay);
@@ -137,11 +165,12 @@
         const portions = num(x.portions) || people;
         return { id: x.id, groceries: cents(g), portions, perPortion: portions > 0 ? cents(g / portions) : 0 };
       });
-      const groceries = cents(dishes.reduce((s, x) => s + x.groceries, 0));
+      const groceries = seasonal ? cents(num((d.seasonal || {}).groceries)) : cents(dishes.reduce((s, x) => s + x.groceries, 0));
       const prep = num(d.prep);
       const cook = num(d.cook);
       const hours = prep + cook;
-      return { id: d.id, label: d.label || '', uses: uses[di], dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k), coverage: coverage(d, people, mealsPerDay, diet, mealList) };
+      const cover = seasonal ? seasonalCoverage(d, people, mealList, mealsPerDay, diet) : coverage(d, people, mealsPerDay, diet, mealList);
+      return { id: d.id, label: d.label || '', uses: uses[di], dishes: seasonal ? [] : dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k), coverage: cover };
     });
 
     const prepHours = cents(dayTotals.reduce((t, d) => t + d.prep * d.uses, 0));
@@ -177,7 +206,7 @@
     const actualEstimate = cents(actualLines.reduce((s, a) => s + a.estimate, 0));
 
     return {
-      people, mealsPerDay, mode, built, daysPerWeek, weeks, serviceDays, servings,
+      people, mealsPerDay, seasonal, mode, built, daysPerWeek, weeks, serviceDays, servings,
       unserved: dayTotals.filter((d) => d.uses === 0).length,
       prepHours, cookHours, hours, rate, markupPct,
       groceries, labor, markup, service, extras, subtotal,

@@ -200,6 +200,16 @@ input[type='radio'] { display: inline-block; width: 16px; height: 16px; margin: 
 .hint .linkbtn { background: none; border: 0; padding: 0; color: var(--cream); font: inherit; text-decoration: underline; cursor: pointer; }
 .hint.warn { color: #ffcf8a; font-style: normal; font-family: var(--sans); font-size: 13px; }
 .alacarte small { font-family: var(--sans); font-size: 11px; color: var(--cream-dim); }
+.seg-wide { display: inline-flex; margin-bottom: 10px; }
+.seg-wide button { padding: 10px 20px; }
+.seasonal { display: grid; grid-template-columns: 220px 150px minmax(0, 1fr); gap: 10px; align-items: end; }
+.seasonal label { margin: 0; font-size: 15px; }
+.seasonal .note { grid-column: 1 / -1; }
+.seasonal .safe { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-family: var(--sans); font-size: 12px; color: var(--cream-dim); }
+.seasonal .safe label { display: flex; align-items: center; gap: 8px; font-family: var(--serif); font-size: 15px; color: var(--cream); }
+.seasonal .safe input { width: 64px; margin: 0; }
+.seasonal input { padding: 7px 9px; font-size: 14px; }
+.d-note { font-style: italic; color: var(--soft); margin: 0.02in 0 0; }
 .group { display: grid; grid-template-columns: minmax(0, 1fr) 150px 26px; gap: 10px; align-items: center; margin-bottom: 8px; }
 .group input, .group .unit { margin-top: 0; }
 .group .x { margin: 0; padding: 2px 4px; }
@@ -347,6 +357,7 @@ body.preview #doc {
   .top { padding: 14px 18px; gap: 12px; }
 }
 @media (max-width: 720px) {
+  .seasonal { grid-template-columns: 1fr 1fr; }
   .shop { grid-template-columns: 22px 1fr 1fr 26px; }
   .shop [data-f='item'] { grid-column: 2 / 4; }
   .shop .x { grid-column: 4; grid-row: 1; }
