@@ -52,6 +52,7 @@
     portionSizes: '4 oz, 6 oz, 8 oz, 12 oz, 16 oz, 1 cup, 2 cups, 1 bowl, 1 plate, 1 piece, 2 pieces, 1 slice, 1 pint, 1 quart',
     containerFee: 2,
     depositPct: 50,
+    subscriptions: '[]',
     changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     recurringNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup',
     payment: '',
@@ -1987,7 +1988,7 @@
     const all = (savedQuotes || []).filter(inPeriod);
     const closed = all.filter((s) => s.closed);
     const jobs = all.filter((s) => !s.closed).map((s) => Object.assign({ f: jobFigures(s) }, s));
-    if (!all.length) { $('#repBody').innerHTML = '<p class="hint">No saved quotes in this period yet.</p>'; return; }
+    if (!all.length) { $('#repBody').innerHTML = `<p class="hint">No saved quotes in this period yet.</p><div class="rep-grid">${subsCard()}</div>`; return; }
     if (all.every((s) => s.service === undefined)) { $('#repBody').innerHTML = '<p class="hint warn">The sheet\'s script is out of date, so it doesn\'t send the numbers reports need. Redeploy Code.gs (see README), then press Refresh.</p>'; return; }
     const sum = (arr, fn) => arr.reduce((t, x) => t + (fn(x) || 0), 0);
     const pipe = pipeline(jobs);
@@ -2041,12 +2042,55 @@
     $('#repBody').innerHTML = `${tileHtml}
       <div class="rep-grid">
         <div class="rep-card wide"><div class="cal-head"><h3>Upcoming</h3><div class="seg sm" role="group" aria-label="How far ahead" id="calRange">${[30, 60, 90].map((n) => `<button type="button" data-cal="${n}" class="${calDays === n ? 'on' : ''}">${n} days</button>`).join('')}</div></div>${calendarHtml(savedQuotes || [])}</div>
+        ${subsCard()}
         <div class="rep-card"><h3>Where the money goes <span class="sub">estimates</span></h3>${mixChart}</div>
         <div class="rep-card"><h3>Per hour, by job</h3>${rateChart}</div>
         <div class="rep-card wide"><h3>Groceries: estimate vs spent</h3>${grocChart}</div>
         <div class="rep-card wide"><h3>Jobs</h3>${table}${closed.length ? `<p class="hint">${plural(closed.length, 'closed quote')} left out (${money(sum(closed, (s) => s.total))}): ${closed.map((s) => esc(s.number + (s.closeReason ? ' – ' + s.closeReason : ''))).join(', ')}.</p>` : ''}</div>
       </div>`;
   }
+  /* ---------- Subscription clients: no quote, just a name, dietary notes, delivery days and a weekly price, for planning ---------- */
+  const subs = () => { try { const v = JSON.parse(settings.subscriptions || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  async function saveSubs(list) {
+    settings.subscriptions = JSON.stringify(list); writeJSON(LS_SETTINGS, settings); renderReports();
+    if (settings.url) { try { await pushShared(['subscriptions']); } catch (e) { say("Saved in this browser; couldn't reach the sheet to share it.", true); } }
+  }
+  let subEdit = null; // id being edited, or 'new'
+  const DAYS3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in weekly quotes
+  function subsCard() {
+    const list = subs();
+    const perWeek = list.filter((s) => s.active !== false).reduce((t, s) => t + (Number(s.price) || 0), 0);
+    const form = (s) => `<div class="sub-form" data-sub-form="${esc(s.id || 'new')}">
+      <div class="row two"><label>Name <input type="text" data-sf="name" value="${esc(s.name || '')}" placeholder="e.g. The Tanakas"></label>
+      <label>Price per week <span class="unit"><b>$</b><input type="number" min="0" step="1" data-sf="price" value="${s.price ?? ''}"></span></label></div>
+      <label>Dietary notes <input type="text" data-sf="diet" value="${esc(s.diet || '')}" placeholder="e.g. 1 vegetarian, no shellfish"></label>
+      <div class="sub-days"><span>Delivery days</span>${DAYS3.map((d, i) => `<button type="button" class="chip${(s.days || []).indexOf(i) >= 0 ? ' on' : ''}" data-sd="${i}">${d}</button>`).join('')}</div>
+      <div class="row two"><label>Starts <input type="date" data-sf="start" value="${esc(s.start || today())}"></label><label>Ends (optional) <input type="date" data-sf="end" value="${esc(s.end || '')}"></label></div>
+      <div class="sub-acts"><button type="button" class="pill sm" data-sub-save>Save</button><button type="button" class="mini" data-sub-cancel>Cancel</button>${s.id ? '<button type="button" class="mini danger" data-sub-del>Remove</button>' : ''}</div>
+    </div>`;
+    return `<div class="rep-card wide subs"><div class="cal-head"><h3>Subscriptions</h3>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add subscription</button>'}</div>
+      ${list.length ? `<p class="cal-sum">${plural(list.filter((s) => s.active !== false).length, 'active subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
+      ${subEdit === 'new' ? form({ days: [] }) : ''}
+      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(s.diet || '')}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ' to ' + esc(niceDate(s.end)) : ''}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
+    </div>`;
+  }
+  $('#repBody').addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.closest('[data-sub-add]')) { subEdit = 'new'; renderReports(); return; }
+    const ed = t.closest('[data-sub-edit]'); if (ed) { subEdit = ed.dataset.subEdit; renderReports(); return; }
+    const f = t.closest('[data-sub-form]'); if (!f) return;
+    const sd = t.closest('[data-sd]'); if (sd) { sd.classList.toggle('on'); return; }
+    if (t.closest('[data-sub-cancel]')) { subEdit = null; renderReports(); return; }
+    const id = f.dataset.subForm; const list = subs();
+    if (t.closest('[data-sub-del]')) { if (confirm('Remove this subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id)); } return; }
+    if (t.closest('[data-sub-save]')) {
+      const v = (k) => f.querySelector(`[data-sf="${k}"]`).value.trim();
+      const rec = { id: id === 'new' ? uid() : id, name: v('name'), price: Number(v('price')) || 0, diet: v('diet'), start: v('start'), end: v('end'), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
+      if (!rec.name) { f.querySelector('[data-sf="name"]').focus(); return; }
+      subEdit = null; saveSubs(id === 'new' ? list.concat([rec]) : list.map((s) => (s.id === id ? Object.assign({}, s, rec) : s)));
+    }
+  });
+
   /* ---------- Upcoming calendar: the next 30, 60 or 90 days, each job on the days it's served, coloured by status ---------- */
   let calDays = 30;
   const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2071,21 +2115,30 @@
     const fromIso = isoOf(from), toIso = isoOf(to);
     const byDay = {};
     list.filter((s) => !s.closed).forEach((s) => serviceDates(s).forEach((iso) => { if (iso >= fromIso && iso <= toIso) (byDay[iso] = byDay[iso] || []).push(s); }));
-    const n = Object.values(byDay).reduce((t, x) => t + x.length, 0);
-    const jobs = new Set(Object.values(byDay).flat().map((s) => s.id)).size;
+    // Subscriptions: on their delivery days from their start (and until their end, if set).
+    subs().filter((s) => s.active !== false && (s.days || []).length).forEach((s) => {
+      const d = new Date(from);
+      for (let i = 0; i < calDays; i++, d.setDate(d.getDate() + 1)) {
+        const iso = isoOf(d); if ((s.start && iso < s.start) || (s.end && iso > s.end)) continue;
+        if (s.days.indexOf((d.getDay() + 6) % 7) >= 0) (byDay[iso] = byDay[iso] || []).push({ sub: s });
+      }
+    });
+    const n = Object.values(byDay).reduce((t, x) => t + x.filter((s) => !s.sub).length, 0);
+    const jobs = new Set(Object.values(byDay).flat().filter((s) => !s.sub).map((s) => s.id)).size;
+    const subDays = Object.values(byDay).reduce((t, x) => t + x.filter((s) => s.sub).length, 0);
     // Whole weeks (Sunday first) from this week to the week of the last day.
     const first = new Date(from); first.setDate(first.getDate() - first.getDay());
     const cells = []; const d = new Date(first);
     while (d <= to || d.getDay() !== 0) {
       const iso = isoOf(d); const inRange = iso >= fromIso && iso <= toIso; const evs = inRange ? byDay[iso] || [] : [];
       const monthTag = d.getDate() === 1 || iso === fromIso ? `<span class="cal-mon">${d.toLocaleDateString('en-US', { month: 'short' })}</span>` : '';
-      cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === fromIso ? ' today' : ''}"><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map((s) => { const st = jobStatus(s);
+      cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === fromIso ? ' today' : ''}"><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map((s) => { if (s.sub) return `<span class="cal-ev s4 sub" data-tt="${esc(`<b>${s.sub.name}</b><br>Subscription${s.sub.price ? ' · ' + money(s.sub.price) + ' a week' : ''}${s.sub.diet ? '<br>' + s.sub.diet : ''}`)}">${esc(s.sub.name)}</span>`; const st = jobStatus(s);
         return `<button type="button" class="cal-ev ${st.cls}" data-open="${esc(s.id)}" data-tt="${esc(`<b>${s.client || 'No client'}</b>${s.title ? '<br>' + s.title : ''}<br>${s.number} · ${money(s.total)}<br><i class="sw ${st.cls}"></i>${st.label}<br><small>Click to open</small>`)}">${esc(s.client || s.title || s.number)}</button>`; }).join('')}</div>`);
       d.setDate(d.getDate() + 1);
       if (cells.length > 7 * 16) break;
     }
-    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3']])}
-      <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')} in the next ${calDays} days.` : `Nothing booked in the next ${calDays} days.`}</p>
+    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3'], ['Subscription', 0, 's4']])}
+      <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'subscription delivery', 'subscription deliveries')}` : ''} in the next ${calDays} days.</p>
       <div class="cal"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>`;
   }
   $('#repBody').addEventListener('click', (e) => {
@@ -2338,6 +2391,7 @@
     ['recurringNote', 'Note for recurring plans', 'Printed on recurring quotes; lines starting with • become a list'],
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
     ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
+    ['subscriptions', 'Subscription clients', 'Managed in Reports (stored as data; edit there, not here)'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],

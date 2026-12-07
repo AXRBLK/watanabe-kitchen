@@ -961,3 +961,19 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .ah-row label { margin: 0; font-size: 13px; }
 .ah-row input { margin-top: 4px; }
 @media (max-width: 640px) { .ah-row { grid-template-columns: 1fr 1fr; } .ah-name { grid-column: 1 / -1; } }
+
+/* Subscriptions (Reports) */
+.cal-ev.s4 { background: var(--s4); }
+.cal-ev.sub { cursor: default; }
+.pill-btn.sm { padding: 8px 14px; font-size: 11px; }
+.sub-list { display: flex; flex-direction: column; }
+.sub-item { display: grid; grid-template-columns: 12px minmax(120px, 1fr) minmax(90px, 0.8fr) 80px minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--cream) 12%, transparent); font-family: var(--sans); font-size: 13px; }
+.sub-item.off { opacity: 0.5; }
+.sub-item .dim { color: var(--cream-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-form { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.sub-form label { margin-bottom: 8px; }
+.sub-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; font-family: var(--sans); font-size: 12px; }
+.sub-days > span { margin-right: 6px; color: var(--cream-dim); }
+.sub-acts { display: flex; gap: 14px; align-items: center; }
+.mini.danger { color: var(--bad-text); }
+@media (max-width: 760px) { .sub-item { grid-template-columns: 12px 1fr auto; } .sub-item > span:nth-child(n+4) { display: none; } }

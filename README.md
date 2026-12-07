@@ -361,3 +361,8 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   "Hours you actually worked" takes whole-job prep and cooking hours per menu day (one
   row for all cooking days when there's a single menu). Blank fields use the estimate.
   You keep then shows pay per hour on the hours she really worked, and Reports uses them.
+- Subscriptions (Reports): regular clients with no quote. Each has a name, dietary
+  notes, delivery days, a weekly price and a start (and optional end) date. They show
+  on the Upcoming calendar in purple on their delivery days, and the card totals the
+  weekly and monthly amount. Stored in the sheet's Settings tab ("Subscription
+  clients"), so every device sees them; edit them in Reports.
