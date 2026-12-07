@@ -274,3 +274,6 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Standard portion sizes are set in Settings (comma-separated, shared through
   the sheet). Every Portion size field offers them as she types: "8" or "bowl"
   narrows the list, and she can still type any size of her own.
+- Light or dark: the Light / Dark button in the top bar switches the app
+  between cream and olive. It's remembered per browser and doesn't change the
+  quote PDF, which keeps its own theme per quote.
