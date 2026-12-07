@@ -192,7 +192,7 @@
     return pct === 0 ? 'on estimate' : `${Math.abs(pct)}% ${pct > 0 ? 'over' : 'under'}`;
   }
   function renderGroceryFigures(c) {
-    const lines = (q.shopText || '').split('\n').filter((l) => l.trim()).length;
+    const lines = shopLines().length;
     $('#groceriesNote').textContent = [lines ? plural(lines, 'item') + ' on the list' : '', c.actual.total > 0 ? money(c.actual.total) + ' spent' : ''].filter(Boolean).join(' · ') || 'Optional: a quick shopping list, and what you actually spent';
     $$('#actuals .actual').forEach((row) => {
       const a = c.actual.lines.find((l) => l.id === row.dataset.actual);
@@ -912,7 +912,7 @@
   }
 
   /* ---------- chef prep sheet ---------- */
-  const shopLines = () => (q.shopText || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const shopLines = () => (q.shopText || '').split(/[\n;]/).map((l) => l.trim()).filter(Boolean); // one item per line, or separated by semicolons
   const normLine = (l) => l.trim().toLowerCase();
   const isTicked = (l) => (q.shopTicked || []).indexOf(normLine(l)) >= 0;
   function renderPrep(c) {
@@ -1369,7 +1369,7 @@
     });
   }
   wireRows('#actuals', 'actuals', 'actual', renderActuals);
-  /* Shopping list: write it as text, or tick it off line by line while shopping. */
+  /* Shopping list: write it as text, or preview it as a tick list (and tick items off while shopping). */
   let shopMode = 'write';
   function renderShopCheck() {
     $$('#shopMode [data-shop-mode]').forEach((b) => { const on = b.dataset.shopMode === shopMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') === 'light') document.documentElement.dataset.ui = 'light'; } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261207m">
+<link rel="stylesheet" href="styles.css?v=20261207n">
 </head>
 <body>
 
@@ -122,11 +122,11 @@
             <span class="field-label">Shopping list</span>
             <div class="seg" role="group" aria-label="Shopping list mode" id="shopMode">
               <button type="button" data-shop-mode="write">Write</button>
-              <button type="button" data-shop-mode="check">Check off</button>
+              <button type="button" data-shop-mode="check">Preview</button>
             </div>
             <span class="hint" id="shopCount"></span>
           </div>
-          <textarea rows="8" data-k="shopText" class="shoplist" aria-label="Shopping list" placeholder="One item per line, e.g.&#10;3 lb beef short ribs&#10;2 daikon&#10;white miso&#10;kabocha"></textarea>
+          <textarea rows="8" data-k="shopText" class="shoplist" aria-label="Shopping list" placeholder="One item per line, or separate with semicolons, e.g.&#10;3 lb beef short ribs&#10;2 daikon; white miso; kabocha"></textarea>
           <div id="shopCheck" class="checklist" hidden></div>
           <p class="hint">The list prints as tick boxes on the chef prep sheet (button under the quote summary).</p>
           <h3>What you actually spent</h3>
@@ -342,7 +342,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261207m"></script>
-<script src="app.js?v=20261207m"></script>
+<script src="calc.js?v=20261207n"></script>
+<script src="app.js?v=20261207n"></script>
 </body>
 </html>
