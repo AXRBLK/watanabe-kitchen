@@ -299,6 +299,8 @@ const ACTIONS = {
       const LOGO = /^https:\/\/[^"]+$/.test(biz.logo || '') ? biz.logo : 'https://axrblk.github.io/watanabe-kitchen/invoice-logo.png';
       const rLogo = add(['', '', '', '=IMAGE("' + LOGO + '", 4, 80, 36)']);
       const rTitle = add(['I N V O I C E', '', '', txt_(biz.name || 'Watanabe Kitchen')]);
+      const bizAddr = String(biz.address || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
+      const rAddr = bizAddr.length ? add(['', '', '', txt_(bizAddr.join('\n'))]) : 0;
       const rTag = add(['', '', '', txt_(biz.email || '')]);
       add([]); add([]);
       const rInfo = add(['ISSUED TO:', '', 'INVOICE NO:', number]);
@@ -331,6 +333,7 @@ const ACTIONS = {
       sh.getRange(rTitle, 1, 1, 2).merge().setFontSize(28).setFontWeight('bold').setFontColor('#444444').setWrap(false);
       sh.getRange(rTitle, 3, 1, 2).merge().setFontSize(13).setFontWeight('bold').setHorizontalAlignment('right');
       sh.getRange(rTag, 3, 1, 2).merge().setFontSize(9).setFontColor(SOFT).setHorizontalAlignment('right');
+      if (rAddr) { sh.getRange(rAddr, 3, 1, 2).merge().setFontSize(9).setFontColor(SOFT).setHorizontalAlignment('right'); sh.setRowHeight(rAddr, 15 * bizAddr.length + 4); }
       sh.setRowHeight(rTitle, 56);
       sh.setRowHeight(rLogo, 90);
       sh.getRange(rLogo, 4).setHorizontalAlignment('right').setVerticalAlignment('bottom');
