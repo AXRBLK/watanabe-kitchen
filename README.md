@@ -113,7 +113,7 @@ Business details, defaults and images are kept in the sheet's **Settings** tab
 ## Images
 
 - Quote photos are kept in the browser until the quote is saved to the sheet,
-  then uploaded to the "Watanabe Kitchen quote photos" folder in the Google
+  then uploaded to the "Photos" (inside "Watanabe Kitchen / Xerophyte") folder in the Google
   Drive of the account that deployed the Apps Script.
 - The logo and default cover and footer images are set in Settings, saved to the
   same Drive folder, and listed in the Settings tab by file id.
@@ -242,7 +242,7 @@ version. The URL stays the same.
   breakdown" is off for the quote, the invoice has one chef service line for
   the whole amount before tax. To send one as a PDF: open the
   tab, File → Download → PDF, and choose "Current sheet" and "Fit to width".
-- Photos go to a private Drive folder named "Watanabe Kitchen quote photos".
+- Photos go to a private Drive folder named "Photos" (inside "Watanabe Kitchen / Xerophyte").
 
 ## PDF
 
@@ -381,5 +381,6 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Meal subscriptions have Portions per delivery (next to price per week). It shows in the list, on calendar cards, in the day panel, and in each type's batch row as portions per delivery day.
 - Calendar: quotes are coloured by job type (one-off blue, recurring green), with a small status cell inside each (Quoted, Invoiced, Part paid, Paid). Saved quotes send their job type once Code.gs is redeployed; until then it's worked out from the cooking days.
 - Meal subscriptions: a row of week boxes under each one (weeks run from the start date) to tick off who has paid. Shows paid weeks so far and the amount owed, and the total owed across subscriptions. Stored in the sheet's Paid weeks column as each paid week's start date.
-- Invoices are Google Docs (not tabs) in the "Watanabe Kitchen invoices" folder. The Invoices log links each number to its doc and keeps the doc ID; recording a payment adds Paid / Balance due (or Includes tip) under the doc's total. To cancel an invoice, set its status to Void in the log. Older tab invoices keep working.
-- Drive: the spreadsheet, "Watanabe Kitchen invoices" and "Watanabe Kitchen quote photos" live in one folder, "Watanabe Kitchen / Xerophyte". After updating Code.gs, run organizeDrive once from the Apps Script editor: it makes the folder, moves everything in, and asks for the new permissions (Google Docs, fetching the logo).
+- Invoices are Google Docs (not tabs) in the Invoices folder. The Invoices log links each number to its doc and keeps the doc ID; recording a payment adds Paid / Balance due (or Includes tip) under the doc's total. To cancel an invoice, set its status to Void in the log. Older tab invoices keep working.
+- Drive: the spreadsheet, the Invoices and Photos folders live in one folder, "Watanabe Kitchen / Xerophyte". After updating Code.gs, run organizeDrive once from the Apps Script editor: it makes the folder, moves everything in, and asks for the new permissions (Google Docs, fetching the logo).
+- Photo files are named "Caption · quoteid-photoid.jpg" (the dish name if there's no caption), and renamed whenever the quote is saved after the caption changes.

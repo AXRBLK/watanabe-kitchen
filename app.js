@@ -1579,7 +1579,7 @@
     const todo = q.photos.filter((p) => p.dataUrl && !p.driveId);
     for (let i = 0; i < todo.length; i++) {
       say(`Uploading photo ${i + 1} of ${todo.length}…`); busyText(`Uploading photo ${i + 1} of ${todo.length}…`);
-      const r = await api('uploadPhoto', { quoteId: q.id, name: `${q.id}-${todo[i].id}.jpg`, dataUrl: todo[i].dataUrl });
+      const r = await api('uploadPhoto', { quoteId: q.id, name: `${(todo[i].caption || todo[i].dish || '').trim() ? (todo[i].caption || todo[i].dish).trim() + ' · ' : ''}${q.id}-${todo[i].id}.jpg`, dataUrl: todo[i].dataUrl });
       todo[i].driveId = r.id;
     }
     say('Saving quote…'); busyText('Saving the quote…');
@@ -1986,7 +1986,7 @@
       document.title = old;
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
-      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the “Watanabe Kitchen invoices” Drive folder and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
+      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the Invoices folder in Drive and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
       $('#invoiceStatus').textContent = ''; $('#invActions').hidden = false; $('#invDoneActions').hidden = true;
       const hasActual = lastCalc.actual.total > 0;
       $('#invGroceries').hidden = !hasActual;

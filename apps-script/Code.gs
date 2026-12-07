@@ -11,8 +11,8 @@
 
 const QUOTES_TAB = 'Quotes';
 const INVOICES_TAB = 'Invoices';
-const PHOTO_FOLDER_NAME = 'Watanabe Kitchen quote photos';
-const INVOICE_FOLDER_NAME = 'Watanabe Kitchen invoices';
+const PHOTO_FOLDER_NAME = 'Photos';
+const INVOICE_FOLDER_NAME = 'Invoices';
 const HOME_FOLDER_NAME = 'Watanabe Kitchen / Xerophyte'; // holds this spreadsheet, the invoices folder and the photos folder
 const SETTINGS_TAB = 'Settings';
 const OLIVE = '#2f301f';
@@ -81,7 +81,7 @@ const INVOICE_HEADERS = [
 ];
 
 /**
- * Puts the spreadsheet, the invoices folder and the quote photos folder into one Drive folder,
+ * Puts the spreadsheet, the Invoices folder and the Photos folder into one Drive folder,
  * "Watanabe Kitchen / Xerophyte". Safe to run again. Run it once from the Apps Script editor after
  * updating this script: that also asks for the new permissions (Google Docs for invoices).
  */
@@ -108,6 +108,14 @@ function homeFolder_() {
   return home;
 }
 /** Moves a folder into the home folder if it isn't there already. */
+/** Gives a folder its current name (e.g. the old "Watanabe Kitchen invoices" becomes "Invoices"), checked once. */
+function named_(folder, name) {
+  const props = PropertiesService.getScriptProperties(); const key = 'NAMED_' + folder.getId();
+  if (props.getProperty(key) === name) return folder;
+  if (folder.getName() !== name) folder.setName(name);
+  props.setProperty(key, name);
+  return folder;
+}
 function intoHome_(folder) {
   const props = PropertiesService.getScriptProperties(); const key = 'IN_HOME_' + folder.getId();
   if (props.getProperty(key)) return folder; // already checked once: skip the Drive lookups
@@ -174,6 +182,7 @@ const ACTIONS = {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const sh = tab_(ss, QUOTES_TAB, QUOTE_HEADERS);
       const q = req.quote, s = req.summary;
+      renamePhotos_(q);
       if (!q || !q.id) throw new Error('Quote is missing its id.');
       let row = findRow_(sh, 1, q.id);
       if (!q.number) q.number = row ? String(sh.getRange(row, 2).getValue()) : nextNumber_(sh, 2, 'Q-');
@@ -386,7 +395,7 @@ const ACTIONS = {
   uploadPhoto: function (req) {
     const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(req.dataUrl || '');
     if (!m) throw new Error('Photo must be a JPG, PNG or WebP image.');
-    const name = String(req.name || 'photo.jpg').replace(/[^\w.\-]/g, '_');
+    const name = photoFileName_(req.name || 'photo.jpg');
     const blob = Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name);
     const file = photoFolder_().createFile(blob);
     return { id: file.getId() };
@@ -647,12 +656,12 @@ function nextNumber_(sh, col, prefix) {
 
 /* ---------- Invoice docs ---------- */
 
-/** "Watanabe Kitchen invoices": made once, inside the home folder. */
+/** "Invoices": made once, inside the home folder. */
 function invoiceFolder_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('INVOICE_FOLDER_ID');
   if (id) {
-    try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return intoHome_(f); } catch (e) { /* deleted; make a new one */ }
+    try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return named_(intoHome_(f), INVOICE_FOLDER_NAME); } catch (e) { /* deleted; make a new one */ }
   }
   const folder = homeFolder_().createFolder(INVOICE_FOLDER_NAME);
   props.setProperty('INVOICE_FOLDER_ID', folder.getId());
@@ -747,11 +756,32 @@ function stampInvoiceDoc_(docId, paid, on, amount, tip, total) {
   doc.saveAndClose();
 }
 
+/** Photo file names: "Caption · quoteid-photoid.jpg", so they're easy to find in the Photos folder. */
+function photoFileName_(name) {
+  return String(name).replace(/[\/\\:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) || 'photo.jpg';
+}
+function renamePhotos_(q) {
+  const photos = (q && q.photos) || []; if (!photos.length) return;
+  let folderId = null;
+  photos.forEach(function (p) {
+    if (!p.driveId) return;
+    const cap = String(p.caption || p.dish || '').trim();
+    const want = photoFileName_((cap ? cap + ' · ' : '') + q.id + '-' + p.id + '.jpg');
+    try {
+      const f = DriveApp.getFileById(String(p.driveId));
+      if (f.getName() === want) return;
+      folderId = folderId || photoFolder_().getId();
+      const ps = f.getParents(); let inFolder = false; while (ps.hasNext()) if (ps.next().getId() === folderId) inFolder = true;
+      if (inFolder) f.setName(want); // only ever rename quote photos
+    } catch (e) { /* photo deleted from Drive: nothing to rename */ }
+  });
+}
+
 function photoFolder_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('PHOTO_FOLDER_ID');
   if (id) {
-    try { return intoHome_(DriveApp.getFolderById(id)); } catch (e) { /* folder was deleted; make a new one */ }
+    try { return named_(intoHome_(DriveApp.getFolderById(id)), PHOTO_FOLDER_NAME); } catch (e) { /* folder was deleted; make a new one */ }
   }
   const folder = homeFolder_().createFolder(PHOTO_FOLDER_NAME);
   props.setProperty('PHOTO_FOLDER_ID', folder.getId());
