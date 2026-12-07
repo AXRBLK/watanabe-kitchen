@@ -118,7 +118,7 @@ Business details, defaults and images are kept in the sheet's **Settings** tab
 
 ## Clients
 
-- Client name, email and address are entered under "who & when". The address
+- Client name, email and address are entered under "who & what". The address
   prints in the invoice's Bill to block.
 
 ## Dates
@@ -173,7 +173,7 @@ Business details, defaults and images are kept in the sheet's **Settings** tab
 ## Coverage and dietary needs
 
 - The meals a job includes (Breakfast, Lunch, Dinner, Snack, or her own) are
-  ticked under "how many". That list is the Meal dropdown on every dish, and its
+  ticked under "when & how many". That list is the Meal dropdown on every dish, and its
   length is "meals per person per day".
 - Dietary groups are named subsets of the headcount (presets: gluten-free,
   dairy-free, vegetarian, vegan, anti-inflammatory, postpartum; or any name).
