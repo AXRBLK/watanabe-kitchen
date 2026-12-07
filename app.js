@@ -311,7 +311,7 @@
           ${q.meals.map((m) => `<option value="${esc(m)}"${sameText(m, x.meal) ? ' selected' : ''}>${esc(m)}</option>`).join('')}
         </select>
         <input type="text" data-f="name" list="dishLib" value="${esc(x.name)}" placeholder="Dish" aria-label="Dish name">
-        <input type="text" data-f="desc" value="${esc(x.desc)}" placeholder="What the client reads on the menu" aria-label="Description">
+        <textarea rows="1" data-f="desc" class="grow" placeholder="Menu description" title="What the client reads on the menu" aria-label="Menu description">${esc(x.desc)}</textarea>
         <input type="text" data-f="size" value="${esc(x.size)}" placeholder="6 oz, 1 bowl" aria-label="Portion size">
         <input type="number" min="0" step="1" data-f="portions" value="${x.portions || ''}" aria-label="Number of portions">
         <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="groceries" value="${x.groceries || ''}" aria-label="Grocery cost for this dish"></span>
@@ -358,12 +358,14 @@
         <div class="meal-head" data-drop-meal="${esc(g.meal)}"><span>${esc(g.meal || 'No meal chosen')}</span>${g.dishes.length ? '' : '<span class="empty">Nothing yet. Drag a dish here or add one.</span>'}<button type="button" class="mini" data-add-dish data-meal="${esc(g.meal)}">+ Dish</button></div>
         ${g.dishes.map(dishRow).join('')}`).join('')}`}
         <div class="day-foot">
-          <span></span>
+          <span class="labor-label">Labor estimate <small>for this cooking day</small></span>
           <label>Prep <span class="unit"><input type="number" min="0" step="0.25" data-df="prep" value="${d.prep || ''}"><i>hrs</i></span></label>
           <label>Cooking <span class="unit"><input type="number" min="0" step="0.25" data-df="cook" value="${d.cook || ''}"><i>hrs</i></span></label>
         </div>
       </div>`).join('');
+    requestAnimationFrame(() => growBoxes($('#days')));
   }
+  function growBoxes(root) { $$('textarea.grow', root).forEach((t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }); }
   function findDay(el) { const n = el.closest('[data-day]'); return n && q.days.find((d) => d.id === n.dataset.day); }
   function addDish(day, afterId, meal) {
     const dish = blankDish();
@@ -537,6 +539,21 @@
   }
   const cents2 = (v) => WKCalc.cents(v);
 
+  const hrs = (n) => `${+Number(n).toFixed(2)} hr${Number(n) === 1 ? '' : 's'}`;
+  /* "3 days × 2 hrs prep = 6 hrs", per menu day: for her eyes only. */
+  function hoursBreakdown(c) {
+    const many = c.dayTotals.filter((d) => d.uses > 0).length > 1;
+    const lines = [];
+    c.dayTotals.forEach((d, i) => {
+      if (!d.uses) return;
+      const who = many ? `${dayName(q.days[i] || {}, i)}: ` : '';
+      const days = `${d.uses} day${d.uses === 1 ? '' : 's'}`;
+      if (d.prep) lines.push(`${who}${days} × ${hrs(d.prep)} prep = ${hrs(d.prep * d.uses)}`);
+      if (d.cook) lines.push(`${who}${days} × ${hrs(d.cook)} cooking = ${hrs(d.cook * d.uses)}`);
+    });
+    return lines.length ? `<div class="sub2">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : '';
+  }
+
   function renderSummary(c) {
     const taxNote = c.tax > 0 ? ' before tax' : '';
     const head = headlineKey(c);
@@ -550,7 +567,8 @@
       <p class="hint">${esc(basisText(c))} · ${plural(c.servings, 'meal')} in all</p>
       <div class="lines">
         <div><span>Service fee</span><b>${money(c.service)}</b></div>
-        <div class="sub"><span>${c.hours} hrs × ${money(c.rate)}</span><span>${money(c.labor)}</span></div>
+        <div class="sub"><span>${hrs(c.hours)} × ${money(c.rate)}</span><span>${money(c.labor)}</span></div>
+        ${hoursBreakdown(c)}
         <div class="sub"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>${money(cents2(c.markup - c.markupParts.rounding))}</span></div>
         ${c.markupParts.rounding ? `<div class="sub"><span>Rounded ${c.roundMode === 'nearest' ? 'to the nearest' : c.roundMode + ' to'} $5${c.roundedBeforeTax ? ' (before tax)' : ''}</span><span>${c.markupParts.rounding > 0 ? '+' : '−'}${money(Math.abs(c.markupParts.rounding))}</span></div>` : ''}
         <div><span>Groceries, at cost</span><b>${money(c.groceries)}</b></div>
@@ -838,6 +856,7 @@
   });
 
   const daysEl = $('#days');
+  daysEl.addEventListener('input', (e) => { if (e.target.matches('textarea.grow')) growBoxes(e.target.parentNode); });
   daysEl.addEventListener('input', (e) => {
     const day = findDay(e.target); if (!day) return;
     const row = e.target.closest('[data-dish]');
@@ -908,7 +927,7 @@
   });
   daysEl.addEventListener('keydown', (e) => {
     // Enter in a dish row starts the next dish.
-    if (e.key !== 'Enter' || !e.target.closest('[data-dish]') || e.target.tagName === 'SELECT') return;
+    if (e.key !== 'Enter' || e.shiftKey || !e.target.closest('[data-dish]') || e.target.tagName === 'SELECT') return;
     e.preventDefault();
     addDish(findDay(e.target), e.target.closest('[data-dish]').dataset.dish);
   });
