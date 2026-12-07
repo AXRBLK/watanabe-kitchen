@@ -1716,7 +1716,13 @@
     const why = !settings.url ? 'Connect the Google Sheet in Settings first; past quotes are read from it.'
       : libError ? libErrorText()
       : 'No days from other saved quotes yet. Days from the quote you have open aren\'t listed here; use "Duplicate day" to copy one of those.';
-    $('#pastDays').innerHTML = !others ? `<p class="hint">${esc(why)}</p>` : lib.days.map((d) => `<button type="button" class="rowbtn" data-key="${esc(d.key)}"><span>${esc(d.label)}: ${esc(d.items.map((i) => i.name).join(', '))}<br><small>${esc(d.from || 'Saved quote')} · ${d.prep + d.cook} hrs</small></span><b>${money(d.items.reduce((s, i) => s + scaled(i.perPortion, ''), 0))}</b></button>`).join('');
+    $('#pastDays').innerHTML = !others ? `<p class="hint">${esc(why)}</p>` : `<div class="past-head"><span>Day and dishes <small>(grocery cost)</small></span><span>Target grocery budget / day</span></div>` + lib.days.map((d) => {
+      // Dishes grouped by meal type, in the order the meals first appear; each with its grocery cost for this headcount.
+      const groups = []; d.items.forEach((i) => { let g = groups.find((x) => x.meal === i.meal); if (!g) groups.push((g = { meal: i.meal, items: [] })); g.items.push(i); });
+      groups.sort((x, y) => (!x.meal) - (!y.meal)); // dishes without a meal type go last, under "Other"
+      const lines = groups.map((g) => `<span class="pd-meal">${g.meal || groups.length > 1 ? `<em>${esc(g.meal || 'Other')}</em>` : ''}${g.items.map((i) => `${esc(i.name)} <span class="pd-cost">(${money(scaled(i.perPortion, ''))})</span>`).join(', ')}</span>`).join('');
+      return `<button type="button" class="rowbtn past-day" data-key="${esc(d.key)}"><span><b class="pd-label">${esc(d.label)}</b>${lines}<small>${esc(d.from || 'Saved quote')} · ${d.prep + d.cook} hrs</small></span><b>${money(d.items.reduce((s, i) => s + scaled(i.perPortion, ''), 0))}</b></button>`;
+    }).join('');
     $('#dlgDays').showModal();
   };
   $('#pastDays').addEventListener('click', (e) => {

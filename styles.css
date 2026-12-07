@@ -1041,3 +1041,13 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .ah-row.bd .ah-name { font-size: 14px; }
 .ah-row.bd input { margin-top: 0; padding-top: 6px; padding-bottom: 6px; }
 .ah-row.bd.first { align-items: end; }
+
+/* Days from past quotes: dishes grouped by meal, grocery cost per dish */
+.past-head { display: flex; justify-content: space-between; gap: 12px; padding: 0 14px 6px; font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.past-head small { letter-spacing: 0.04em; text-transform: none; font-size: 11px; }
+.past-head span:last-child { text-align: right; }
+.past-day .pd-label { display: block; margin-bottom: 4px; font-weight: 600; }
+.past-day .pd-meal { display: block; margin: 2px 0; }
+.past-day .pd-meal em { font-style: normal; font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; margin-right: 8px; opacity: 0.75; }
+.past-day .pd-cost { font-family: var(--sans); font-size: 12px; opacity: 0.7; white-space: nowrap; }
+.past-day small { display: block; margin-top: 4px; }
