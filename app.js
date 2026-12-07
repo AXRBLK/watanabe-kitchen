@@ -52,7 +52,9 @@
     portionSizes: '4 oz, 6 oz, 8 oz, 12 oz, 16 oz, 1 cup, 2 cups, 1 bowl, 1 plate, 1 piece, 2 pieces, 1 slice, 1 pint, 1 quart',
     containerFee: 2,
     depositPct: 50,
-    changeNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup\n\nThis quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
+    changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
+    recurringNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup',
+    oneOffNote: '',
     payment: '',
     url: '',
     key: '',
@@ -924,6 +926,10 @@
   }
 
   /* "the details": everything known about the client, then her notes and the renegotiation note. */
+  /* One-off or recurring: picked at the top of the quote, or worked out from the schedule (more than one cooking day = recurring). */
+  const jobType = (c) => q.jobType || ((c || lastCalc || WKCalc.calc(q)).serviceDays > 1 ? 'recurring' : 'one-off');
+  // What prints in "the details": the note for this kind of job, the quote's own terms, then the note on every quote.
+  const quoteNotes = () => [jobType() === 'recurring' ? settings.recurringNote : settings.oneOffNote, q.notes, settings.changeNote].filter((x) => String(x || '').trim()).join('\n\n');
   // Notes: lines starting with • or - become a list; everything else stays as paragraphs.
   function notesHtml(text) {
     const out = []; let list = [];
@@ -940,7 +946,7 @@
     const cl = q.client || {};
     const containers = q.containers === 'chef' ? 'Glass containers provided by the chef' + (q.showBreakdown !== false && (lastCalc || {}).containerLine ? ' (listed in the price)' : '') : q.containers === 'client' ? 'Please have your own glass containers ready for us to fill' : '';
     const rows = [['Client', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Address', cl.address], ['Containers', containers]].filter(([, v]) => String(v || '').trim());
-    const notes = [q.notes, settings.changeNote].filter(Boolean).join('\n\n');
+    const notes = quoteNotes();
     if (!rows.length && !notes) return '';
     return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${notes ? notesHtml(notes) : ''}</section>`;
   }
@@ -981,7 +987,7 @@
         ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? sub('Per meal' + (c.tax > 0 ? ', before tax' : ''), money(c.views.meal)) : ''}
         ${depositOf(c) ? line(`Deposit (${depositOf(c).pct}%)`, money(depositOf(c).amount), 'dep') : ''}
       </div>
-      ${(() => { const n = [q.notes, settings.changeNote].filter(Boolean).join('\n\n'); return n ? `<div class="r-notes">${notesHtml(n)}</div>` : ''; })()}
+      ${(() => { const n = quoteNotes(); return n ? `<div class="r-notes">${notesHtml(n)}</div>` : ''; })()}
       <div class="r-foot">
         <p class="jp">いただきます!</p>
         ${settings.tagline ? `<p class="tag">${esc(settings.tagline)}</p>` : ''}
@@ -1284,6 +1290,8 @@
     $$('#containersSeg [data-cont]').forEach((b) => { const on = b.dataset.cont === q.containers; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('#containerFeeWrap').hidden = q.containers !== 'chef';
     $('#containerNote').textContent = q.containers === 'chef' ? (c.containerLine ? `${money(c.containerLine.amount)} for ${plural(c.servings, 'meal')}, added to materials & misc.` : 'Set a charge per meal.') : q.containers === 'client' ? 'The quote asks the client to have glass containers ready.' : 'Not stated on the quote yet.';
+    const jt = $('[data-k="jobType"]'); if (jt && document.activeElement !== jt) jt.value = jobType(c);
+    $('#jobTypeHint').textContent = q.jobType ? '' : 'Set from the schedule. Pick one to override.';
     const single = c.serviceDays <= 1;
     $$('#days [data-dup]').forEach((b) => (b.hidden = single));
     // One cooking day: no extra days to add; a past day fills this one instead.
@@ -2170,7 +2178,9 @@
     ['dietPresets', 'Dietary categories', 'Comma-separated quick picks under "Dietary needs"'],
     ['portionSizes', 'Portion sizes', 'Comma-separated; offered on every dish\'s Portion size'],
     ['seasonalNote', 'Simple menu note', 'Starting note for Simple menu quotes'],
-    ['changeNote', 'Note printed on every quote', 'Ends every quote PDF; lines starting with • become a list'],
+    ['changeNote', 'Note printed on every quote', 'Ends every quote PDF'],
+    ['recurringNote', 'Note for recurring plans', 'Printed on recurring quotes; lines starting with • become a list'],
+    ['oneOffNote', 'Note for one-off jobs', 'Printed on one-off quotes; lines starting with • become a list'],
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
     ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
     ['payment', 'Payment instructions', 'Printed on invoices'],

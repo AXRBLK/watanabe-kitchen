@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261209s">
+<link rel="stylesheet" href="styles.css?v=20261209t">
 </head>
 <body>
 
@@ -36,6 +36,11 @@
 
       <section>
         <h2>who &amp; what</h2>
+        <div class="job-type">
+          <label>Job type <select data-k="jobType"><option value="one-off">One-off</option><option value="recurring">Recurring</option></select></label>
+          <span class="info" tabindex="0" role="img" aria-label="Chooses which note prints on the quote: the recurring-plan note or the one-off note, both set in Settings." data-tip="Chooses which note prints on the quote: the recurring-plan note or the one-off note, both set in Settings.">i</span>
+          <span class="hint" id="jobTypeHint"></span>
+        </div>
         <div class="client-name">
           <label>Client name <input type="text" data-k="client.name" placeholder="P-Chan Blobbins"></label>
           <select id="clientPick" aria-label="Fill in a past client's details" hidden></select>
@@ -311,6 +316,8 @@
         <option value="none">None</option>
       </select>
     </label>
+    <label>Note for recurring plans <textarea rows="6" data-s="recurringNote" placeholder="Start lines with • to make a list"></textarea></label>
+    <label>Note for one-off jobs <textarea rows="4" data-s="oneOffNote" placeholder="e.g. Every dinner includes: …  (start lines with • to make a list)"></textarea></label>
     <label>Note printed on every quote <textarea rows="3" data-s="changeNote"></textarea></label>
     <label>Payment instructions (printed on invoices) <textarea rows="2" data-s="payment"></textarea></label>
     <details class="conn" id="connFold">
@@ -387,7 +394,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261209s"></script>
-<script src="app.js?v=20261209s"></script>
+<script src="calc.js?v=20261209t"></script>
+<script src="app.js?v=20261209t"></script>
 </body>
 </html>
