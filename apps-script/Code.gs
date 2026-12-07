@@ -28,6 +28,13 @@ const QUOTE_HEADERS = [
 function qc_(name) { const i = QUOTE_HEADERS.indexOf(name); if (i < 0) throw new Error('No Quotes column ' + name); return i; }
 const SPENDING_TAB = 'Spending';
 const SUBS_TAB = 'Meal subscriptions';
+
+/** The Meal subscriptions tab; an older "Subscriptions" tab is renamed so its rows are kept. */
+function subsTab_(ss) {
+  const old = ss.getSheetByName('Subscriptions');
+  if (old && !ss.getSheetByName(SUBS_TAB)) old.setName(SUBS_TAB);
+  return tab_(ss, SUBS_TAB, SUBS_HEADERS);
+}
 const SUBS_HEADERS = ['ID', 'Name', 'Price per week', 'Delivery days', 'Dietary needs', 'Starts', 'Ends', 'Active', 'Last saved', 'Type', 'Delivery time', 'Delivery instructions'];
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in the app
 const SPENDING_HEADERS = ['Quote #', 'Client', 'Covers', 'Spent', 'Estimate for this', 'Difference', 'Note', 'Last saved', 'Quote ID', 'Entry ID'];
@@ -65,7 +72,7 @@ function setup() {
   tab_(ss, QUOTES_TAB, QUOTE_HEADERS);
   tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
   tab_(ss, SPENDING_TAB, SPENDING_HEADERS);
-  tab_(ss, SUBS_TAB, SUBS_HEADERS);
+  subsTab_(ss);
   photoFolder_();
   const props = PropertiesService.getScriptProperties();
   let key = props.getProperty('ACCESS_KEY');
@@ -245,7 +252,7 @@ const ACTIONS = {
 
   /** Meal subscriptions (no quote): one row each on the Meal subscriptions tab. */
   listSubs: function () {
-    const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), SUBS_TAB, SUBS_HEADERS);
+    const sh = subsTab_(SpreadsheetApp.getActiveSpreadsheet());
     const last = sh.getLastRow(); if (last < 2) return { subs: [] };
     const subs = sh.getRange(2, 1, last - 1, SUBS_HEADERS.length).getValues().filter(function (r) { return String(r[0]); }).map(function (r) {
       return { id: String(r[0]), name: String(r[1]), price: Number(r[2]) || 0,
@@ -258,7 +265,7 @@ const ACTIONS = {
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       const s = req.sub || {}; if (!s.id) throw new Error('Missing subscription id');
-      const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), SUBS_TAB, SUBS_HEADERS);
+      const sh = subsTab_(SpreadsheetApp.getActiveSpreadsheet());
       const row = findRow_(sh, 1, s.id) || sh.getLastRow() + 1;
       const days = (s.days || []).slice().sort().map(function (i) { return DAY_NAMES[i]; }).filter(String).join(', ');
       sh.getRange(row, 1, 1, SUBS_HEADERS.length).setValues([[txt_(s.id), txt_(s.name || ''), n_(s.price), days, txt_(s.diet || ''),
@@ -270,7 +277,7 @@ const ACTIONS = {
   deleteSub: function (req) {
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), SUBS_TAB, SUBS_HEADERS);
+      const sh = subsTab_(SpreadsheetApp.getActiveSpreadsheet());
       const row = findRow_(sh, 1, req.id); if (row) sh.deleteRow(row);
       return { id: req.id };
     } finally { lock.releaseLock(); }
