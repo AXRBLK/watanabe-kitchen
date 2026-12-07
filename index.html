@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261208m">
+<link rel="stylesheet" href="styles.css?v=20261208n">
 </head>
 <body>
 
@@ -295,9 +295,11 @@
     </label>
     <label>Note printed on every quote <textarea rows="3" data-s="changeNote"></textarea></label>
     <label>Payment instructions (printed on invoices) <textarea rows="2" data-s="payment"></textarea></label>
-    <h3>Google Sheet connection <span class="info" tabindex="0" role="img" aria-label="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only." data-tip="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only.">i</span></h3>
-    <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-    <label>Access key <input type="password" data-s="key"></label>
+    <details class="conn" id="connFold">
+      <summary><h3>Google Sheet connection <span class="info" tabindex="0" role="img" aria-label="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only." data-tip="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only.">i</span></h3><span class="conn-state" id="connState"></span></summary>
+      <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
+      <label>Access key <input type="password" data-s="key"></label>
+    </details>
     <p class="status" id="settingsStatus"></p>
     <div class="dlg-actions">
       <button type="button" class="ghost" id="btnTest">Test connection</button>
@@ -367,7 +369,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261208m"></script>
-<script src="app.js?v=20261208m"></script>
+<script src="calc.js?v=20261208n"></script>
+<script src="app.js?v=20261208n"></script>
 </body>
 </html>

@@ -761,3 +761,11 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .rep-tip { position: fixed; z-index: 60; pointer-events: none; background: var(--cream); color: var(--olive); font-family: var(--sans); font-size: 12.5px; line-height: 1.5; padding: 8px 11px; border-radius: 8px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25); max-width: 280px; }
 .rep-tip .sw { margin-right: 5px; vertical-align: -1px; }
 @media print { .reports { display: none !important; } }
+
+/* Settings: the Google Sheet connection folds away once it's set up. */
+.conn > summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; margin: 22px 0 10px; }
+.conn > summary::-webkit-details-marker { display: none; }
+.conn > summary h3 { margin: 0; }
+.conn > summary::after { content: '+'; font-family: var(--sans); font-size: 18px; line-height: 1; margin-left: auto; }
+.conn[open] > summary::after { content: '−'; }
+.conn-state { font-family: var(--sans); font-size: 12px; color: var(--cream-dim); }

@@ -1883,6 +1883,9 @@
   const fillSettings = () => $$('#dlgSettings [data-s]').forEach((el) => { if (document.activeElement !== el) fillInput(el, settings[el.dataset.s]); });
   $('#btnSettings').onclick = async () => {
     fillSettings(); imgSay('');
+    // Connection details stay folded once they're filled in; open when there's nothing yet.
+    $('#connFold').open = !(settings.url && settings.key);
+    $('#connState').textContent = settings.url && settings.key ? 'Connected' : 'Not set up';
     $('#settingsStatus').textContent = ''; renderImagePreviews(); $('#dlgSettings').showModal();
     // Show the latest from the sheet, in case it was edited there.
     if (settings.url && !sharedDirty && await loadShared()) fillSettings();
