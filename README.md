@@ -31,6 +31,16 @@ creates invoices there.
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
 - Per meal / person / day / week figures divide the pre-tax subtotal.
 
+## Template day and copying forward
+
+- A new menu day starts as a template with one empty dish row for each meal
+  ticked under "Meals each day". Ticking or unticking a meal adds or removes
+  those empty rows on every day; dishes she has started are never deleted (they
+  move to "No meal chosen", and return if the meal is ticked again).
+- In days mode, one template day is served on every cooking day. "Copy forward"
+  copies the last menu day until there is one per cooking day, so each can be
+  changed on its own. Prices don't change when copying forward.
+
 ## Menu entry and shopping list
 
 - Dishes are grouped by meal in each day card. Drag a dish by its handle to

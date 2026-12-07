@@ -49,7 +49,13 @@
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 
   function blankDish() { return { id: uid(), meal: '', name: '', desc: '', size: '', portions: '', groceries: 0, safe: [] }; }
-  function blankDay(n) { return { id: uid(), label: 'Day ' + n, prep: 0, cook: 0, dishes: [blankDish()], seasonal: blankSeasonal() }; }
+  /* A new day is a template: one empty dish row for each meal the job includes. */
+  function blankDay(n, meals) {
+    const list = meals || q.meals || []; // q always exists by the time a day is added without meals given
+    const dishes = list.length ? list.map((m) => Object.assign(blankDish(), { meal: m })) : [blankDish()];
+    return { id: uid(), label: 'Day ' + n, prep: 0, cook: 0, dishes, seasonal: blankSeasonal() };
+  }
+  const isBlankDish = (x) => !String(x.name || '').trim() && !String(x.desc || '').trim() && !String(x.size || '').trim() && !Number(x.groceries) && !x.portions && !(x.safe || []).length;
   function blankSeasonal() { return { groceries: 0, note: '', portions: '', safe: {} }; }
   function seas(d) { return d.seasonal || (d.seasonal = blankSeasonal()); }
   function blankQuote() {
@@ -59,7 +65,7 @@
       people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'],
       schedule: { mode: 'days', count: 1, weeks: 2, weekdays: [] },
       groups: [],
-      days: [blankDay(1)],
+      days: [blankDay(1, ['Breakfast', 'Lunch', 'Dinner'])],
       rate: settings ? settings.rate : 75,
       extras: [],
       markupPct: settings ? settings.markupPct : 20,
@@ -80,7 +86,7 @@
         dishes: (saved.items || []).map((i) => ({ id: i.id || uid(), name: i.name || '', desc: i.desc || '', size: '', portions: '', groceries: i.groceries || 0 })),
       }];
     }
-    if (!out.days.length) out.days = [blankDay(1)];
+    if (!out.days.length) out.days = [blankDay(1, out.meals)];
     if (saved && !saved.schedule) {
       // Older quotes repeated every built day once a week for "weeks" weeks.
       const weeks = Math.floor(Number(saved.weeks)) || 1;
@@ -247,7 +253,7 @@
     if (!q.days.length) return '';
     if (c.mode === 'weeks') return c.daysPerWeek ? `Each week: ${q.days.map((d, i) => dayName(d, i)).join(', ')}.` : 'Pick at least one day of the week to serve on.';
     if (!c.serviceDays) return 'Enter how many cooking days the job has.';
-    if (c.built === 1) return c.serviceDays > 1 ? `The same menu is served on all ${c.serviceDays} cooking days.` : '';
+    if (c.built === 1) return c.serviceDays > 1 ? `${dayName(q.days[0], 0)} is your template: it's served on all ${c.serviceDays} cooking days. Copy it forward when you want days to differ.` : '';
     const order = []; for (let i = 0; i < Math.min(c.serviceDays, 8); i++) order.push(dayName(q.days[i % c.built], i % c.built));
     return `${plural(c.built, 'menu day')} rotate over ${plural(c.serviceDays, 'cooking day')}: ${order.join(', ')}${c.serviceDays > 8 ? ', …' : ''}.`;
   }
@@ -262,16 +268,43 @@
       return `<button type="button" class="chip${on ? ' on' : ''}" data-meal="${esc(m)}" aria-pressed="${on}">${esc(m)}</button>`;
     }).join('');
   }
+  /* Every day gets an empty row for any ticked meal it has no dish for; stray empty rows with no meal are dropped. */
+  function syncMealRows() {
+    q.days.forEach((d) => {
+      q.meals.forEach((m) => { if (!d.dishes.some((x) => sameText(x.meal, m))) d.dishes.push(Object.assign(blankDish(), { meal: m })); });
+      if (q.meals.length) d.dishes = d.dishes.filter((x) => mealInList(x.meal) || !isBlankDish(x));
+      if (!d.dishes.length) d.dishes.push(blankDish());
+    });
+  }
+  /* Turn the template into one menu day per cooking day by copying the last day forward. */
+  function copyForward() {
+    const target = Math.min(lastCalc ? lastCalc.serviceDays : 0, 60);
+    while (q.days.length < target) {
+      const src = q.days[q.days.length - 1];
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = uid(); copy.label = 'Day ' + (q.days.length + 1); delete copy.weekday;
+      copy.dishes.forEach((x) => (x.id = uid()));
+      q.days.push(copy);
+    }
+    renderDays(); refresh();
+  }
   function setMeal(name, on) {
     name = String(name || '').trim(); if (!name) return;
     if (on && !mealInList(name)) {
       // Keep the usual order: presets first, then her own in the order added.
       const order = MEAL_PRESETS.concat(q.meals.filter((m) => !MEAL_PRESETS.some((p) => sameText(p, m))), [name]);
       q.meals = order.filter((m, i) => order.findIndex((o) => sameText(o, m)) === i && (mealInList(m) || sameText(m, name)));
+      // Dishes that were under this meal before it was unticked go back to it.
+      q.days.forEach((d) => d.dishes.forEach((x) => { if (!mealInList(x.meal) && sameText(x.lastMeal, name)) { x.meal = mealInList(name); delete x.lastMeal; } }));
     } else if (!on) {
       q.meals = q.meals.filter((m) => !sameText(m, name));
-      q.days.forEach((d) => d.dishes.forEach((x) => { if (sameText(x.meal, name)) x.meal = ''; }));
+      // Empty rows for that meal go; dishes she's started keep their content and move to "No meal chosen".
+      q.days.forEach((d) => {
+        d.dishes = d.dishes.filter((x) => !(sameText(x.meal, name) && isBlankDish(x)));
+        d.dishes.forEach((x) => { if (sameText(x.meal, name)) { x.lastMeal = x.meal; x.meal = ''; } });
+      });
     }
+    syncMealRows();
     renderMeals(); renderDays(); refresh();
   }
 
@@ -750,6 +783,9 @@
     const dh = $('#dateHint');
     dh.className = 'hint' + (notes.length ? ' soft' : '');
     dh.innerHTML = notes.map(esc).concat(lines).join(' ') || (q.start ? `Shown at the top of the quote and invoice: ${esc(dateRange(c))}.` : '');
+    const cf = $('#copyForward');
+    cf.hidden = !(c.mode === 'days' && c.serviceDays > c.built && c.built > 0);
+    if (!cf.hidden) cf.textContent = `Copy ${dayName(q.days[q.days.length - 1], q.days.length - 1)} forward: ${plural(c.serviceDays - c.built, 'more day')} to fill all ${c.serviceDays}`;
     const rh = $('#rotationHint');
     rh.className = 'hint' + (c.unserved ? ' warn' : '');
     rh.textContent = c.unserved
@@ -1026,6 +1062,7 @@
     const b = e.target.closest('[data-key]'); if (!b) return;
     addPastDay(b.dataset.key); $('#dlgDays').close();
   });
+  $('#copyForward').onclick = copyForward;
   $('#addDay').onclick = () => { if (placeDay(blankDay(q.days.length + 1))) { renderSchedule(); renderDays(); refresh(); } };
   $$('.seg [data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   $('#repeatN').addEventListener('input', (e) => {
