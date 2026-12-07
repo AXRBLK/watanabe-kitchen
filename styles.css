@@ -548,7 +548,7 @@ body.preview #doc {
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   html, body { background: var(--olive) !important; }
   body.paper-light, html.paper-light { background: #f4f1ea !important; }
-  .app, dialog { display: none !important; }
+  .app, dialog, .save-fab { display: none !important; }
   #doc, body.preview #doc { display: block !important; width: auto; max-width: none; margin: 0; border: 0; box-shadow: none; }
   /* printing the prep sheet instead of the client PDF */
   html.print-prep, body.print-prep { background: #fff !important; }
@@ -598,3 +598,20 @@ body.preview #doc {
   .extra { grid-template-columns: 1fr; }
   h2 { font-size: 28px; }
 }
+
+/* Sticky save, lower right: yellow when there are changes the sheet doesn't have. */
+.save-fab { position: fixed; right: 22px; bottom: 22px; z-index: 40; display: inline-flex; align-items: center; gap: 9px; padding: 13px 20px; border-radius: 999px; border: 1px solid rgba(236, 232, 223, 0.35); background: var(--olive); color: var(--cream); font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); cursor: pointer; transition: transform 0.15s, background 0.15s; }
+.save-fab.dirty { background: var(--hi); color: var(--olive); border-color: var(--hi); }
+.save-fab.dirty:hover { transform: translateY(-2px); }
+.save-fab:disabled { cursor: default; opacity: 0.85; }
+.save-fab .fab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--olive); animation: fabPulse 1.6s ease-in-out infinite; }
+.save-fab .fab-ok { width: 14px; height: 14px; background: var(--ico-ok) center / contain no-repeat; }
+@keyframes fabPulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .save-fab .fab-dot { animation: none; } }
+@media (max-width: 640px) { .save-fab { right: 12px; bottom: 12px; padding: 11px 16px; } }
+@media screen { .app { padding-bottom: 80px; } }
+
+.inv-existing { margin: 10px 0 14px; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inv-existing.warn { display: block; border: 1px solid var(--hi); border-radius: 12px; padding: 12px 14px; }
+.inv-existing ul { margin: 6px 0; padding-left: 18px; } .inv-existing li { margin: 3px 0; }
+.inv-existing p { margin: 6px 0 10px; opacity: 0.8; font-size: 13px; }

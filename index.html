@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261207a">
+<link rel="stylesheet" href="styles.css?v=20261207c">
 </head>
 <body>
 
@@ -229,6 +229,7 @@
 <!-- An invoice, printed on its own when she downloads one. -->
 <div id="invoiceDoc" class="invdoc"></div>
 
+<button type="button" class="save-fab" id="btnSave" hidden></button>
 <div class="busy-pill" id="busy" role="status" aria-live="polite" hidden><span class="busy-ico" aria-hidden="true"></span><span id="busyText"></span></div>
 
 <dialog id="dlgSettings">
@@ -316,6 +317,7 @@
   <form method="dialog" class="dlg">
     <h2>create invoice</h2>
     <p id="invoiceBlurb"></p>
+    <div class="inv-existing" id="invExisting" hidden></div>
     <div class="row two">
       <label>Invoice date <input type="date" id="invDate"></label>
       <label>Payment due in <span class="unit"><input type="number" min="0" step="1" id="invTerms" value="14"><i>days</i></span></label>
@@ -338,7 +340,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261207a"></script>
-<script src="app.js?v=20261207a"></script>
+<script src="calc.js?v=20261207c"></script>
+<script src="app.js?v=20261207c"></script>
 </body>
 </html>

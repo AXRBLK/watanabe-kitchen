@@ -257,3 +257,13 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 ## Tests
 
 `node test_calc.js` checks the pricing math against hand-worked numbers.
+
+## Saving and invoicing safeguards
+
+- The Save button sits in the lower right. It turns yellow when the quote has
+  changes the Google Sheet doesn't have, and shows "Saved as Q-####" when it's
+  up to date. Closing the tab, starting a new quote or opening another one with
+  unsaved changes asks first.
+- Create invoice first asks the sheet which invoices the quote already has (Void
+  ones don't count). If there are any, it lists them and she has to tick "Yes,
+  create another invoice". It checks once more right before creating.

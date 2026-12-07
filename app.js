@@ -50,6 +50,7 @@
   };
 
   let settings = Object.assign({}, defaultSettings, readJSON(LS_SETTINGS) || {});
+  const hadDraft = !!readJSON(LS_DRAFT);
   let q = migrate(readJSON(LS_DRAFT));
   // Dishes and days from quotes already saved to the sheet, for reuse.
   let lib = { dishes: [], days: [] };
@@ -713,7 +714,6 @@
       <div class="actions">
         <button type="button" class="pill" id="btnPdf">Export PDF</button>
         <button type="button" class="ghost" id="btnPrep">Chef prep sheet</button>
-        <button type="button" class="ghost" id="btnSave" ${connected ? '' : 'disabled'}>Save to Google Sheet</button>
         <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
       </div>
       ${connected ? '' : '<p class="hint">Connect the Google Sheet in Settings to save quotes and create invoices.</p>'}
@@ -1000,8 +1000,32 @@
     const gh = $('#groupHint'); gh.className = 'hint';
     if (c.diet.over) { gh.className = 'status err'; gh.textContent = `The groups add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}.`; }
     else gh.textContent = c.diet.groups.length ? `${plural(c.diet.open, 'person', 'people')} with no restrictions.` : '';
-    renderMarkupHint(c); syncGroceryRows(); renderDayFigures(c); renderGroceryFigures(c); renderSummary(c); renderDoc(c); saveDraft();
+    renderMarkupHint(c); syncGroceryRows(); renderDayFigures(c); renderGroceryFigures(c); renderSummary(c); renderDoc(c); saveDraft(); renderSaveFab();
   }
+  /* Unsaved changes: the quote as last saved to (or opened from) the sheet, compared with now. Invoices come from the sheet, so they don't count. */
+  const LS_SAVED = 'wk.savedSig.v1';
+  const SIG_SKIP = { invoices: 1, invoiceInfo: 1, invoiceDocs: 1 };
+  // Keys sorted, so a quote reloaded from storage (keys in another order) still matches.
+  const quoteSig = () => JSON.stringify(q, (k, v) => {
+    if (SIG_SKIP[k] || k === 'dataUrl') return undefined;
+    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.keys(v).sort().reduce((o, x) => ((o[x] = v[x]), o), {});
+    return v;
+  });
+  let savedSig = localStorage.getItem(LS_SAVED);
+  function markSaved() { savedSig = quoteSig(); try { localStorage.setItem(LS_SAVED, savedSig); } catch (e) { /* storage full: the warning may be over-cautious */ } renderSaveFab(); }
+  const isDirty = () => savedSig !== null && quoteSig() !== savedSig;
+  function renderSaveFab() {
+    const b = $('#btnSave'); if (!b) return;
+    const dirty = isDirty();
+    b.hidden = !settings.url || (!dirty && !q.number);
+    b.classList.toggle('dirty', dirty);
+    b.disabled = !dirty && !!q.number;
+    b.innerHTML = dirty ? '<span class="fab-dot" aria-hidden="true"></span>Save to Google Sheet' : `<span class="fab-ok" aria-hidden="true"></span>Saved${q.number ? ' as ' + esc(q.number) : ''}`;
+    b.title = dirty ? 'You have changes that aren\'t in the Google Sheet yet' : 'Everything is saved to the Google Sheet';
+  }
+  window.addEventListener('beforeunload', (e) => { if (settings.url && isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+  const okToLeave = (what) => !settings.url || !isDirty() || confirm(`This quote has changes that aren't saved to the Google Sheet. ${what} anyway?`);
+
   function saveDraft() {
     if (!writeJSON(LS_DRAFT, q)) {
       // Photos can exceed browser storage; keep the draft without the image data.
@@ -1076,7 +1100,7 @@
     const r = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
     q.number = r.number;
     if (r.invoices) setInvoices(r.invoices); // the sheet's record wins over anything remembered here
-    loadLibrary();
+    loadLibrary(); markSaved();
     return r;
   }
   async function loadPhotos() {
@@ -1427,13 +1451,9 @@
       document.title = [settings.business, q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');
       window.print();
       document.title = old;
-    } else if (id === 'btnSave') {
-      e.target.disabled = true; busy('Saving to the Google Sheet…');
-      try { const r = await saveToSheet(); done(); refresh(); if (!$('#spendBanner').hidden) $('#spendBanner').textContent = `Saved to ${r.number}. Spending is recorded in the sheet.`; say(`Saved as ${esc(r.number)}. <a href="${esc(r.sheetUrl)}" target="_blank" rel="noopener">Open the sheet</a>`, false, true); }
-      catch (err) { done(); refresh(); say(err.message, true); }
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
-      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.` + (q.invoices.length ? ` This quote already has ${q.invoices.join(', ')}; this will create another.` : '');
+      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
       $('#invoiceStatus').textContent = ''; $('#invActions').hidden = false; $('#invDoneActions').hidden = true;
       const hasActual = lastCalc.actual.total > 0;
       $('#invGroceries').hidden = !hasActual;
@@ -1445,13 +1465,37 @@
         $('#invGAct').textContent = `what was actually spent, ${money(act)}${mk(onActual)} (invoice total ${money(onActual.total)})`;
       }
       $('#dlgInvoice').showModal();
+      checkExistingInvoices();
     }
   });
+  /* Before invoicing, ask the sheet which invoices this quote already has (not void), so she doesn't bill the same job twice by accident. */
+  let invSeen = [];
+  async function checkExistingInvoices() {
+    const box = $('#invExisting'); const go = $('#btnInvoiceGo');
+    invSeen = [];
+    if (!q.number) { box.hidden = true; go.disabled = false; go.textContent = 'Create invoice'; return; }
+    box.hidden = false; box.className = 'inv-existing'; box.innerHTML = '<span class="busy-ico"></span> Checking the sheet for invoices on this quote…'; go.disabled = true;
+    await syncStatus();
+    invSeen = q.invoices.slice();
+    if (!invSeen.length) { box.hidden = true; go.disabled = false; go.textContent = 'Create invoice'; return; }
+    const info = q.invoiceInfo && q.invoiceInfo.length ? q.invoiceInfo : invSeen.map((n) => ({ number: n, status: '' }));
+    box.className = 'inv-existing warn';
+    box.innerHTML = `<b>${esc(q.number)} already has ${info.length === 1 ? 'an invoice' : info.length + ' invoices'}:</b>
+      <ul>${info.map((i) => `<li>${esc(i.number)}${i.status ? ' · ' + esc(i.status.toLowerCase()) : ''}${i.total != null ? ' · ' + money(i.total) : ''}${(q.invoiceDocs || {})[i.number] ? ` <button type="button" class="mini" data-invoice-pdf="${esc(i.number)}">PDF</button>` : ''}</li>`).join('')}</ul>
+      <p>If one needs changing, mark it Void in the sheet's Invoices log, then create the new one. Otherwise this makes a second invoice for the same job.</p>
+      <label class="check"><input type="checkbox" id="invAnother"> Yes, create another invoice</label>`;
+    go.textContent = 'Create another invoice'; go.disabled = true;
+  }
+  $('#invExisting').addEventListener('change', (e) => { if (e.target.id === 'invAnother') $('#btnInvoiceGo').disabled = !e.target.checked; });
+  $('#invExisting').addEventListener('click', (e) => { const b = e.target.closest('[data-invoice-pdf]'); if (b) printInvoice(b.dataset.invoicePdf); });
   $('#btnInvoiceGo').onclick = async () => {
     const st = $('#invoiceStatus'); const btn = $('#btnInvoiceGo');
     btn.disabled = true; st.className = 'status'; st.textContent = 'Saving quote…'; busy('Saving the quote…');
     try {
       await saveToSheet();
+      // Check again right before invoicing: another device may have invoiced it since the window opened.
+      const fresh = q.invoices.filter((n) => !invSeen.includes(n));
+      if (fresh.length) { done(); btn.disabled = false; checkExistingInvoices(); st.className = 'status err'; st.textContent = `${fresh.join(', ')} was just created for this quote elsewhere. Check it before making another.`; return; }
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
       const pick = lastCalc.actual.total > 0 ? $('input[name="invG"]:checked').value : 'estimate';
       const billed = pick === 'estimate' ? lastCalc : WKCalc.reprice(lastCalc, lastCalc.actual.total);
@@ -1473,9 +1517,16 @@
 
   $('#btnInvoicePdf').onclick = (e) => printInvoice(e.target.dataset.number);
 
+  $('#btnSave').onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; busy('Saving to the Google Sheet…');
+    try { const r = await saveToSheet(); done(); refresh(); if (!$('#spendBanner').hidden) $('#spendBanner').textContent = `Saved to ${r.number}. Spending is recorded in the sheet.`; say(`Saved as ${esc(r.number)}. <a href="${esc(r.sheetUrl)}" target="_blank" rel="noopener">Open the sheet</a>`, false, true); }
+    catch (err) { done(); refresh(); say(err.message, true); }
+    renderSaveFab();
+  };
+
   $('#btnNew').onclick = () => {
-    if (!confirm('Start a new quote? Anything not saved to the sheet will be cleared.')) return;
-    q = blankQuote(); fillForm();
+    if (settings.url && isDirty() ? !okToLeave('Start a new quote') : !confirm('Start a new quote? This clears the form.')) return;
+    q = blankQuote(); fillForm(); markSaved();
   };
 
   $('#btnSaved').onclick = async () => {
@@ -1491,6 +1542,7 @@
     const b = e.target.closest('[data-id]'); if (!b) return;
     const row = b.closest('.saved-row').querySelector('.rowbtn');
     const copying = b.hasAttribute('data-copy');
+    if (!okToLeave(copying ? 'Copy that quote' : 'Open that quote')) return;
     const spending = b.hasAttribute('data-spend');
     $$('#savedList .rowbtn').forEach((x) => x.classList.add('loading'));
     row.querySelector('small').insertAdjacentHTML('beforeend', `<br><span class="opening"><span class="busy-ico"></span>${copying ? 'Copying…' : 'Opening…'}</span>`);
@@ -1505,7 +1557,7 @@
         q.shop.forEach((x) => (x.got = false));
       }
       const spend = spending;
-      done(); $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
+      done(); $('#dlgSaved').close(); fillForm(); if (!b.hasAttribute('data-copy')) markSaved(); else renderSaveFab(); loadPhotos(); loadLibrary();
       if (spend) startSpending();
     } catch (err) {
       done(); $$('#savedList .rowbtn').forEach((x) => x.classList.remove('loading')); $$('#savedList .opening').forEach((x) => x.remove());
@@ -1634,7 +1686,10 @@
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
-  renderBrand(); fillForm(); loadLibrary(); loadShared(); syncStatus();
+  renderBrand(); fillForm();
+  // First run with this feature: trust a quote that already has a number; a never-saved draft with content counts as unsaved.
+  if (savedSig === null) { if (q.number || !hadDraft) markSaved(); else savedSig = ''; }
+  renderSaveFab(); loadLibrary(); loadShared(); syncStatus();
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncStatus(); });
   if (settings.url) loadPhotos();
