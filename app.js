@@ -946,42 +946,37 @@
   function renderReceipt(c) {
     const k = q.headline; const kk = k === 'week' && c.mode !== 'weeks' ? 'total' : k;
     const range = dateRange(c);
-    const row = (l, v, cls) => `<div class="r-row${cls ? ' ' + cls : ''}"><span>${l}</span><span>${v}</span></div>`;
-    const sched = c.mode === 'weeks' ? `${plural(c.daysPerWeek, 'day')} a week · ${plural(c.weeks, 'week')}` : plural(c.serviceDays, 'cooking day');
     const cl = q.client || {};
-    const items = q.showBreakdown !== false
-      ? [row('Chef service', money(c.service))].concat(c.groceries > 0 ? [row('Groceries (estimate)', money(c.groceries))] : [], c.extraItems.map((x) => row(esc(x.label || 'Materials & misc.'), money(x.amount))))
-      : [row('Chef service, groceries &amp; materials', money(c.subtotal))];
-    const containers = q.containers === 'chef' ? 'Glass containers provided' : q.containers === 'client' ? 'Please have your own glass containers ready' : '';
+    const line = (l, v, cls) => `<div class="${cls || ''}"><span>${l}</span><b>${v}</b></div>`;
+    const sub = (l, v) => `<div class="sub"><span>${l}</span><span>${v}</span></div>`;
+    const sched = c.mode === 'weeks' ? `${plural(c.daysPerWeek, 'day')} a week · ${plural(c.weeks, 'week')}` : plural(c.serviceDays, 'cooking day');
+    const basis = [plural(c.people, 'person', 'people'), `${plural(c.mealsPerDay, 'meal')} a day`, sched, `${plural(c.servings, 'meal')} in all`].join(' · ');
+    const headAmt = kk === 'total' ? c.total : c.views[kk];
+    const costs = q.showBreakdown !== false
+      ? [line('Chef service', money(c.service))].concat(c.groceries > 0 ? [line('Groceries (estimate)', money(c.groceries))] : [], c.extraItems.map((x) => line(esc(x.label || 'Materials & misc.'), money(x.amount))))
+      : [line('Chef service, groceries &amp; materials', money(c.subtotal))];
+    const containers = q.containers === 'chef' ? 'Glass containers provided' : q.containers === 'client' ? 'Your own glass containers, please' : '';
+    const who = [['For', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Job', q.title], ['Dates', range], ['Quote', [q.number, niceDate(q.date)].filter(Boolean).join(' · ')], ['Dietary', c.diet.groups.map((g) => `${g.count} ${g.name.toLowerCase()}`).join(', ')], ['Meals', q.meals.join(', ')], ['Containers', containers]]
+      .filter(([, v]) => String(v || '').trim());
     $('#receipt').innerHTML = `<div class="r-paper">
-      <div class="r-head"><img src="${esc(logoSrc())}" alt="" class="${settings.logo ? 'custom' : 'mono'}"><b>${esc(settings.business || 'Watanabe Kitchen')}</b><small>${esc([settings.email, settings.instagram].filter(Boolean).join(' · '))}</small></div>
-      <div class="r-rule"></div>
-      <div class="r-title">QUOTE${q.number ? ' ' + esc(q.number) : ''}</div>
-      ${row('Date', esc(niceDate(q.date)))}
-      ${cl.name ? row('For', esc(cl.name)) : ''}
-      ${cl.email ? row('Email', esc(cl.email)) : ''}${cl.phone ? row('Phone', esc(cl.phone)) : ''}
-      ${q.title ? row('Job', esc(q.title)) : ''}
-      ${range ? row('Dates', esc(range)) : ''}
-      <div class="r-rule dash"></div>
-      ${row('People', c.people + (c.diet.groups.length ? ` <small>(${c.diet.groups.map((g) => `${g.count} ${esc(g.name.toLowerCase())}`).join(', ')})</small>` : ''))}
-      ${row('Meals each day', `${c.mealsPerDay}${q.meals.length ? ` <small>(${esc(q.meals.join(', '))})</small>` : ''}`)}
-      ${row('Schedule', esc(sched))}
-      ${row('Meals in all', c.servings)}
-      ${containers ? row('Containers', esc(containers)) : ''}
-      <div class="r-rule dash"></div>
-      ${items.join('')}
-      ${c.tax > 0 ? row('Subtotal', money(c.subtotal)) + row(`Sales tax ${c.taxPct}%`, money(c.tax)) : ''}
-      <div class="r-rule"></div>
-      ${row('Total', money(c.total), 'total')}
-      ${kk !== 'total' ? row(esc(PER[kk].replace(/^per /, 'Per ')), money(c.views[kk]) + (c.tax > 0 ? ' <small>before tax</small>' : ''), 'strong') : ''}
-      ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? row('Per meal', money(c.views.meal) + (c.tax > 0 ? ' <small>before tax</small>' : '')) : ''}
-      <div class="r-rule dash"></div>
+      <div class="r-brand"><img src="${esc(logoSrc())}" alt="" class="${settings.logo ? 'custom' : 'mono'}"><span>${esc(settings.business || 'Watanabe Kitchen')}</span></div>
+      <h2 class="r-h">the quote</h2>
+      <div class="r-big">${moneyShort(headAmt)}${PER[kk] ? `<span class="r-per">${PER[kk]}</span>` : ''}</div>
+      <p class="r-basis">${esc(basis)}</p>
+      <div class="r-lines">${who.map(([l, v]) => sub(l, esc(v))).join('')}</div>
+      <div class="r-lines">
+        ${costs.join('')}
+        ${c.tax > 0 ? line('Subtotal', money(c.subtotal)) + sub(`Sales tax ${c.taxPct}%`, money(c.tax)) : ''}
+        ${line('Client pays', money(c.total), 'tot')}
+        ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? sub('Per meal' + (c.tax > 0 ? ', before tax' : ''), money(c.views.meal)) : ''}
+      </div>
       <p class="r-thanks">いただきます!</p>
-      ${settings.tagline ? `<p class="r-tag">${esc(settings.tagline)}</p>` : ''}
+      <p class="r-foot">${esc([settings.email, settings.instagram].filter(Boolean).join(' · '))}</p>
     </div>`;
   }
-  function printReceipt() {
+  async function printReceipt() {
     renderReceipt(lastCalc);
+    try { await document.fonts.ready; } catch (e) { /* print anyway */ }
     const el = $('#receipt');
     document.documentElement.classList.add('print-receipt'); document.body.classList.add('print-receipt');
     // A receipt-sized page: 4.25 in wide, as tall as the receipt.
