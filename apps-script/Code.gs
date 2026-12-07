@@ -87,6 +87,8 @@ const ACTIONS = {
       let row = findRow_(sh, 1, q.id);
       if (!q.number) q.number = row ? String(sh.getRange(row, 2).getValue()) : nextNumber_(sh, 2, 'Q-');
       if (!row) row = sh.getLastRow() + 1;
+      const invs = invoicesFor_(ss, q.id);
+      q.invoices = invs.map(function (i) { return i.number; });
       const client = q.client || {};
       sh.getRange(row, 1, 1, QUOTE_HEADERS.length).setValues([[
         q.id, q.number, new Date(), txt_(q.date), txt_(client.name), txt_(client.email), txt_(q.title),
@@ -96,7 +98,7 @@ const ACTIONS = {
         n_(s.perMeal), n_(s.perPerson), n_(s.perDay), n_(s.perWeek), txt_(s.menu),
         txt_((q.invoices || []).join(', ')), "'" + JSON.stringify(q),
       ]]);
-      return { number: q.number, sheetUrl: ss.getUrl() + '#gid=' + sh.getSheetId() };
+      return { number: q.number, sheetUrl: ss.getUrl() + '#gid=' + sh.getSheetId(), invoices: invs };
     } finally {
       lock.releaseLock();
     }
@@ -108,8 +110,10 @@ const ACTIONS = {
     if (last < 2) return { quotes: [] };
     const rows = sh.getRange(2, 1, last - 1, 23).getValues();
     const tz = Session.getScriptTimeZone();
+    const byQuote = invoicesByQuote_(SpreadsheetApp.getActiveSpreadsheet());
     const quotes = rows.filter(function (r) { return r[0]; }).map(function (r) {
       return {
+        invoices: byQuote[String(r[0])] || [],
         id: String(r[0]), number: String(r[1]),
         saved: r[2] instanceof Date ? r[2].getTime() : 0,
         date: r[3] instanceof Date ? Utilities.formatDate(r[3], tz, 'yyyy-MM-dd') : String(r[3]),
@@ -145,7 +149,17 @@ const ACTIONS = {
     if (!row) throw new Error('That quote is no longer in the sheet.');
     const quote = JSON.parse(String(sh.getRange(row, QUOTE_HEADERS.length).getValue()));
     quote.number = String(sh.getRange(row, 2).getValue());
-    return { quote: quote };
+    const invs = invoicesFor_(SpreadsheetApp.getActiveSpreadsheet(), req.id);
+    quote.invoices = invs.map(function (i) { return i.number; });
+    return { quote: quote, invoices: invs };
+  },
+
+  /** What the sheet says about one quote right now: its number (blank if its row was deleted) and its invoices. */
+  quoteStatus: function (req) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = tab_(ss, QUOTES_TAB, QUOTE_HEADERS);
+    const row = findRow_(sh, 1, req.id);
+    return { number: row ? String(sh.getRange(row, 2).getValue()) : '', invoices: invoicesFor_(ss, req.id) };
   },
 
   uploadPhoto: function (req) {
@@ -284,6 +298,26 @@ function tab_(ss, name, headers) {
     if (name === INVOICES_TAB) sh.getRange(2, 2, sh.getMaxRows() - 1, 2).setNumberFormat('yyyy-mm-dd');
   }
   return sh;
+}
+
+/**
+ * Invoices recorded in the Invoices log, grouped by quote id. An invoice counts while its log row
+ * exists, its status isn't Void and its invoice tab still exists, so deleting the tab or voiding
+ * the row in the sheet is enough to cancel one.
+ */
+function invoicesByQuote_(ss) {
+  const log = ss.getSheetByName(INVOICES_TAB);
+  const out = {};
+  if (!log || log.getLastRow() < 2) return out;
+  log.getRange(2, 1, log.getLastRow() - 1, 14).getValues().forEach(function (r) {
+    const number = String(r[0]); const quoteId = String(r[6]); const status = String(r[13] || 'Unpaid');
+    if (!number || !quoteId || status === 'Void' || !ss.getSheetByName(number)) return;
+    (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0 });
+  });
+  return out;
+}
+function invoicesFor_(ss, quoteId) {
+  return invoicesByQuote_(ss)[String(quoteId)] || [];
 }
 
 function findRow_(sh, col, value) {

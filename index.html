@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206b">
+<link rel="stylesheet" href="styles.css?v=20261206d">
 </head>
 <body>
 
@@ -102,23 +102,17 @@
       </section>
 
       <section>
-        <h2>groceries</h2>
-        <p class="hint">Optional. The price uses the grocery amounts on your menu days; this section is for planning the shop and, later, recording what you actually spent.</p>
-        <h3>Shopping list</h3>
-        <p class="hint">Laid out by cooking day and meal from your menu. Use "+ item" to add what you need to buy right where it belongs. Switch to "By store" when you head out.</p>
-        <div class="seg" role="group" aria-label="Shopping list view" id="shopView">
-          <button type="button" data-shop-view="day">By day</button>
-          <button type="button" data-shop-view="store">By store</button>
-        </div>
-        <div id="shop"></div>
-        <button type="button" class="ghost" id="addShop">+ Add an item not tied to a day</button>
-        <p class="hint" id="shopSum"></p>
-        <h3>What you actually spent</h3>
-        <p class="hint">Fill this in after shopping: one total for the job, or an amount for a particular week or menu day. Each is compared with the estimate for what it covers. For a job you quoted earlier, open it from Saved quotes, add what you spent, and save it again.</p>
-        <div id="actuals"></div>
-        <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
-        <button type="button" class="ghost" id="actualsSaved">Record spending on a saved quote</button>
-        <p class="hint" id="actualSum"></p>
+        <details class="fold" id="groceriesFold">
+          <summary><h2>groceries</h2><span class="fold-note" id="groceriesNote">Optional: a quick shopping list, and what you actually spent</span></summary>
+          <p class="hint">The price uses the grocery amounts on your menu days. This section is just for you: jot down the shop, and record what you spent once you've bought it.</p>
+          <label>Shopping list <textarea rows="8" data-k="shopText" class="shoplist" placeholder="One item per line, e.g.&#10;3 lb beef short ribs&#10;2 daikon&#10;white miso&#10;kabocha"></textarea></label>
+          <h3>What you actually spent</h3>
+          <p class="hint">Fill this in after shopping: one total for the job, or an amount for a particular week or menu day. Each is compared with the estimate for what it covers. For a job you quoted earlier, open it from Saved quotes, add what you spent, and save it again.</p>
+          <div id="actuals"></div>
+          <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
+          <button type="button" class="ghost" id="actualsSaved">Record spending on a saved quote</button>
+          <p class="hint" id="actualSum"></p>
+        </details>
       </section>
 
       <section>
@@ -206,6 +200,8 @@
 
 <!-- The printable document. On screen it sits inside the Preview tab; in print it is the only thing shown. -->
 <div id="doc" class="doc"></div>
+
+<div class="busy-pill" id="busy" role="status" aria-live="polite" hidden><span class="busy-ico" aria-hidden="true"></span><span id="busyText"></span></div>
 
 <dialog id="dlgSettings">
   <form method="dialog" class="dlg">
@@ -300,7 +296,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261206b"></script>
-<script src="app.js?v=20261206b"></script>
+<script src="calc.js?v=20261206d"></script>
+<script src="app.js?v=20261206d"></script>
 </body>
 </html>

@@ -67,7 +67,7 @@
       taxPct: 0, taxOn: { service: true, groceries: false, extras: false },
       headline: 'total', theme: 'dark', showBreakdown: true,
       menuMode: 'detailed', seasonalNote: SEASONAL_NOTE,
-      shop: [], actuals: [],
+      shop: [], shopText: '', actuals: [],
       photos: [], notes: '', invoices: [],
     };
   }
@@ -110,6 +110,8 @@
     out.photos = (out.photos || []).map((p) => Object.assign({ dataUrl: '' }, p));
     out.invoices = out.invoices || [];
     out.shop = Array.isArray(out.shop) ? out.shop : [];
+    if (!out.shopText && out.shop.length) { out.shopText = out.shop.map((x) => [x.qty, x.item].filter(Boolean).join(' ')).filter(Boolean).join('\n'); } // lists built before it became plain text
+    out.shop = [];
     out.actuals = Array.isArray(out.actuals) ? out.actuals : [];
     return out;
   }
@@ -129,75 +131,12 @@
   }
   function fillForm() {
     $$('#form [data-k]').forEach((el) => fillInput(el, getPath(q, el.dataset.k)));
-    renderSchedule(); renderMeals(); renderGroups(); renderDays(); renderShop(); renderActuals(); renderExtras(); renderThumbs(); refresh();
+    renderSchedule(); renderMeals(); renderGroups(); renderDays(); renderActuals();
+    $('#groceriesFold').open = !!((q.shopText || '').trim() || q.actuals.length); // open it when there's something in it
+    renderExtras(); renderThumbs(); refresh();
   }
 
   /* ---------- shopping list and actual spend ---------- */
-  function shopRow(x, context) {
-    return `
-      <div class="shop${x.got ? ' got' : ''}" data-shop="${esc(x.id)}">
-        <input type="checkbox" data-f="got" ${x.got ? 'checked' : ''} aria-label="Bought" title="Bought">
-        <input type="text" data-f="item" value="${esc(x.item)}" placeholder="Item" aria-label="Item">
-        <input type="text" data-f="qty" value="${esc(x.qty)}" placeholder="Qty" aria-label="Quantity">
-        <input type="text" data-f="store" value="${esc(x.store)}" placeholder="Store" aria-label="Store">
-        <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="est" value="${x.est || ''}" aria-label="Estimated cost"></span>
-        <button type="button" class="x" data-del title="Remove item" aria-label="Remove item">&times;</button>
-        ${context ? `<small>${esc(context)}</small>` : ''}
-      </div>`;
-  }
-  const addBtn = (ctx, label) => `<button type="button" class="mini" data-add-shop data-day="${esc(ctx.dayId || '')}" data-meal="${esc(ctx.meal || '')}" data-dish="${esc(ctx.dishId || '')}">${label || '+ item'}</button>`;
-  /* Where an item sits: its menu day, then its dish (detailed menu) or its meal. Items that no longer fit go under "Other". */
-  function shopPlace(x) {
-    const di = q.days.findIndex((d) => d.id === x.dayId);
-    if (di < 0) return { day: -1 };
-    const d = q.days[di];
-    const dish = q.menuMode !== 'seasonal' && x.dishId ? d.dishes.find((y) => y.id === x.dishId && (y.name || '').trim()) : null;
-    if (dish) return { day: di, meal: mealInList(dish.meal), dishId: dish.id };
-    const meal = mealInList(x.meal);
-    return meal ? { day: di, meal, dishId: '' } : { day: di, other: true };
-  }
-  function renderShop() {
-    const view = q.shopView === 'store' ? 'store' : 'day';
-    $$('#shopView [data-shop-view]').forEach((b) => { const on = b.dataset.shopView === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    const placed = q.shop.map((x) => ({ x, p: shopPlace(x) }));
-    if (view === 'store') {
-      const stores = new Map();
-      placed.forEach(({ x, p }) => {
-        const key = (x.store || '').trim().toLowerCase();
-        if (!stores.has(key)) stores.set(key, { name: (x.store || '').trim() || 'No store yet', rows: [] });
-        const ctx = p.day < 0 ? 'Not tied to a day' : [dayName(q.days[p.day], p.day), p.meal, p.dishId ? (q.days[p.day].dishes.find((y) => y.id === p.dishId) || {}).name : ''].filter(Boolean).join(' · ');
-        stores.get(key).rows.push(shopRow(x, ctx));
-      });
-      $('#shop').innerHTML = q.shop.length
-        ? Array.from(stores.values()).sort((a, b) => (a.name === 'No store yet') - (b.name === 'No store yet') || a.name.localeCompare(b.name)).map((s) => `<div class="shop-day"><h4>${esc(s.name)}</h4>${s.rows.join('')}</div>`).join('')
-        : '<p class="hint">Nothing on the list yet. Add items in the "By day" view.</p>';
-      return;
-    }
-    const uses = lastCalc ? lastCalc.dayTotals : [];
-    const items = (fn) => placed.filter(({ p }) => fn(p)).map(({ x }) => shopRow(x)).join('');
-    const html = q.days.map((d, di) => {
-      const u = (uses.find((t) => t.id === d.id) || {}).uses;
-      let body = '';
-      if (q.menuMode === 'seasonal') {
-        body = q.meals.map((m) => `
-          <div class="shop-grp"><div class="shop-grp-head"><span class="meal">${esc(m)}</span>${addBtn({ dayId: d.id, meal: m })}</div>
-          ${items((p) => p.day === di && !p.dishId && sameText(p.meal, m))}</div>`).join('');
-      } else {
-        body = dishGroups(d).filter((g) => g.meal).map((g) => {
-          const named = g.dishes.filter((x) => (x.name || '').trim());
-          return `
-          <div class="shop-grp"><div class="shop-grp-head"><span class="meal">${esc(g.meal)}</span>${addBtn({ dayId: d.id, meal: g.meal }, '+ item for the meal')}</div>
-          ${items((p) => p.day === di && !p.dishId && sameText(p.meal, g.meal))}
-          ${named.map((x) => `<div class="shop-dish"><div class="shop-grp-head"><span>${esc(x.name)}</span>${addBtn({ dayId: d.id, meal: g.meal, dishId: x.id })}</div>${items((p) => p.dishId === x.id)}</div>`).join('')}
-          </div>`;
-        }).join('');
-      }
-      const other = items((p) => p.day === di && p.other);
-      return `<div class="shop-day"><h4>${esc(dayName(d, di))}${u > 1 ? `<small>served ${u}×, so items count ${u}×</small>` : ''}</h4>${body || '<p class="hint">Tick some meals above to plan this day\'s shopping.</p>'}${other ? `<div class="shop-grp"><div class="shop-grp-head"><span class="meal">Other</span></div>${other}</div>` : ''}</div>`;
-    }).join('');
-    const loose = items((p) => p.day < 0);
-    $('#shop').innerHTML = html + (loose ? `<div class="shop-day"><h4>Not tied to a day</h4>${loose}</div>` : '');
-  }
   function coverOptions() {
     const weeks = q.schedule.mode === 'weeks' ? Math.max(1, Math.floor(Number(q.schedule.weeks) || 1)) : 0;
     const opts = [{ v: 'job', label: 'Whole job' }];
@@ -223,9 +162,8 @@
     return pct === 0 ? 'on estimate' : `${Math.abs(pct)}% ${pct > 0 ? 'over' : 'under'}`;
   }
   function renderGroceryFigures(c) {
-    $('#shopSum').textContent = q.shop.length
-      ? `List so far: ${money(c.shopEstimate)} · dish estimates for the job: ${money(c.groceries)}` + (c.groceries > 0 && c.shopEstimate > 0 ? ` (list is ${ranText(c.shopEstimate / c.groceries)})` : '') + ` · ${q.shop.filter((x) => x.got).length} of ${q.shop.length} bought`
-      : '';
+    const lines = (q.shopText || '').split('\n').filter((l) => l.trim()).length;
+    $('#groceriesNote').textContent = [lines ? plural(lines, 'item') + ' on the list' : '', c.actual.total > 0 ? money(c.actual.total) + ' spent' : ''].filter(Boolean).join(' · ') || 'Optional: a quick shopping list, and what you actually spent';
     $$('#actuals .actual').forEach((row) => {
       const a = c.actual.lines.find((l) => l.id === row.dataset.actual);
       $('small', row).textContent = a ? (a.estimate > 0 ? `Estimated ${money(a.estimate)} for this: ${ranText(a.amount / a.estimate)}` : 'No estimate to compare with yet') : '';
@@ -240,7 +178,6 @@
     const sig = JSON.stringify([q.schedule, q.meals, q.menuMode, q.shopView, (lastCalc || { dayTotals: [] }).dayTotals.map((t) => t.uses), q.days.map((d) => [d.id, d.label, d.dishes.map((x) => [x.id, x.name, x.meal])])]);
     if (sig === listSig) return; listSig = sig;
     const active = document.activeElement;
-    if (!$('#shop').contains(active)) renderShop();
     if (!$('#actuals').contains(active)) renderActuals();
   }
 
@@ -635,7 +572,7 @@
         <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
       </div>
       ${connected ? '' : '<p class="hint">Connect the Google Sheet in Settings to save quotes and create invoices.</p>'}
-      ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? ' · invoiced: ' + q.invoices.map(esc).join(', ') : ''}</p>` : ''}
+      ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? ' · invoiced: ' + esc(invoiceText()) : ' · not invoiced yet'}</p>` : ''}
       <p class="status" id="status"></p>`;
   }
 
@@ -802,6 +739,29 @@
       writeJSON(LS_DRAFT, Object.assign({}, q, { photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption, dataUrl: '' })) }));
     }
   }
+  /* A small spinning P-Chan at the bottom of the screen while the app waits on the sheet. Nested calls are counted. */
+  let busyCount = 0;
+  function busy(text) { busyCount++; $('#busyText').textContent = text; $('#busy').hidden = false; }
+  function busyText(text) { if (busyCount) $('#busyText').textContent = text; }
+  function done() { busyCount = Math.max(0, busyCount - 1); if (!busyCount) $('#busy').hidden = true; }
+  const LOADER = (text) => `<div class="loading-row"><span class="busy-ico" aria-hidden="true"></span>${esc(text)}</div>`;
+  /* Invoices as the sheet records them: [{ number, status }]. */
+  function setInvoices(list) {
+    q.invoiceInfo = Array.isArray(list) ? list : [];
+    q.invoices = q.invoiceInfo.map((i) => i.number);
+  }
+  const invoiceText = () => (q.invoiceInfo && q.invoiceInfo.length ? q.invoiceInfo.map((i) => `${i.number} (${i.status.toLowerCase()})`) : q.invoices).join(', ');
+  /* Bring this quote's number and invoices in line with the sheet: someone may have edited or deleted rows there. */
+  async function syncStatus() {
+    if (!settings.url || !q.number) return;
+    try {
+      const r = await api('quoteStatus', { id: q.id });
+      const before = JSON.stringify([q.number, q.invoices]);
+      q.number = r.number; setInvoices(r.invoices);
+      if (JSON.stringify([q.number, q.invoices]) !== before) refresh();
+    } catch (e) { /* older sheet script: keep what we have */ }
+  }
+
   function say(msg, isErr, html) {
     const el = $('#status'); if (!el) return;
     el.className = 'status' + (isErr ? ' err' : '');
@@ -839,22 +799,27 @@
   async function saveToSheet() {
     const todo = q.photos.filter((p) => p.dataUrl && !p.driveId);
     for (let i = 0; i < todo.length; i++) {
-      say(`Uploading photo ${i + 1} of ${todo.length}…`);
+      say(`Uploading photo ${i + 1} of ${todo.length}…`); busyText(`Uploading photo ${i + 1} of ${todo.length}…`);
       const r = await api('uploadPhoto', { quoteId: q.id, name: `${q.id}-${todo[i].id}.jpg`, dataUrl: todo[i].dataUrl });
       todo[i].driveId = r.id;
     }
-    say('Saving quote…');
+    say('Saving quote…'); busyText('Saving the quote…');
     const r = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
     q.number = r.number;
+    if (r.invoices) setInvoices(r.invoices); // the sheet's record wins over anything remembered here
     loadLibrary();
     return r;
   }
   async function loadPhotos() {
-    for (const p of q.photos) {
-      if (p.dataUrl || !p.driveId) continue;
-      try { p.dataUrl = (await api('getPhoto', { id: p.driveId })).dataUrl; renderThumbs(); refresh(); }
+    const todo = q.photos.filter((p) => !p.dataUrl && p.driveId);
+    if (!todo.length) return;
+    busy(`Loading photos 1 of ${todo.length}…`);
+    for (let i = 0; i < todo.length; i++) {
+      busyText(`Loading photos ${i + 1} of ${todo.length}…`);
+      try { todo[i].dataUrl = (await api('getPhoto', { id: todo[i].driveId })).dataUrl; renderThumbs(); refresh(); }
       catch (e) { say('A photo could not be loaded from Drive: ' + e.message, true); }
     }
+    done();
   }
 
   /* ---------- events ---------- */
@@ -1055,26 +1020,7 @@
       render(); refresh();
     });
   }
-  wireRows('#shop', 'shop', 'shop', renderShop);
   wireRows('#actuals', 'actuals', 'actual', renderActuals);
-  const addShopRow = (ctx) => {
-    ctx = ctx || {};
-    const x = { id: uid(), item: '', qty: '', store: '', est: 0, dayId: ctx.dayId || '', meal: ctx.meal || '', dishId: ctx.dishId || '', got: false };
-    // Keep it next to its group: after the last item already there.
-    const same = (o) => (o.dayId || '') === x.dayId && (o.meal || '') === x.meal && (o.dishId || '') === x.dishId;
-    const last = q.shop.map(same).lastIndexOf(true);
-    q.shop.splice(last < 0 ? q.shop.length : last + 1, 0, x);
-    renderShop(); refresh(); $(`[data-shop="${x.id}"] [data-f="item"]`).focus();
-  };
-  $('#addShop').onclick = () => { if (q.shopView === 'store') { q.shopView = 'day'; } addShopRow(); };
-  $('#shop').addEventListener('click', (e) => { const b = e.target.closest('[data-add-shop]'); if (b) addShopRow({ dayId: b.dataset.day, meal: b.dataset.meal, dishId: b.dataset.dish }); });
-  $('#shop').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;
-    e.preventDefault();
-    const x = q.shop.find((o) => o.id === e.target.closest('[data-shop]').dataset.shop) || {};
-    addShopRow({ dayId: x.dayId, meal: x.meal, dishId: x.dishId });
-  });
-  $$('#shopView [data-shop-view]').forEach((b) => (b.onclick = () => { q.shopView = b.dataset.shopView; renderShop(); saveDraft(); }));
   $('#actualsSaved').onclick = () => $('#btnSaved').click();
   $('#addActual').onclick = () => {
     const a = { id: uid(), amount: 0, covers: 'job', note: '' }; q.actuals.push(a);
@@ -1133,9 +1079,9 @@
       window.print();
       document.title = old;
     } else if (id === 'btnSave') {
-      e.target.disabled = true;
-      try { const r = await saveToSheet(); refresh(); say(`Saved as ${esc(r.number)}. <a href="${esc(r.sheetUrl)}" target="_blank" rel="noopener">Open the sheet</a>`, false, true); }
-      catch (err) { refresh(); say(err.message, true); }
+      e.target.disabled = true; busy('Saving to the Google Sheet…');
+      try { const r = await saveToSheet(); done(); refresh(); say(`Saved as ${esc(r.number)}. <a href="${esc(r.sheetUrl)}" target="_blank" rel="noopener">Open the sheet</a>`, false, true); }
+      catch (err) { done(); refresh(); say(err.message, true); }
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
       $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log.` + (q.invoices.length ? ` This quote already has ${q.invoices.join(', ')}; this will create another.` : '');
@@ -1152,18 +1098,18 @@
   });
   $('#btnInvoiceGo').onclick = async () => {
     const st = $('#invoiceStatus'); const btn = $('#btnInvoiceGo');
-    btn.disabled = true; st.className = 'status'; st.textContent = 'Saving quote…';
+    btn.disabled = true; st.className = 'status'; st.textContent = 'Saving quote…'; busy('Saving the quote…');
     try {
       await saveToSheet();
-      st.textContent = 'Creating invoice…';
+      st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
       const billActual = lastCalc.actual.total > 0 && $('input[name="invG"]:checked').value === 'actual';
       const billed = billActual ? WKCalc.reprice(lastCalc, lastCalc.actual.total) : lastCalc;
       const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(billed), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, business: { name: settings.business, email: settings.email, payment: settings.payment } });
-      q.invoices.push(r.number);
-      await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
-      $('#dlgInvoice').close(); refresh();
+      const saved = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
+      if (saved.invoices) setInvoices(saved.invoices); else q.invoices.push(r.number);
+      done(); $('#dlgInvoice').close(); refresh();
       say(`Invoice ${esc(r.number)} created. <a href="${esc(r.url)}" target="_blank" rel="noopener">Open it in the sheet</a>`, false, true);
-    } catch (err) { st.className = 'status err'; st.textContent = err.message; }
+    } catch (err) { done(); st.className = 'status err'; st.textContent = err.message; }
     btn.disabled = false;
   };
 
@@ -1175,24 +1121,33 @@
   $('#btnSaved').onclick = async () => {
     const list = $('#savedList'); $('#dlgSaved').showModal();
     if (!settings.url) { list.innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see saved quotes.</p>'; return; }
-    list.innerHTML = '<p class="hint">Loading…</p>';
+    list.innerHTML = LOADER('Loading saved quotes from the sheet…');
     try {
       const r = await api('listQuotes');
-      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<div class="saved-row"><button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button><button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button></div>`).join('') : '<p class="hint">Nothing saved yet.</p>';
+      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<div class="saved-row"><button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button><button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button></div>`.replace('<br><small>', `<br>${(s.invoices || []).length ? `<span class="inv">${esc(s.invoices.map((i) => i.number + ' ' + i.status.toLowerCase()).join(', '))}</span> · ` : ''}<small>`)).join('') : '<p class="hint">Nothing saved yet.</p>';
     } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
   };
   $('#savedList').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-id]'); if (!b) return;
+    const row = b.closest('.saved-row').querySelector('.rowbtn');
+    const copying = b.hasAttribute('data-copy');
+    $$('#savedList .rowbtn').forEach((x) => x.classList.add('loading'));
+    row.querySelector('small').insertAdjacentHTML('beforeend', `<br><span class="opening"><span class="busy-ico"></span>${copying ? 'Copying…' : 'Opening…'}</span>`);
+    busy(copying ? 'Copying the quote…' : 'Opening the quote…');
     try {
       const r = await api('getQuote', { id: b.dataset.id });
       q = migrate(r.quote);
+      if (r.invoices) setInvoices(r.invoices);
       if (b.hasAttribute('data-copy')) {
         // Same menu, costs and photos; a fresh quote for a new client.
-        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '', address: '' }, invoices: [], actuals: [] });
+        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '', address: '' }, invoices: [], invoiceInfo: [], actuals: [] });
         q.shop.forEach((x) => (x.got = false));
       }
-      $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
-    } catch (err) { $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`); }
+      done(); $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
+    } catch (err) {
+      done(); $$('#savedList .rowbtn').forEach((x) => x.classList.remove('loading')); $$('#savedList .opening').forEach((x) => x.remove());
+      $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`);
+    }
   });
 
   $('#btnSettings').onclick = () => {
@@ -1276,6 +1231,8 @@
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
-  renderBrand(); fillForm(); loadLibrary(); loadImages();
+  renderBrand(); fillForm(); loadLibrary(); loadImages(); syncStatus();
+  // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncStatus(); });
   if (settings.url) loadPhotos();
 })();

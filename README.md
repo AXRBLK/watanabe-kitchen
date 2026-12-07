@@ -78,17 +78,14 @@ creates invoices there.
 - "Repeat the menu for N weeks": she picks the weekdays she serves on. Each
   weekday gets its own menu day, named for the weekday, repeated each week.
 
-## Groceries: shopping list and actual spend
+## Groceries (optional, folded away)
 
-- The shopping list (item, quantity, store, estimated cost, optional dish,
-  bought tick) is a planning aid. Its total is compared with the dish estimates
-  but never changes the quote.
-- Actual spend is entered as amounts covering the whole job, one week, or one
-  menu day. Each is compared with the estimate for what it covers.
+- A plain shopping list (one item per line) and a record of what was actually
+  spent: for the whole job, a week or a menu day, each compared with the
+  estimate for what it covers.
 - When creating an invoice with actual spend entered, she chooses whether to
   bill groceries at the estimate or at what was spent.
-- Dishes reused from a past quote note how that job's groceries ran against the
-  estimate ("groceries ran 12% over"); the cost itself is not changed.
+- Dishes reused from a past quote note how that job's groceries ran.
 
 ## Menu style
 
@@ -148,6 +145,17 @@ both can write to the sheet, so do not commit them. If the key leaks, run
 
 After changing `Code.gs` later: Deploy > Manage deployments > edit > Version: New
 version. The URL stays the same.
+
+## The sheet is the record
+
+- A quote's number and its invoices are read from the sheet, not remembered by
+  the browser. The app re-checks when it opens and whenever you come back to
+  its tab.
+- An invoice counts while its row is in the Invoices log, its Status isn't
+  "Void", and its INV tab still exists. To cancel one, set Status to Void or
+  delete its tab.
+- If a quote's row is deleted from the Quotes tab, the app treats the quote as
+  unsaved; saving again gives it a new number.
 
 ## What lands in the sheet
 
