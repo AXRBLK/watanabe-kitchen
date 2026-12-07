@@ -486,13 +486,23 @@
       img.src = url;
     });
   }
+  /* The default cover (from Settings) is the cover unless she makes one of this quote's photos the cover. */
+  const defaultCoverOn = () => !!settings.coverImg && (q.useDefaultCover !== false || !q.photos.some((p) => p.dataUrl || p.driveId));
   function renderThumbs() {
-    $('#thumbs').innerHTML = q.photos.map((p, i) => `
+    const dflt = settings.coverImg ? `
+      <div class="thumb default${defaultCoverOn() ? '' : ' off'}">
+        <img src="${settings.coverImg}" alt="Default cover">
+        <p class="from">Default cover, from Settings</p>
+        <div class="bar">
+          ${defaultCoverOn() ? '<span class="tag">Cover</span>' : '<button type="button" data-default-cover>Make cover</button>'}
+        </div>
+      </div>` : '';
+    $('#thumbs').innerHTML = dflt + q.photos.map((p, i) => `
       <div class="thumb" data-id="${esc(p.id)}">
         ${p.dataUrl ? `<img src="${p.dataUrl}" alt="">` : '<div class="ph"></div>'}
         <input type="text" data-f="caption" value="${esc(p.caption)}" placeholder="Caption (optional)">
         <div class="bar">
-          ${i === 0 ? '<span class="tag">Cover</span>' : '<button type="button" data-cover>Make cover</button>'}
+          ${i === 0 && !defaultCoverOn() ? '<span class="tag">Cover</span>' : '<button type="button" data-cover>Make cover</button>'}
           <button type="button" data-del>Remove</button>
         </div>
       </div>`).join('');
@@ -623,7 +633,8 @@
     document.documentElement.classList.toggle('paper-light', q.theme === 'light');
     document.body.classList.toggle('paper-light', q.theme === 'light');
     const shown = q.photos.filter((p) => p.dataUrl);
-    const hero = shown[0] || (settings.coverImg ? { dataUrl: settings.coverImg } : null); const rest = shown.slice(1);
+    const useDefault = defaultCoverOn();
+    const hero = useDefault ? { dataUrl: settings.coverImg } : shown[0]; const rest = useDefault ? shown : shown.slice(1);
     const named = (x) => (x.name || '').trim() || (x.desc || '').trim();
     const menuDays = q.days.map((d, i) => ({ name: dayName(d, i), dishes: orderedDishes(d).filter(named) })).filter((d) => d.dishes.length);
     const k = q.headline;
@@ -642,7 +653,8 @@
         <div class="tot"><span>Total</span><span>${money(c.total)}</span></div>
       </div>` : '';
     const tagsOf = (x) => namedGroups().filter((g) => x.safe.indexOf(g.id) >= 0).map((g) => g.name.trim());
-    const dietLine = c.diet.groups.length ? `Cooking for ${c.people}: ${c.diet.groups.map((g) => `${g.count} ${g.name}`).join(', ')}` : '';
+    // "Cooking for 5" with each dietary group on its own line underneath: "+ 1 vegetarian".
+    const dietLine = c.diet.groups.length ? [`Cooking for ${c.people}`].concat(c.diet.groups.map((g) => `+ ${g.count} ${g.name.toLowerCase()}`)) : null;
     // Within a day, a meal label is printed once above the dishes that share it.
     const dayDishes = (dishes) => dishes.map((x, i) => {
       const meal = (x.meal || '').trim();
@@ -671,7 +683,7 @@
         <h1 class="d-title">${esc(q.title || 'Your menu')}</h1>
         ${range ? `<p class="d-dates">${esc(range)}</p>` : ''}
         ${meta ? `<p class="d-meta">${meta}</p>` : ''}
-        ${dietLine ? `<p class="d-diet">${esc(dietLine)}</p>` : ''}
+        ${dietLine ? `<p class="d-diet">${dietLine.map(esc).join('<br>')}</p>` : ''}
         ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
         ${hero ? `<div class="d-hero"><img src="${hero.dataUrl}" alt=""></div>` : ''}
         ${menu}
@@ -1071,10 +1083,11 @@
     if (p && e.target.dataset.f === 'caption') { p.caption = e.target.value; refresh(); }
   });
   $('#thumbs').addEventListener('click', (e) => {
+    if (e.target.closest('[data-default-cover]')) { q.useDefaultCover = true; renderThumbs(); return refresh(); }
     const row = e.target.closest('[data-id]'); if (!row) return;
     const i = q.photos.findIndex((o) => o.id === row.dataset.id);
     if (e.target.closest('[data-del]')) q.photos.splice(i, 1);
-    else if (e.target.closest('[data-cover]')) q.photos.unshift(q.photos.splice(i, 1)[0]);
+    else if (e.target.closest('[data-cover]')) { q.photos.unshift(q.photos.splice(i, 1)[0]); q.useDefaultCover = false; }
     else return;
     renderThumbs(); refresh();
   });
@@ -1223,7 +1236,7 @@
         const id = r[IMG_ID[k]] || '';
         if (id && id !== settings[IMG_ID[k]]) { settings[k] = (await api('getPhoto', { id })).dataUrl; settings[IMG_ID[k]] = id; changed = true; }
       }
-      if (changed) { writeJSON(LS_SETTINGS, settings); renderImagePreviews(); refresh(); }
+      if (changed) { writeJSON(LS_SETTINGS, settings); renderImagePreviews(); renderThumbs(); refresh(); }
     } catch (e) { /* older sheet script, or offline: keep what this browser has */ }
   }
   $('#btnSaveImages').onclick = saveImages;
@@ -1236,11 +1249,11 @@
       if (!writeJSON(LS_SETTINGS, settings)) { [settings[k], settings[IMG_ID[k]]] = prev; imgSay(`That ${IMG_LABEL[k]} is too large to keep. Try a smaller one.`, true); }
       else imgSay('');
     } catch (err) { imgSay("Couldn't read that image. iPhone HEIC photos need converting to JPG first.", true); }
-    e.target.value = ''; renderImagePreviews(); refresh();
+    e.target.value = ''; renderImagePreviews(); renderThumbs(); refresh();
   }));
   $('#dlgSettings').addEventListener('click', (e) => {
     const b = e.target.closest('[data-img-clear]'); if (!b) return;
-    settings[b.dataset.imgClear] = ''; settings[IMG_ID[b.dataset.imgClear]] = ''; writeJSON(LS_SETTINGS, settings); renderImagePreviews(); refresh();
+    settings[b.dataset.imgClear] = ''; settings[IMG_ID[b.dataset.imgClear]] = ''; writeJSON(LS_SETTINGS, settings); renderImagePreviews(); renderThumbs(); refresh();
     imgSay('Removed. Click "Save & upload" to remove it on other devices too.');
   });
 

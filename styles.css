@@ -322,6 +322,9 @@ input[type='radio'] { display: inline-block; width: 16px; height: 16px; margin: 
 .thumb .bar button { background: none; border: 0; color: var(--cream-dim); cursor: pointer; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 2px 0; }
 .thumb .bar button:hover { color: var(--cream); }
 .thumb .tag { color: var(--hi); }
+.thumb.default .from { font-family: var(--sans); font-size: 11px; color: var(--cream-dim); margin: 8px 0 0; min-height: 30px; }
+.thumb.default.off img { filter: grayscale(1); opacity: 0.4; }
+.thumb.default.off .from { opacity: 0.6; }
 
 /* ---------- summary ---------- */
 .summary { position: sticky; top: 20px; align-self: start; max-height: calc(100vh - 40px); overflow: auto; border: 1px solid var(--cream); border-radius: 18px; padding: 24px; }
