@@ -1760,6 +1760,15 @@
       return `<div class="dot-row" data-tt="${esc(`<b>${r.label}</b><br>Estimate: ${money(r.a)}/hr${r.b != null ? `<br>With actuals: ${money(r.b)}/hr` : '<br>No spending recorded yet'}`)}"><span class="pl">${esc(r.label)}</span><div class="track">${xb != null ? `<i class="link" style="left:${Math.min(xa, xb) * 100}%;width:${Math.abs(xb - xa) * 100}%"></i>` : ''}<i class="dot est" style="left:${xa * 100}%"></i>${xb != null ? `<i class="dot s1" style="left:${xb * 100}%"></i>` : ''}</div><span class="pv">${money(r.b != null ? r.b : r.a)}</span></div>`;
     }).join('')}<div class="dot-row ends"><span></span><div class="track-ends"><span>${kMoney(lo)}/hr</span><span>${kMoney(hi)}/hr</span></div><span></span></div></div>`;
   }
+  // Info tips open toward the side with room, so they're never cut off by a window or dialog edge.
+  const alignInfo = (e) => {
+    const el = e.target.closest && e.target.closest('.info'); if (!el) return;
+    const box = (el.closest('dialog') || document.documentElement).getBoundingClientRect();
+    const r = el.getBoundingClientRect(); const half = 160;
+    el.dataset.align = r.left - box.left < half ? 'left' : box.right - r.right < half ? 'right' : '';
+  };
+  document.addEventListener('mouseover', alignInfo);
+  document.addEventListener('focusin', alignInfo);
   // One tooltip for every chart: anything with data-tt.
   (function () {
     const tip = document.createElement('div'); tip.className = 'rep-tip'; tip.hidden = true; document.body.appendChild(tip);
