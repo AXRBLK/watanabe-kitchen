@@ -45,8 +45,10 @@ creates invoices there.
 - Quote photos are kept in the browser until the quote is saved to the sheet,
   then uploaded to the "Watanabe Kitchen quote photos" folder in the Google
   Drive of the account that deployed the Apps Script.
-- Default cover and footer images are set in Settings and kept in this browser
-  on this device. A quote with no photos uses the default cover.
+- Default cover and footer images are set in Settings and used straight away.
+  "Save & upload images" also stores them in the same Drive folder, so any
+  device connected to the sheet loads them. A quote with no photos uses the
+  default cover.
 
 ## Clients
 
@@ -159,6 +161,12 @@ version. The URL stays the same.
 Export PDF opens the browser print dialog; choose "Save as PDF". Chrome keeps the
 olive background automatically. In Safari, tick "Print backgrounds". The "Cream"
 paper option is for printing on paper.
+
+## Updating the app
+
+`index.html` loads `styles.css`, `calc.js` and `app.js` with a `?v=` version.
+Change it with every update so browsers fetch the new files instead of a
+cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 
 ## Tests
 

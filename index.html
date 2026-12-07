@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261206b">
 </head>
 <body>
 
@@ -230,7 +230,11 @@
       <input type="file" data-img-setting="footerImg" accept="image/*">
     </label>
     <div class="footer-preview" data-img-preview="footerImg"></div>
-    <p class="hint">Default images are kept in this browser, on this device.</p>
+    <div class="img-save">
+      <button type="button" class="pill" id="btnSaveImages">Save &amp; upload images</button>
+      <span class="status" id="imgStatus"></span>
+    </div>
+    <p class="hint">Images show on quotes as soon as you choose them. "Save &amp; upload" also stores them in Google Drive, so they load on any device connected to the sheet.</p>
     <div class="row two">
       <label>Default hourly rate <span class="unit"><b>$</b><input type="number" min="0" data-s="rate"></span></label>
       <label>Default markup <span class="unit"><input type="number" min="0" data-s="markupPct"><i>%</i></span></label>
@@ -296,7 +300,7 @@
   </form>
 </dialog>
 
-<script src="calc.js"></script>
-<script src="app.js"></script>
+<script src="calc.js?v=20261206b"></script>
+<script src="app.js?v=20261206b"></script>
 </body>
 </html>

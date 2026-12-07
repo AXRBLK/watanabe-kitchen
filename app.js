@@ -536,7 +536,11 @@
         const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         const c = document.createElement('canvas');
         c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+        if (png === 'auto') { // keep PNG only if the picture actually has see-through parts
+          const a = g.getImageData(0, 0, c.width, c.height).data; png = false;
+          for (let i = 3; i < a.length; i += 16) if (a[i] < 250) { png = true; break; }
+        }
         URL.revokeObjectURL(url); resolve(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85));
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
@@ -1206,35 +1210,72 @@
     r.onload = () => { settings.logo = r.result; if (!writeJSON(LS_SETTINGS, settings)) $('#settingsStatus').textContent = 'That logo file is too large to keep. Try one under 1 MB.'; renderBrand(); refresh(); };
     r.readAsDataURL(f);
   };
-  /* Default cover and footer images, kept with the settings in this browser. */
+  /* Default cover and footer images: used straight away from this browser, and uploaded to Drive with "Save & upload". */
   const IMG_LABEL = { coverImg: 'cover image', footerImg: 'footer image' };
+  const IMG_ID = { coverImg: 'coverId', footerImg: 'footerId' };
   function renderImagePreviews() {
     $$('[data-img-preview]').forEach((el) => {
       const k = el.dataset.imgPreview;
-      el.innerHTML = settings[k] ? `<img src="${settings[k]}" alt="Default ${IMG_LABEL[k]}"><button type="button" class="mini" data-img-clear="${k}">Remove</button>` : '';
+      el.innerHTML = settings[k] ? `<img src="${settings[k]}" alt="Default ${IMG_LABEL[k]}"><small>${settings[IMG_ID[k]] ? 'Saved to Google Drive' : 'Only in this browser until you save &amp; upload'}</small><button type="button" class="mini" data-img-clear="${k}">Remove</button>` : '';
     });
   }
+  const imgSay = (t, err) => { const el = $('#imgStatus'); el.className = 'status' + (err ? ' err' : ''); el.textContent = t; };
+  async function saveImages() {
+    writeJSON(LS_SETTINGS, settings);
+    if (!settings.url) return imgSay('Saved in this browser. Connect the Google Sheet to keep them in Google Drive too.');
+    const btn = $('#btnSaveImages'); btn.disabled = true;
+    try {
+      for (const k of Object.keys(IMG_ID)) {
+        if (settings[k] && !settings[IMG_ID[k]]) {
+          imgSay(`Uploading the ${IMG_LABEL[k]}…`);
+          settings[IMG_ID[k]] = (await api('uploadPhoto', { quoteId: 'default', name: `default-${k}.${settings[k].indexOf('image/png') > 0 ? 'png' : 'jpg'}`, dataUrl: settings[k] })).id;
+        }
+      }
+      await api('saveBranding', { coverId: settings.coverImg ? settings.coverId || '' : '', footerId: settings.footerImg ? settings.footerId || '' : '' });
+      writeJSON(LS_SETTINGS, settings);
+      imgSay('Saved to Google Drive. They\'ll load on any device connected to the sheet.');
+    } catch (err) {
+      imgSay(/Unknown action/i.test(err.message) ? 'Saved in this browser. To upload, the sheet needs the latest Code.gs deployed (see README).' : 'Saved in this browser, but the upload failed: ' + err.message, true);
+    }
+    btn.disabled = false; renderImagePreviews();
+  }
+  /* On a device that doesn't have them yet, fetch the default images saved to Drive. */
+  async function loadImages() {
+    if (!settings.url) return;
+    try {
+      const r = await api('getBranding');
+      let changed = false;
+      for (const k of Object.keys(IMG_ID)) {
+        const id = r[IMG_ID[k]] || '';
+        if (id && id !== settings[IMG_ID[k]]) { settings[k] = (await api('getPhoto', { id })).dataUrl; settings[IMG_ID[k]] = id; changed = true; }
+      }
+      if (changed) { writeJSON(LS_SETTINGS, settings); renderImagePreviews(); refresh(); }
+    } catch (e) { /* older sheet script, or offline: keep what this browser has */ }
+  }
+  $('#btnSaveImages').onclick = saveImages;
   $$('[data-img-setting]').forEach((input) => (input.onchange = async (e) => {
     const k = input.dataset.imgSetting; const f = e.target.files[0]; if (!f) return;
     try {
       // PNG keeps a transparent background (stickers, drawings); photos come out as JPG.
-      const url = await shrink(f, k === 'coverImg' ? 1400 : 700, /png|webp|gif/.test(f.type));
-      const prev = settings[k]; settings[k] = url;
-      if (!writeJSON(LS_SETTINGS, settings)) { settings[k] = prev; $('#settingsStatus').textContent = `That ${IMG_LABEL[k]} is too large to keep. Try a smaller one.`; }
-    } catch (err) { $('#settingsStatus').textContent = "Couldn't read that image. iPhone HEIC photos need converting to JPG first."; }
+      const url = await shrink(f, k === 'coverImg' ? 1400 : 700, /png|webp|gif/.test(f.type) ? 'auto' : false);
+      const prev = [settings[k], settings[IMG_ID[k]]]; settings[k] = url; settings[IMG_ID[k]] = '';
+      if (!writeJSON(LS_SETTINGS, settings)) { [settings[k], settings[IMG_ID[k]]] = prev; imgSay(`That ${IMG_LABEL[k]} is too large to keep. Try a smaller one.`, true); }
+      else imgSay('');
+    } catch (err) { imgSay("Couldn't read that image. iPhone HEIC photos need converting to JPG first.", true); }
     e.target.value = ''; renderImagePreviews(); refresh();
   }));
   $('#dlgSettings').addEventListener('click', (e) => {
     const b = e.target.closest('[data-img-clear]'); if (!b) return;
-    settings[b.dataset.imgClear] = ''; writeJSON(LS_SETTINGS, settings); renderImagePreviews(); refresh();
+    settings[b.dataset.imgClear] = ''; settings[IMG_ID[b.dataset.imgClear]] = ''; writeJSON(LS_SETTINGS, settings); renderImagePreviews(); refresh();
+    imgSay('Removed. Click "Save & upload" to remove it on other devices too.');
   });
 
   $('#btnTest').onclick = async () => {
     const st = $('#settingsStatus'); st.className = 'status'; st.textContent = 'Checking…';
-    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}".`; }
+    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}".`; loadLibrary(); loadImages(); }
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
-  renderBrand(); fillForm(); loadLibrary();
+  renderBrand(); fillForm(); loadLibrary(); loadImages();
   if (settings.url) loadPhotos();
 })();

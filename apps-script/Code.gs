@@ -157,6 +157,20 @@ const ACTIONS = {
     return { id: file.getId() };
   },
 
+  /** Default cover and footer images for every quote: Drive file ids kept with the script. */
+  getBranding: function () {
+    const p = PropertiesService.getScriptProperties();
+    return { coverId: p.getProperty('COVER_ID') || '', footerId: p.getProperty('FOOTER_ID') || '' };
+  },
+  saveBranding: function (req) {
+    const p = PropertiesService.getScriptProperties();
+    [['coverId', 'COVER_ID'], ['footerId', 'FOOTER_ID']].forEach(function (pair) {
+      const v = String(req[pair[0]] || '');
+      if (v) p.setProperty(pair[1], v); else p.deleteProperty(pair[1]);
+    });
+    return {};
+  },
+
   getPhoto: function (req) {
     const folder = photoFolder_();
     const file = DriveApp.getFileById(String(req.id));

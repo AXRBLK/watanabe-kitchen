@@ -398,6 +398,9 @@ body.preview #doc {
 .footer-preview { display: flex; align-items: center; gap: 12px; margin: -6px 0 14px; }
 .footer-preview img { max-height: 64px; max-width: 120px; border-radius: 6px; }
 .footer-preview:empty { display: none; }
+.footer-preview small { font-family: var(--sans); font-size: 11.5px; color: var(--cream-dim); }
+.img-save { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0 6px; }
+.img-save .status { margin: 0; }
 .d-foot .jp { font-family: var(--jp); font-size: 30pt; margin: 0 0 0.1in; }
 .d-foot p { margin: 0; font-style: italic; }
 .d-foot .sm { font-family: var(--sans); font-style: normal; font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin-top: 0.08in; }
