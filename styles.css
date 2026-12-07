@@ -383,6 +383,12 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
 }
 .saved-list button.rowbtn:hover { background: rgba(236, 232, 223, 0.08); }
 .saved-list .saved-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+.saved-acts { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.take-sub { display: flex; flex-direction: column; gap: 2px; margin: -10px 0 16px; padding-left: 14px; border-left: 1px solid var(--line); font-family: var(--sans); font-size: 11.5px; color: var(--cream-dim); }
+.take-sub .row { display: flex; justify-content: space-between; gap: 10px; }
+.take-sub .plus { color: var(--good); }
+.take-sub .minus { color: var(--bad-text); }
+.take-sub .note { font-style: italic; font-family: var(--serif); font-size: 13px; margin-top: 3px; }
 .saved-list .saved-row .rowbtn { border-bottom: 0; }
 #pastDays button.rowbtn { grid-template-columns: 1fr auto; }
 #addPastDay { margin-left: 8px; }

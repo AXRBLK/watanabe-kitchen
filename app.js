@@ -642,6 +642,23 @@
     return lines.length ? `<div class="sub2">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : '';
   }
 
+  /* What she keeps: labor plus markup, plus (or minus) the difference between grocery estimate and actual spend. */
+  function takeHome(c) {
+    const C = WKCalc.cents;
+    const savings = c.actual.total > 0 ? C(c.actual.estimate - c.actual.total) : 0;
+    const keep = C(c.service + savings);
+    const per = (v) => (c.hours > 0 ? `${v < 0 ? '−' : '+'}${money(Math.abs(v / c.hours))}/hr` : '');
+    const markupOnly = C(c.markup - c.markupParts.rounding);
+    const rows = [];
+    rows.push(`<div class="row"><span>Labor: ${hrs(c.hours)} × ${money(c.rate)}</span><span>${money(c.labor)}${c.hours ? ` · ${money(c.rate)}/hr` : ''}</span></div>`);
+    if (markupOnly) rows.push(`<div class="row plus"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>+${money(markupOnly)} · ${per(markupOnly)}</span></div>`);
+    if (c.markupParts.rounding) { const r = c.markupParts.rounding; rows.push(`<div class="row ${r > 0 ? 'plus' : 'minus'}"><span>Rounding to $5</span><span>${r > 0 ? '+' : '−'}${money(Math.abs(r))} · ${per(r)}</span></div>`); }
+    if (savings) rows.push(`<div class="row ${savings > 0 ? 'plus' : 'minus'}"><span>Groceries ${savings > 0 ? 'under' : 'over'} estimate (spent ${money(c.actual.total)} of ${money(c.actual.estimate)})</span><span>${savings > 0 ? '+' : '−'}${money(Math.abs(savings))} · ${per(savings)}</span></div>`);
+    const note = savings ? `<div class="note">Assumes you invoice groceries at the estimate. Billing what you actually spent removes the grocery difference.</div>` : '';
+    return `<p class="take">You keep <b>${money(keep)}</b> for ${hrs(c.hours)}, which is <b>${money(c.hours ? keep / c.hours : 0)}</b> an hour.</p>
+      ${rows.length > 1 || savings ? `<div class="take-sub">${rows.join('')}${note}</div>` : ''}`;
+  }
+
   function renderSummary(c) {
     const taxNote = c.tax > 0 ? ' before tax' : '';
     const head = headlineKey(c);
@@ -671,7 +688,7 @@
       <div class="views">${views}</div>
       ${coverageHtml(c)}
       ${byDay}
-      <p class="take">You keep <b>${money(c.service)}</b> for ${c.hours} hours, which is <b>${money(c.effectiveHourly)}</b> an hour.</p>
+      ${takeHome(c)}
       <div class="actions">
         <button type="button" class="pill" id="btnPdf">Export PDF</button>
         <button type="button" class="ghost" id="btnPrep">Chef prep sheet</button>
@@ -1297,19 +1314,7 @@
   });
   $('[data-k="shopText"]').addEventListener('input', () => renderShopCheck());
 
-  /* Recording spending on an earlier job: pick the quote, land on the spending section, save. */
-  let afterOpen = '';
-  $('#actualsSaved').onclick = () => {
-    afterOpen = 'spend';
-    $('#savedTitle').textContent = 'record spending';
-    $('#savedHint').hidden = false;
-    $('#savedHint').textContent = 'Pick the job you shopped for. It opens with the spending section ready for you.';
-    $('#btnSaved').click();
-  };
-  $('#dlgSaved').addEventListener('close', () => {
-    $('#savedTitle').textContent = 'saved quotes'; $('#savedHint').hidden = true;
-    setTimeout(() => { afterOpen = ''; }, 0);
-  });
+  /* Recording spending on an earlier job: "Record spending" in Saved quotes opens it at the spending section. */
   function startSpending() {
     $('#groceriesFold').open = true;
     if (!q.actuals.some((a) => !a.amount)) q.actuals.push({ id: uid(), amount: 0, covers: 'job', note: '' });
@@ -1448,13 +1453,14 @@
     list.innerHTML = LOADER('Loading saved quotes from the sheet…');
     try {
       const r = await api('listQuotes');
-      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<div class="saved-row"><button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button><button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button></div>`.replace('<br><small>', `<br>${(s.invoices || []).length ? `<span class="inv">${esc(s.invoices.map((i) => i.number + ' ' + i.status.toLowerCase()).join(', '))}</span> · ` : ''}<small>`)).join('') : '<p class="hint">Nothing saved yet.</p>';
+      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<div class="saved-row"><button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button><div class="saved-acts"><button type="button" class="mini" data-id="${esc(s.id)}" data-spend>Record spending</button><button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button></div></div>`.replace('<br><small>', `<br>${(s.invoices || []).length ? `<span class="inv">${esc(s.invoices.map((i) => i.number + ' ' + i.status.toLowerCase()).join(', '))}</span> · ` : ''}<small>`)).join('') : '<p class="hint">Nothing saved yet.</p>';
     } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
   };
   $('#savedList').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-id]'); if (!b) return;
     const row = b.closest('.saved-row').querySelector('.rowbtn');
     const copying = b.hasAttribute('data-copy');
+    const spending = b.hasAttribute('data-spend');
     $$('#savedList .rowbtn').forEach((x) => x.classList.add('loading'));
     row.querySelector('small').insertAdjacentHTML('beforeend', `<br><span class="opening"><span class="busy-ico"></span>${copying ? 'Copying…' : 'Opening…'}</span>`);
     busy(copying ? 'Copying the quote…' : 'Opening the quote…');
@@ -1463,11 +1469,11 @@
       q = migrate(r.quote);
       if (r.invoices) setInvoices(r.invoices);
       if (b.hasAttribute('data-copy')) {
-        // Same menu, costs and photos; a fresh quote for a new client.
-        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '', address: '' }, invoices: [], invoiceInfo: [], invoiceDocs: {}, actuals: [] });
+        // Same client, menu, costs and photos; a fresh quote with its own number, dates, invoices and spending.
+        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, invoices: [], invoiceInfo: [], invoiceDocs: {}, actuals: [] });
         q.shop.forEach((x) => (x.got = false));
       }
-      const spend = afterOpen === 'spend' && !copying;
+      const spend = spending;
       done(); $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
       if (spend) startSpending();
     } catch (err) {

@@ -83,9 +83,12 @@ ticked in the app print crossed off; with no list, blank lines to write on).
 
 - The shopping list has Write and Check off modes. Check off shows each line
   with a tick box for use while shopping; ticks are saved with the quote.
-- To record spending on an earlier job: Groceries → "Record spending on a saved
-  quote" → pick the job. It opens with a spending line ready; enter the amount
-  (and what it covers), then click "Save to Google Sheet".
+- To record spending on an earlier job: Saved quotes → "Record spending" next to
+  the job. It opens with a spending line ready; enter the amount (and what it
+  covers), then click "Save to Google Sheet".
+- "You keep" includes the grocery difference once spending is recorded (assuming
+  groceries are invoiced at the estimate), with a per-hour breakdown: labor,
+  markup, rounding and grocery savings or overspend.
 
 ## Shared settings (Settings tab)
 
@@ -185,8 +188,8 @@ Once the sheet is connected, dishes and days from saved quotes can be reused:
   this quote's portions; the most recent version of a dish wins.
 - "Add a day from a past quote" brings in a whole day: dishes scaled the same
   way, hours unchanged.
-- In Saved quotes, "Copy as new" starts a new quote from an old one with the
-  client cleared.
+- In Saved quotes, "Copy as new" starts a new quote from an old one for the same
+  client, with its own number, dates, invoices and spending.
 
 ## Connect the Google Sheet (once, about 5 minutes)
 
