@@ -49,6 +49,7 @@ function upgradeQuotesTab_(sh) {
   });
 }
 
+const STATUSES = ['Unpaid', 'Partly paid', 'Paid', 'Void'];
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
   'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
@@ -198,7 +199,10 @@ const ACTIONS = {
       const total = Number(log.getRange(row, 13).getValue()) || 0;
       const amount = paid ? (req.amount === '' || req.amount == null ? total : n_(req.amount)) : '';
       const on = paid ? (/^\d{4}-\d{2}-\d{2}$/.test(String(req.paidOn || '')) ? req.paidOn : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')) : '';
-      log.getRange(row, 14, 1, 2).setValues([[paid ? 'Paid' : 'Unpaid', on ? isoToDate_(on) : '']]);
+      // Less than the total received: Partly paid, so it still counts as owed.
+      const status = !paid ? 'Unpaid' : amount < total - 0.005 ? 'Partly paid' : 'Paid';
+      log.getRange(row, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
+      log.getRange(row, 14, 1, 2).setValues([[status, on ? isoToDate_(on) : '']]);
       log.getRange(row, 15).setNumberFormat('yyyy-mm-dd');
       log.getRange(row, 17).setValue(amount).setNumberFormat('$#,##0.00');
       // On the invoice tab: a Paid line and the balance under the total, or clear them.
@@ -217,7 +221,7 @@ const ACTIONS = {
           } else lines.clearContent();
         }
       }
-      return { number: req.number, status: paid ? 'Paid' : 'Unpaid', paidOn: on, amountPaid: paid ? amount : null, total: total };
+      return { number: req.number, status: status, paidOn: on, amountPaid: paid ? amount : null, total: total };
     } finally {
       lock.releaseLock();
     }
@@ -453,7 +457,7 @@ const ACTIONS = {
         n_(s.service), n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
         'Unpaid', '', '=HYPERLINK("#gid=' + sh.getSheetId() + '","' + number + '")', '',
       ]]);
-      log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Unpaid', 'Paid', 'Void'], true).build());
+      log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       return { number: number, url: url };
     } finally {
       lock.releaseLock();

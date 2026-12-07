@@ -746,18 +746,19 @@
   function invoicesHtml(connected) {
     const info = q.invoiceInfo && q.invoiceInfo.length ? q.invoiceInfo : q.invoices.map((n) => ({ number: n, status: '', total: 0 }));
     return `<div class="inv-box"><h3>Invoices</h3>${info.map((i) => {
-      const paid = isPaidInv(i); const doc = (q.invoiceDocs || {})[i.number];
+      const paid = isPaidInv(i), partly = isPartly(i); const doc = (q.invoiceDocs || {})[i.number];
       const total = i.total || (doc && doc.total) || 0;
       const got = i.amountPaid != null ? i.amountPaid : total;
       return `<div class="inv-item">
-        <div class="inv-line"><b>${esc(i.number)}</b><span class="inv-amt">${total ? money(total) : ''}</span><span class="pill-status ${paid ? 'paid' : 'unpaid'}">${paid ? 'Paid' : esc(i.status || 'Unpaid')}</span></div>
-        ${paid ? `<p class="inv-paid">Received ${money(got)}${i.paidOn ? ' on ' + esc(niceDate(i.paidOn)) : ''}${total && Math.abs(got - total) >= 0.01 ? ` <small>(${got > total ? '+' : '−'}${money(Math.abs(got - total))} vs invoice)</small>` : ''}</p>` : ''}
+        <div class="inv-line"><b>${esc(i.number)}</b><span class="inv-amt">${total ? money(total) : ''}</span><span class="pill-status ${paid ? 'paid' : partly ? 'partly' : 'unpaid'}">${paid ? 'Paid' : partly ? 'Partly paid' : esc(i.status || 'Unpaid')}</span></div>
+        ${paid || partly ? `<p class="inv-paid">Received ${money(got)}${i.paidOn ? ' on ' + esc(niceDate(i.paidOn)) : ''}${partly ? ` · <b>${money(total - got)} still due</b>` : total && got - total >= 0.01 ? ` <small>(+${money(got - total)} vs invoice)</small>` : ''}</p>` : ''}
         <div class="inv-acts">
           ${doc ? `<button type="button" class="mini" data-invoice-pdf="${esc(i.number)}">PDF</button>` : ''}
-          ${connected ? (paid ? `<button type="button" class="mini" data-unpay="${esc(i.number)}">Mark unpaid</button>` : `<button type="button" class="mini" data-pay="${esc(i.number)}">Mark paid</button>`) : ''}
+          ${connected ? `${paid ? '' : `<button type="button" class="mini" data-pay="${esc(i.number)}">${partly ? 'Update payment' : 'Mark paid'}</button>`}${paid || partly ? `<button type="button" class="mini" data-unpay="${esc(i.number)}">Mark unpaid</button>` : ''}` : ''}
         </div>
         ${payOpen === i.number && !paid ? `<div class="pay-form">
-          <label>Amount received <span class="unit"><b>$</b><input type="number" min="0" step="0.01" id="payAmount" value="${total || ''}"></span></label>
+          <label>${partly ? 'Total received so far' : 'Amount received'} <span class="unit"><b>$</b><input type="number" min="0" step="0.01" id="payAmount" value="${total || ''}"></span></label>
+          <p class="pay-hint">Less than ${money(total)} marks it Partly paid; it stays in Unpaid until the rest comes in.</p>
           <label>Paid on <input type="date" id="payDate" value="${today()}"></label>
           <div class="pay-btns"><button type="button" class="pill sm" data-pay-go="${esc(i.number)}">Save</button><button type="button" class="mini" data-pay-cancel>Cancel</button></div>
         </div>` : ''}
@@ -773,7 +774,7 @@
       const sq = (savedQuotes || []).find((x) => x.id === q.id); const si = sq && (sq.invoices || []).find((x) => x.number === number);
       if (si) Object.assign(si, { status: r.status, paidOn: r.paidOn, amountPaid: r.amountPaid });
       payOpen = ''; done(); refresh(); saveDraft();
-      say(paid ? `${esc(number)} marked paid.` : `${esc(number)} marked unpaid.`, false, true);
+      say(!paid ? `${esc(number)} marked unpaid.` : /partly/i.test(r.status) ? `${esc(number)} marked partly paid: ${money(r.total - r.amountPaid)} still due.` : `${esc(number)} marked paid.`, false, true);
     } catch (err) { done(); say(err.message, true); }
   }
   $('#summary').addEventListener('click', (e) => {
@@ -985,7 +986,7 @@
           <tr class="tot sub"><td>Subtotal</td><td></td><td></td><td>${money(doc.subtotal)}</td></tr>
           <tr class="tot"><td></td><td></td><td class="lbl">Tax${doc.taxPct ? ' ' + doc.taxPct + '%' : ''}</td><td>${money(doc.tax)}</td></tr>
           <tr class="tot grand"><td></td><td></td><td>Total</td><td>${money(doc.total)}</td></tr>
-          ${(() => { const i = (q.invoiceInfo || []).find((x) => x.number === doc.number); if (!i || !isPaidInv(i)) return ''; const got = paidAmt(i);
+          ${(() => { const i = (q.invoiceInfo || []).find((x) => x.number === doc.number); if (!i || !(isPaidInv(i) || isPartly(i))) return ''; const got = paidAmt(i);
             return `<tr class="tot paid"><td></td><td></td><td class="lbl">Paid${i.paidOn ? ' ' + esc(shortDate(i.paidOn)) : ''}</td><td>${money(got)}</td></tr><tr class="tot"><td></td><td></td><td class="lbl">Balance due</td><td>${money(Math.max(0, doc.total - got))}</td></tr>`; })()}
         </tbody>
       </table>
@@ -1682,7 +1683,7 @@
   function jobFigures(s) {
     const invs = s.invoices || [];
     const invoiced = invs.reduce((t, i) => t + i.total, 0);
-    const paid = invs.filter(isPaidInv).reduce((t, i) => t + paidAmt(i), 0);
+    const paid = invs.reduce((t, i) => t + received(i), 0);
     const invNet = invs.reduce((t, i) => t + (isPaidInv(i) ? paidAmt(i) : i.total) - (i.tax || 0), 0); // received where paid
     const spent = s.spent > 0 ? s.spent : 0;
     const estKeep = s.service; // labor + markup
@@ -1739,7 +1740,7 @@
     const months = []; for (let k = first; k <= last && months.length < 60; k = addMonth(k, 1)) months.push(k);
     const byMonth = months.map((k) => {
       const js = jobs.filter((j) => monthKey(j) === k);
-      const paid = sum(js, (j) => j.f.paid), unpaid = sum(js, (j) => j.f.invoiced - j.f.paid), quoted = sum(js.filter((j) => !(j.invoices || []).length), (j) => j.total);
+      const paid = sum(js, (j) => j.f.paid), unpaid = sum(js, (j) => Math.max(0, j.f.invoiced - j.f.paid)), quoted = sum(js.filter((j) => !(j.invoices || []).length), (j) => j.total);
       return { k, segs: [['Paid', paid, 's1'], ['Unpaid', unpaid, 's2'], ['Quoted', quoted, 's3']], n: js.length };
     });
     const monthChart = stackedColumns(byMonth, 'Money by month');
@@ -1843,6 +1844,8 @@
   let savedQuotes = null; // last list from the sheet (Reports reads it too)
   let showDone = false;
   const isPaidInv = (i) => /^paid$/i.test(String(i.status || ''));
+  const isPartly = (i) => /^partly paid$/i.test(String(i.status || ''));
+  const received = (i) => (isPaidInv(i) || isPartly(i) ? paidAmt(i) : 0); // money in so far
   const paidAmt = (i) => (i.amountPaid != null && i.amountPaid !== '' ? Number(i.amountPaid) : i.total); // what she actually received
   const quotePaid = (s) => (s.invoices || []).length > 0 && s.invoices.every(isPaidInv);
   const quoteDone = (s) => quotePaid(s) || !!s.closed;
@@ -1851,7 +1854,10 @@
     list.forEach((s) => {
       const invs = s.invoices || [];
       if (!s.closed && !invs.length) { t.quoted += s.total; t.nQuoted++; }
-      invs.forEach((i) => { if (isPaidInv(i)) { t.paid += paidAmt(i); t.nPaid++; } else { t.unpaid += i.total; t.nUnpaid++; } });
+      invs.forEach((i) => {
+        if (isPaidInv(i)) { t.paid += paidAmt(i); t.nPaid++; return; }
+        t.paid += received(i); t.unpaid += Math.max(0, i.total - received(i)); t.nUnpaid++; // partly paid: the part received is paid, the rest is owed
+      });
     });
     return t;
   }
@@ -1859,7 +1865,7 @@
     const invs = s.invoices || [];
     const tags = [
       invs.length ? `<span class="inv">${esc(invs.map((i) => i.number + ' ' + i.status.toLowerCase()).join(', '))}</span>` : '',
-      quotePaid(s) ? '<span class="tag-paid">Paid</span>' : '',
+      quotePaid(s) ? '<span class="tag-paid">Paid</span>' : invs.some(isPartly) ? '<span class="tag-partly">Partly paid</span>' : '',
       s.closed ? `<span class="tag-closed">Closed${s.closeReason ? ': ' + esc(s.closeReason) : ''}</span>` : '',
       `<small>${esc(s.date)}</small>`,
     ].filter(Boolean).join(' · ');
