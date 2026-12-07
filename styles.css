@@ -1222,3 +1222,12 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .maps-test { display: flex; gap: 12px; align-items: flex-start; margin-top: 4px; }
 .maps-test .status { font-family: var(--sans); font-size: 12.5px; line-height: 1.5; }
 .maps-test .status.ok { color: var(--cream); }
+
+/* Market kinds: colour + letter */
+.map-pin.market.mk-asian i, .mk-dot.mk-asian { background: #d6409f; color: #fff; border-color: #1f1f1a; }
+.map-pin.market.mk-organic i, .mk-dot.mk-organic { background: #1f9d55; color: #fff; border-color: #1f1f1a; }
+.map-pin.market.mk-farmers i, .mk-dot.mk-farmers { background: #f59e0b; color: #1f1f1a; border-color: #1f1f1a; }
+.mk-dot { width: 18px; height: 18px; border-width: 1.5px; border-style: solid; }
+.map-tip { pointer-events: none; z-index: 1000; transition: none; }
+.map-tip .mt-kind { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 6px; border-radius: 3px; background: var(--k); color: #fff; font: 700 9px/1 var(--sans); vertical-align: 1px; }
+.leaflet-tooltip { transition: none !important; }

@@ -2587,7 +2587,7 @@
     cache[key] = hit; writeJSON(GEO_KEY, cache); return hit;
   }
   const pinSvg = (fill, stroke, shape, letter) => 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(shape === 'square'
-    ? `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><rect x="2" y="2" width="18" height="18" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="2"/><text x="11" y="15" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="${stroke}">${letter}</text></svg>`
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><rect x="2" y="2" width="18" height="18" rx="4" fill="${fill}" stroke="#1f1f1a" stroke-width="2"/><text x="11" y="15" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="${stroke}">${letter}</text></svg>`
     : shape === 'diamond' ? `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="5" y="5" width="10" height="10" fill="${fill}" stroke="#fff" stroke-width="2" transform="rotate(45 10 10)"/></svg>`
     : `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="7.5" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/></svg>`);
   async function drawGoogleDayMap(el, note, pins) {
@@ -2599,8 +2599,10 @@
     for (const p of pins) {
       const ll = await gGeocode(geocoder, p.addr); if (!document.body.contains(el)) return;
       if (!ll) { if (p.cls !== 'home') missing.push(p.name); continue; }
-      const m = new maps.Marker({ map, position: { lat: ll[0], lng: ll[1] }, title: `${p.name}${p.sub ? ' · ' + p.sub : ''}\n${p.addr}\nClick for directions`, icon: { url: p.cls === 'home' ? pinSvg('#1f1f1a', '#fff', 'diamond') : pinSvg('#e0ff1a', '#1f1f1a', 'circle'), anchor: new maps.Point(10, 10) } });
+      const m = new maps.Marker({ map, position: { lat: ll[0], lng: ll[1] }, icon: { url: p.cls === 'home' ? pinSvg('#1f1f1a', '#fff', 'diamond') : pinSvg('#e0ff1a', '#1f1f1a', 'circle'), anchor: new maps.Point(10, 10) } });
       m.addListener('click', () => window.open(dirUrl(p.addr), '_blank', 'noopener'));
+      const tipHtml = `<b>${esc(p.name)}</b>${p.sub ? '<br>' + esc(p.sub) : ''}<br><small>${esc(p.addr)}</small><br><small>Click for directions</small>`;
+      m.addListener('mouseover', (ev) => ev.domEvent && showMapTip(tipHtml, ev.domEvent.clientX, ev.domEvent.clientY)); m.addListener('mouseout', hideMapTip);
       pts.push(ll);
     }
     const fit = () => { if (pts.length === 1) { map.setCenter({ lat: pts[0][0], lng: pts[0][1] }); map.setZoom(13); } else if (pts.length) { const b = new maps.LatLngBounds(); pts.forEach((x) => b.extend({ lat: x[0], lng: x[1] })); map.fitBounds(b, 40); } };
@@ -2609,7 +2611,7 @@
     if (pts.length) await addGoogleMarkets(maps, Place, map, el, pts);
   }
   // Text searches per kind around the day's stops; the hours shown are for the day she opened.
-  const G_QUERIES = { asian: 'Asian grocery market', organic: 'organic grocery store', farmers: 'farmers market' };
+  const G_QUERIES = { asian: 'specialty Asian market', organic: 'organic grocery store', farmers: 'farmers market' };
   async function addGoogleMarkets(maps, Place, map, el, pts) {
     const box = $('#dayMarkets'); if (!box) return;
     const c = [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length];
@@ -2634,20 +2636,34 @@
     const dayHours = (m) => { const s = m.week[wd] || ''; return s ? s.replace(/^[^:]+:\s*/, '').replace(/:00/g, '').replace(/\s?([AP])M/g, (x, y) => y.toLowerCase() + 'm').replace(/\u2009|\u202f/g, ' ') : ''; };
     const near = (m) => Math.min(...pts.map((p) => km(p, [m.lat, m.lon])));
     const picks = Object.keys(MARKET_KIND).flatMap((k) => list.filter((m) => m.kind === k).map((m) => Object.assign({ d: near(m) }, m)).sort((x, y) => x.d - y.d).slice(0, 5));
-    if (!picks.length) { box.innerHTML = '<p class="map-note">No Asian markets, organic grocers or farmers markets found nearby.</p>'; return; }
+    if (!picks.length) { box.innerHTML = '<p class="map-note">No specialty Asian markets, organic grocers or farmers markets found nearby.</p>'; return; }
     picks.forEach((m) => {
       const [label, letter] = MARKET_KIND[m.kind];
-      const mk = new maps.Marker({ map, position: { lat: m.lat, lng: m.lon }, title: `${m.name} · ${label}\n${dayHours(m) || 'Hours not listed'}\nClick for directions`, icon: { url: pinSvg('#ffffff', '#1f1f1a', 'square', letter), anchor: new maps.Point(11, 11) } });
+      const [fill, ink] = MARKET_COLOR[m.kind];
+      const mk = new maps.Marker({ map, position: { lat: m.lat, lng: m.lon }, icon: { url: pinSvg(fill, ink, 'square', letter), anchor: new maps.Point(11, 11) }, zIndex: 1 });
       mk.addListener('click', () => window.open(dirUrl(m.addr || `${m.lat},${m.lon}`), '_blank', 'noopener'));
+      const tipHtml = `<span class="mt-kind" style="--k:${fill}">${letter}</span><b>${esc(m.name)}</b><br>${label}<br><small>${esc(dayHours(m) || 'Hours not listed')}</small><br><small>Click for directions</small>`;
+      mk.addListener('mouseover', (ev) => ev.domEvent && showMapTip(tipHtml, ev.domEvent.clientX, ev.domEvent.clientY)); mk.addListener('mouseout', hideMapTip);
     });
     const day = calSel ? dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long' }) : 'today';
-    box.innerHTML = `<h5>Markets nearby <span class="mk-day">hours on ${esc(day)}</span></h5>${Object.keys(MARKET_KIND).map((k) => { const ms = picks.filter((m) => m.kind === k); return ms.length ? `<div class="mk-group"><span class="mk-kind"><i class="mk-dot">${MARKET_KIND[k][1]}</i>${MARKET_KIND[k][0]}s</span>${ms.map((m) => `<div class="mk-row"><b>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a>` : esc(m.name)}</b><span class="dim">${(m.d * 0.621371).toFixed(1)} mi${m.addr ? ' · ' + esc(m.addr.replace(/, (USA|United States)$/, '')) : ''}</span><span class="mk-hours"${m.week.length ? ` title="${esc(m.week.join('\n'))}"` : ''}>${dayHours(m) ? esc(dayHours(m)) : '<span class="dim">Hours not listed</span>'}</span>${dirLink(m.addr || `${m.lat},${m.lon}`)}</div>`).join('')}</div>` : ''; }).join('')}<p class="map-note g-attr">Places data © Google</p>`;
+    box.innerHTML = `<h5>Markets nearby <span class="mk-day">hours on ${esc(day)}</span></h5>${Object.keys(MARKET_KIND).map((k) => { const ms = picks.filter((m) => m.kind === k); return ms.length ? `<div class="mk-group"><span class="mk-kind"><i class="mk-dot mk-${k}">${MARKET_KIND[k][1]}</i>${MARKET_KIND[k][0]}s</span>${ms.map((m) => `<div class="mk-row"><b>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a>` : esc(m.name)}</b><span class="dim">${(m.d * 0.621371).toFixed(1)} mi${m.addr ? ' · ' + esc(m.addr.replace(/, (USA|United States)$/, '')) : ''}</span><span class="mk-hours"${m.week.length ? ` title="${esc(m.week.join('\n'))}"` : ''}>${dayHours(m) ? esc(dayHours(m)) : '<span class="dim">Hours not listed</span>'}</span>${dirLink(m.addr || `${m.lat},${m.lon}`)}</div>`).join('')}</div>` : ''; }).join('')}<p class="map-note g-attr">Places data © Google</p>`;
   }
   /* Nearby shopping: Asian markets, organic grocers and farmers markets around the day's stops, with opening hours,
      from OpenStreetMap (Overpass). Cached in this browser for a week per area. OSM coverage is community-made, so some
      shops or hours may be missing. */
   const MARKET_KEY = 'wk.markets.v1';
-  const MARKET_KIND = { asian: ['Asian market', 'A'], organic: ['Organic grocer', 'O'], farmers: ['Farmers market', 'F'] };
+  const MARKET_KIND = { asian: ['Specialty Asian market', 'A'], organic: ['Organic grocer', 'O'], farmers: ['Farmers market', 'F'] };
+  // Pin colours per kind (letters too, so colour is never the only cue); text colour picked for contrast.
+  const MARKET_COLOR = { asian: ['#d6409f', '#ffffff'], organic: ['#1f9d55', '#ffffff'], farmers: ['#f59e0b', '#1f1f1a'] };
+  // A fast hover label for map pins (the browser's own title tooltip takes about a second).
+  const mapTip = (() => { const t = document.createElement('div'); t.className = 'rep-tip map-tip'; t.hidden = true; document.body.appendChild(t); return t; })();
+  function showMapTip(html, x, y) {
+    mapTip.innerHTML = html; mapTip.hidden = false;
+    const r = mapTip.getBoundingClientRect(); let L = x + 14, T = y - r.height - 10;
+    if (L + r.width > innerWidth - 8) L = x - r.width - 14; if (T < 8) T = y + 14;
+    mapTip.style.left = L + 'px'; mapTip.style.top = T + 'px';
+  }
+  const hideMapTip = () => { mapTip.hidden = true; };
   const ASIAN_NAMES = 'H ?Mart|Nijiya|Marukai|Mitsuwa|Tokyo Central|99 Ranch|Ranch 99|Seafood City|Zion Market|Galleria Market|Hannam|Woori|Arirang|Shin Sen Gumi|Hong Kong Supermarket|Yaohan|Nippan|Enbun|Asian|Oriental|Korean|Japanese|Chinese|Vietnamese|Thai|Filipino|Island Pacific|Seiwa|Uwajimaya|Daiso Market|Lotte|Shun Fat|SF Supermarket|Hawaii Supermarket|Ai Hoa';
   const ORGANIC_NAMES = 'Whole Foods|Erewhon|Sprouts|Natural Grocers|Lassens|Co-?op|Rainbow Acres|Mother\'?s Market|Organic|Natural Foods|Health Food';
   function marketKind(t) {
@@ -2700,16 +2716,16 @@
     // Closest first: up to 5 of each kind.
     const near = (m) => Math.min(...pts.map((p) => km(p, [m.lat, m.lon])));
     const picks = Object.keys(MARKET_KIND).flatMap((k) => list.filter((m) => m.kind === k).map((m) => Object.assign({ d: near(m) }, m)).sort((x, y) => x.d - y.d).slice(0, 5));
-    if (!picks.length) { box.innerHTML = '<p class="map-note">No Asian markets, organic grocers or farmers markets found nearby on OpenStreetMap.</p>'; return; }
+    if (!picks.length) { box.innerHTML = '<p class="map-note">No specialty Asian markets, organic grocers or farmers markets found nearby on OpenStreetMap.</p>'; return; }
     picks.forEach((m) => {
       const [label, letter] = MARKET_KIND[m.kind];
-      const icon = L.divIcon({ className: 'map-pin market', html: `<i>${letter}</i>`, iconSize: [20, 20], iconAnchor: [10, 10] });
+      const icon = L.divIcon({ className: 'map-pin market mk-' + m.kind, html: `<i>${letter}</i>`, iconSize: [20, 20], iconAnchor: [10, 10] });
       const mk = L.marker([m.lat, m.lon], { icon, title: m.name, keyboard: true }).addTo(map);
       if (mk.bindTooltip) mk.bindTooltip(`<b>${esc(m.name)}</b><br>${label}${m.hours ? '<br><small>' + esc(niceHours(m.hours)) + '</small>' : '<br><small>Hours not listed</small>'}<br><small>Tap for directions</small>`, { direction: 'top', offset: [0, -8] });
       mk.on && mk.on('click', () => window.open(dirUrl(m.addr || `${m.lat},${m.lon}`), '_blank', 'noopener'));
     });
     const mi = (m) => m.d * 0.621371;
-    box.innerHTML = `<h5>Markets nearby</h5>${Object.keys(MARKET_KIND).map((k) => { const ms = picks.filter((m) => m.kind === k); return ms.length ? `<div class="mk-group"><span class="mk-kind"><i class="mk-dot">${MARKET_KIND[k][1]}</i>${MARKET_KIND[k][0]}s</span>${ms.map((m) => `<div class="mk-row"><b>${esc(m.name)}</b><span class="dim">${mi(m).toFixed(1)} mi${m.addr ? ' · ' + esc(m.addr) : ''}</span><span class="mk-hours">${m.hours ? esc(niceHours(m.hours)) : '<span class="dim">Hours not listed</span>'}</span>${dirLink(m.addr || `${m.lat},${m.lon}`)}</div>`).join('')}</div>` : ''; }).join('')}<p class="map-note">From OpenStreetMap, so a shop or its hours may be missing; check before you go.</p>`;
+    box.innerHTML = `<h5>Markets nearby</h5>${Object.keys(MARKET_KIND).map((k) => { const ms = picks.filter((m) => m.kind === k); return ms.length ? `<div class="mk-group"><span class="mk-kind"><i class="mk-dot mk-${k}">${MARKET_KIND[k][1]}</i>${MARKET_KIND[k][0]}s</span>${ms.map((m) => `<div class="mk-row"><b>${esc(m.name)}</b><span class="dim">${mi(m).toFixed(1)} mi${m.addr ? ' · ' + esc(m.addr) : ''}</span><span class="mk-hours">${m.hours ? esc(niceHours(m.hours)) : '<span class="dim">Hours not listed</span>'}</span>${dirLink(m.addr || `${m.lat},${m.lon}`)}</div>`).join('')}</div>` : ''; }).join('')}<p class="map-note">From OpenStreetMap, so a shop or its hours may be missing; check before you go.</p>`;
   }
   // Whenever Reports re-renders with a day open, draw its map into the fresh container.
   new MutationObserver(() => { const el = $('#dayMap'); if (el && !el.dataset.drawn) { el.dataset.drawn = '1'; drawDayMap(); } }).observe($('#repBody'), { childList: true, subtree: true });
