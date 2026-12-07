@@ -1432,8 +1432,52 @@
     const label = dirty ? 'Save to Google Sheet' : `Saved${q.number ? ' as ' + esc(q.number) : ''}`;
     b.innerHTML = `<span class="fab-ico" aria-hidden="true">${FLOPPY}<span class="${dirty ? 'fab-dot' : 'fab-ok'}"></span></span><span class="fab-text">${label}</span>`;
     b.setAttribute('aria-label', label.replace(/<[^>]+>/g, ''));
-    b.title = dirty ? 'You have changes that aren\'t in the Google Sheet yet' : 'Everything is saved to the Google Sheet';
+    b.title = dirty ? '' : 'Everything is saved to the Google Sheet'; // when there are changes, hovering shows the summary instead
   }
+  /* Hovering the save button: what's changed since the last save, in plain words. */
+  const CHANGE_GROUPS = [
+    ['Client details', ['client']], ['Title & intro', ['title', 'intro']], ['Dates & schedule', ['date', 'start', 'end', 'endAuto', 'schedule']],
+    ['People & dietary groups', ['people', 'groups', 'meals']], ['Menu', ['days', 'menuMode', 'seasonalNote']],
+    ['Rate, markup & tax', ['rate', 'markupPct', 'markupOn', 'taxPct', 'taxOn']], ['Materials & misc.', ['extras', 'containers', 'containerFee']],
+    ['Shopping list', ['shop', 'shopText', 'shopView']], ['Spending', ['actuals']], ['Hours worked', ['actualHours', 'hoursByDay']],
+    ['Photos', ['photos']], ['Notes', ['notes']],
+  ];
+  function changeSummary() {
+    let old = null; try { old = savedSig ? JSON.parse(savedSig) : null; } catch (e) { old = null; }
+    const now = JSON.parse(quoteSig());
+    const head = `<b>${q.number ? esc(q.number) : 'New quote'}${q.client.name ? ' · ' + esc(q.client.name) : ''}</b>`;
+    if (!old) return `${head}<p>Saves this quote to the sheet${q.number ? '' : ' and gives it a number'}.</p>`;
+    const same = (k) => JSON.stringify(old[k]) === JSON.stringify(now[k]);
+    const known = new Set(CHANGE_GROUPS.flatMap((g) => g[1]));
+    const items = [];
+    CHANGE_GROUPS.forEach(([label, keys]) => {
+      if (keys.every(same)) return;
+      let detail = '';
+      if (label === 'Client details') detail = ['name', 'email', 'phone', 'address'].filter((k) => ((old.client || {})[k] || '') !== ((now.client || {})[k] || '')).join(', ');
+      if (label === 'Menu') {
+        const od = old.days || [], nd = now.days || [];
+        const added = nd.filter((d) => !od.some((x) => x.id === d.id)).length, removed = od.filter((d) => !nd.some((x) => x.id === d.id)).length;
+        const edited = nd.map((d, i) => ({ d, i })).filter(({ d }) => { const o = od.find((x) => x.id === d.id); return o && JSON.stringify(o) !== JSON.stringify(d); }).map(({ d, i }) => dayName(d, i));
+        detail = [added && plural(added, 'day') + ' added', removed && plural(removed, 'day') + ' removed', edited.length && (edited.length > 3 ? plural(edited.length, 'day') : edited.join(', ')) + ' edited'].filter(Boolean).join('; ');
+      }
+      if (label === 'People & dietary groups' && old.people !== now.people) detail = `${old.people} → ${now.people} people`;
+      if (label === 'Photos') { const a = (old.photos || []).length, b = (now.photos || []).length; if (a !== b) detail = `${a} → ${b}`; }
+      if (label === 'Spending') { const s = (x) => (x.actuals || []).reduce((t, r) => t + (Number(r.amount) || 0), 0); if (s(old) !== s(now)) detail = `${money(s(old))} → ${money(s(now))}`; }
+      items.push(`<li>${label}${detail ? `<small>${esc(detail)}</small>` : ''}</li>`);
+    });
+    const other = Object.keys(Object.assign({}, old, now)).filter((k) => !known.has(k) && !same(k));
+    if (other.length) items.push('<li>Quote PDF and other settings</li>');
+    let totals = '';
+    try { const a = WKCalc.calc(migrate(old)).total, b = (lastCalc || WKCalc.calc(q)).total; if (Math.abs(a - b) >= 0.005) totals = `<p class="ss-total">Quote total ${money(a)} → <b>${money(b)}</b></p>`; } catch (e) { /* older saved copy: skip the total */ }
+    return `${head}${items.length ? `<ul>${items.join('')}</ul>` : '<p>Small changes.</p>'}${totals}<p class="ss-foot">Click to save to the Google Sheet${q.number ? ` (updates ${esc(q.number)})` : ''}.</p>`;
+  }
+  (function () {
+    const b = $('#btnSave'); const pop = document.createElement('div'); pop.className = 'save-summary'; pop.id = 'saveSummary'; pop.hidden = true; pop.setAttribute('role', 'tooltip'); document.body.appendChild(pop);
+    const show = () => { if (!b.classList.contains('dirty')) return; pop.innerHTML = changeSummary(); pop.hidden = false; b.setAttribute('aria-describedby', 'saveSummary'); };
+    const hide = () => { pop.hidden = true; };
+    b.addEventListener('mouseenter', show); b.addEventListener('focus', show);
+    b.addEventListener('mouseleave', hide); b.addEventListener('blur', hide); b.addEventListener('click', hide);
+  })();
   window.addEventListener('beforeunload', (e) => { if (settings.url && isDirty()) { e.preventDefault(); e.returnValue = ''; } });
   /* Unsaved changes: save them to the sheet first, clear them, or stay. Resolves true when it's fine to carry on. */
   function okToLeave(what) {
@@ -2144,12 +2188,14 @@
   const dietsOf = (s) => splitList(s.diet); // stored as "Vegetarian, Gluten-free"
   let typesOpen = false;
   // Length is set in weeks; the sheet keeps the end date (start + weeks, minus a day), so weeks are read back from it.
+  // "Mon, Dec 7"; the year only when the date is far off (more than ~10 months away).
+  const dayDate = (iso) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return ''; const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d); const far = Math.abs(t - Date.now()) > 300 * 864e5; return t.toLocaleDateString('en-US', Object.assign({ weekday: 'short', month: 'short', day: 'numeric' }, far ? { year: 'numeric' } : {})); };
   const subWeeks = (s) => { if (!s.start || !s.end || s.end < s.start) return 0; const [y, m, d] = s.start.split('-').map(Number); const [y2, m2, d2] = s.end.split('-').map(Number); return Math.max(1, Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y, m - 1, d) + 86400000) / 604800000)); };
   const subEnd = (start, weeks) => (start && weeks > 0 ? addDays(start, weeks * 7 - 1) : '');
   const subCalc = (price, start, weeks) => {
     const p = Number(price) || 0;
     if (!(weeks > 0)) return `Ongoing (no end date)${p ? ` · ${money(p)} a week` : ''}`;
-    return `Ends ${esc(niceDate(subEnd(start, weeks)))} · ${plural(weeks, 'week')} × ${money(p)} = <b>${money(p * weeks)}</b> expected`;
+    return `Ends ${esc(dayDate(subEnd(start, weeks)))} · ${plural(weeks, 'week')} × ${money(p)} = <b>${money(p * weeks)}</b> expected`;
   };
   function subsCard() {
     const list = subs(); const types = subTypes(); const active = list.filter((s) => s.active !== false);
@@ -2184,7 +2230,7 @@
       ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
       ${groups ? `<div class="sub-batches">${groups}</div>` : ''}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
-      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}${s.address ? `<small>${esc(s.address)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ` to ${esc(niceDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
+      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}${s.address ? `<small>${esc(s.address)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? esc(dayDate(s.start)) : ''}${s.end ? ` – ${esc(dayDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
     </div>`;
   }
   $('#repBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newSubType') { e.preventDefault(); $('[data-type-add]').click(); } });
