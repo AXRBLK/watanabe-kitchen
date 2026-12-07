@@ -19,12 +19,12 @@ const QUOTE_HEADERS = [
   'Quote ID', 'Quote #', 'Last saved', 'Quote date', 'Client', 'Client email', 'Title',
   'People', 'Meals / person / day', 'Days / week', 'Weeks', 'Total meals',
   'Hours', 'Hourly rate', 'Labor', 'Markup %', 'Markup $', 'Service fee',
-  'Groceries (at cost)', 'Materials & rentals (at cost)', 'Subtotal', 'Tax', 'Total',
+  'Groceries (at cost)', 'Materials & misc. (at cost)', 'Subtotal', 'Tax', 'Total',
   'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices', 'Data (do not edit)',
 ];
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
-  'Service fee', 'Groceries', 'Materials & rentals', 'Subtotal', 'Tax', 'Total',
+  'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
   'Status', 'Paid on', 'Invoice tab',
 ];
 

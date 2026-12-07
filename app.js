@@ -63,6 +63,7 @@
       rate: settings ? settings.rate : 75,
       extras: [],
       markupPct: settings ? settings.markupPct : 20,
+      markupOn: { labor: false, groceries: true, extras: false },
       taxPct: 0, taxOn: { service: true, groceries: false, extras: false },
       headline: 'total', theme: 'dark', showBreakdown: true,
       menuMode: 'detailed', seasonalNote: SEASONAL_NOTE,
@@ -90,6 +91,7 @@
     }
     delete out.weeks;
     out.groups = Array.isArray(out.groups) ? out.groups : [];
+    if (saved && !saved.markupOn) out.markupOn = { labor: true, groceries: false, extras: false }; // older quotes marked up labor only
     if (saved && saved.endAuto === undefined) out.endAuto = !saved.end; // an end date typed before this existed counts as her own
     if (saved && !Array.isArray(saved.meals)) {
       // Older quotes had a number of meals and free-typed labels: keep the labels, then top up to the number.
@@ -129,19 +131,70 @@
   }
 
   /* ---------- shopping list and actual spend ---------- */
-  const allDishes = () => q.days.flatMap((d, i) => d.dishes.filter((x) => (x.name || '').trim()).map((x) => ({ id: x.id, label: (q.days.length > 1 ? dayName(d, i) + ': ' : '') + x.name.trim() })));
-  function renderShop() {
-    const dishes = allDishes();
-    $('#shop').innerHTML = q.shop.map((x) => `
+  function shopRow(x, context) {
+    return `
       <div class="shop${x.got ? ' got' : ''}" data-shop="${esc(x.id)}">
         <input type="checkbox" data-f="got" ${x.got ? 'checked' : ''} aria-label="Bought" title="Bought">
         <input type="text" data-f="item" value="${esc(x.item)}" placeholder="Item" aria-label="Item">
         <input type="text" data-f="qty" value="${esc(x.qty)}" placeholder="Qty" aria-label="Quantity">
         <input type="text" data-f="store" value="${esc(x.store)}" placeholder="Store" aria-label="Store">
         <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="est" value="${x.est || ''}" aria-label="Estimated cost"></span>
-        <select data-f="dishId" aria-label="Dish this is for"><option value="">Any dish</option>${dishes.map((d) => `<option value="${esc(d.id)}"${d.id === x.dishId ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
         <button type="button" class="x" data-del title="Remove item" aria-label="Remove item">&times;</button>
-      </div>`).join('');
+        ${context ? `<small>${esc(context)}</small>` : ''}
+      </div>`;
+  }
+  const addBtn = (ctx, label) => `<button type="button" class="mini" data-add-shop data-day="${esc(ctx.dayId || '')}" data-meal="${esc(ctx.meal || '')}" data-dish="${esc(ctx.dishId || '')}">${label || '+ item'}</button>`;
+  /* Where an item sits: its menu day, then its dish (detailed menu) or its meal. Items that no longer fit go under "Other". */
+  function shopPlace(x) {
+    const di = q.days.findIndex((d) => d.id === x.dayId);
+    if (di < 0) return { day: -1 };
+    const d = q.days[di];
+    const dish = q.menuMode !== 'seasonal' && x.dishId ? d.dishes.find((y) => y.id === x.dishId && (y.name || '').trim()) : null;
+    if (dish) return { day: di, meal: mealInList(dish.meal), dishId: dish.id };
+    const meal = mealInList(x.meal);
+    return meal ? { day: di, meal, dishId: '' } : { day: di, other: true };
+  }
+  function renderShop() {
+    const view = q.shopView === 'store' ? 'store' : 'day';
+    $$('#shopView [data-shop-view]').forEach((b) => { const on = b.dataset.shopView === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const placed = q.shop.map((x) => ({ x, p: shopPlace(x) }));
+    if (view === 'store') {
+      const stores = new Map();
+      placed.forEach(({ x, p }) => {
+        const key = (x.store || '').trim().toLowerCase();
+        if (!stores.has(key)) stores.set(key, { name: (x.store || '').trim() || 'No store yet', rows: [] });
+        const ctx = p.day < 0 ? 'Not tied to a day' : [dayName(q.days[p.day], p.day), p.meal, p.dishId ? (q.days[p.day].dishes.find((y) => y.id === p.dishId) || {}).name : ''].filter(Boolean).join(' · ');
+        stores.get(key).rows.push(shopRow(x, ctx));
+      });
+      $('#shop').innerHTML = q.shop.length
+        ? Array.from(stores.values()).sort((a, b) => (a.name === 'No store yet') - (b.name === 'No store yet') || a.name.localeCompare(b.name)).map((s) => `<div class="shop-day"><h4>${esc(s.name)}</h4>${s.rows.join('')}</div>`).join('')
+        : '<p class="hint">Nothing on the list yet. Add items in the "By day" view.</p>';
+      return;
+    }
+    const uses = lastCalc ? lastCalc.dayTotals : [];
+    const items = (fn) => placed.filter(({ p }) => fn(p)).map(({ x }) => shopRow(x)).join('');
+    const html = q.days.map((d, di) => {
+      const u = (uses.find((t) => t.id === d.id) || {}).uses;
+      let body = '';
+      if (q.menuMode === 'seasonal') {
+        body = q.meals.map((m) => `
+          <div class="shop-grp"><div class="shop-grp-head"><span class="meal">${esc(m)}</span>${addBtn({ dayId: d.id, meal: m })}</div>
+          ${items((p) => p.day === di && !p.dishId && sameText(p.meal, m))}</div>`).join('');
+      } else {
+        body = dishGroups(d).filter((g) => g.meal).map((g) => {
+          const named = g.dishes.filter((x) => (x.name || '').trim());
+          return `
+          <div class="shop-grp"><div class="shop-grp-head"><span class="meal">${esc(g.meal)}</span>${addBtn({ dayId: d.id, meal: g.meal }, '+ item for the meal')}</div>
+          ${items((p) => p.day === di && !p.dishId && sameText(p.meal, g.meal))}
+          ${named.map((x) => `<div class="shop-dish"><div class="shop-grp-head"><span>${esc(x.name)}</span>${addBtn({ dayId: d.id, meal: g.meal, dishId: x.id })}</div>${items((p) => p.dishId === x.id)}</div>`).join('')}
+          </div>`;
+        }).join('');
+      }
+      const other = items((p) => p.day === di && p.other);
+      return `<div class="shop-day"><h4>${esc(dayName(d, di))}${u > 1 ? `<small>served ${u}×, so items count ${u}×</small>` : ''}</h4>${body || '<p class="hint">Tick some meals above to plan this day\'s shopping.</p>'}${other ? `<div class="shop-grp"><div class="shop-grp-head"><span class="meal">Other</span></div>${other}</div>` : ''}</div>`;
+    }).join('');
+    const loose = items((p) => p.day < 0);
+    $('#shop').innerHTML = html + (loose ? `<div class="shop-day"><h4>Not tied to a day</h4>${loose}</div>` : '');
   }
   function coverOptions() {
     const weeks = q.schedule.mode === 'weeks' ? Math.max(1, Math.floor(Number(q.schedule.weeks) || 1)) : 0;
@@ -182,7 +235,7 @@
   /* The options in these rows depend on dishes, days and weeks; rebuild them when those change, but never while she is typing in them. */
   let listSig = '';
   function syncGroceryRows() {
-    const sig = JSON.stringify([q.schedule, q.days.map((d) => [d.id, d.label, d.dishes.map((x) => [x.id, x.name])])]);
+    const sig = JSON.stringify([q.schedule, q.meals, q.menuMode, q.shopView, (lastCalc || { dayTotals: [] }).dayTotals.map((t) => t.uses), q.days.map((d) => [d.id, d.label, d.dishes.map((x) => [x.id, x.name, x.meal])])]);
     if (sig === listSig) return; listSig = sig;
     const active = document.activeElement;
     if (!$('#shop').contains(active)) renderShop();
@@ -301,9 +354,19 @@
   const chipsHtml = (x) => namedGroups().map((g) => `<button type="button" class="chip${x.safe.indexOf(g.id) >= 0 ? ' on' : ''}" data-safe="${esc(g.id)}" aria-pressed="${x.safe.indexOf(g.id) >= 0}" title="Safe for ${esc(g.name)}">${esc(g.name)}</button>`).join('');
 
   /* ---------- the menu, day by day ---------- */
+  /* Dishes shown grouped by meal, in the order the meals are ticked; within a meal, in her order. */
+  function mealIndex(m) { const i = q.meals.findIndex((x) => sameText(x, m)); return i < 0 ? 999 : i; }
+  function orderedDishes(d) { return d.dishes.map((x, i) => [x, i]).sort((a, b) => mealIndex(a[0].meal) - mealIndex(b[0].meal) || a[1] - b[1]).map((p) => p[0]); }
+  function dishGroups(d) {
+    const groups = q.meals.map((m) => ({ meal: m, dishes: d.dishes.filter((x) => sameText(x.meal, m)) }));
+    const loose = d.dishes.filter((x) => !mealInList(x.meal));
+    if (loose.length || !q.meals.length) groups.push({ meal: '', dishes: loose });
+    return groups;
+  }
   function dishRow(x) {
     return `
       <div class="dish" data-dish="${esc(x.id)}">
+        <span class="grip" data-grip title="Drag to move this dish" aria-hidden="true">⋮⋮</span>
         <select data-f="meal" class="${mealInList(x.meal) ? '' : 'unset'}" aria-label="Meal this dish belongs to">
           <option value="">Choose…</option>
           ${q.meals.map((m) => `<option value="${esc(m)}"${sameText(m, x.meal) ? ' selected' : ''}>${esc(m)}</option>`).join('')}
@@ -351,18 +414,21 @@
         </div>
         <div class="cover"></div>
         ${seasonal ? seasonalBody(d) : `
-        <div class="dish dish-cols" aria-hidden="true"><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions</span><span>Groceries</span><span></span></div>
-        ${d.dishes.map(dishRow).join('')}`}
+        <div class="dish dish-cols" aria-hidden="true"><span></span><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions</span><span>Groceries</span><span></span></div>
+        ${dishGroups(d).map((g) => `
+        <div class="meal-head" data-drop-meal="${esc(g.meal)}"><span>${esc(g.meal || 'No meal chosen')}</span>${g.dishes.length ? '' : '<span class="empty">Nothing yet. Drag a dish here or add one.</span>'}<button type="button" class="mini" data-add-dish data-meal="${esc(g.meal)}">+ Dish</button></div>
+        ${g.dishes.map(dishRow).join('')}`).join('')}`}
         <div class="day-foot">
-          ${seasonal ? '<span></span>' : '<button type="button" class="mini" data-add-dish>+ Add a dish</button>'}
+          <span></span>
           <label>Prep <span class="unit"><input type="number" min="0" step="0.25" data-df="prep" value="${d.prep || ''}"><i>hrs</i></span></label>
           <label>Cooking <span class="unit"><input type="number" min="0" step="0.25" data-df="cook" value="${d.cook || ''}"><i>hrs</i></span></label>
         </div>
       </div>`).join('');
   }
   function findDay(el) { const n = el.closest('[data-day]'); return n && q.days.find((d) => d.id === n.dataset.day); }
-  function addDish(day, afterId) {
+  function addDish(day, afterId, meal) {
     const dish = blankDish();
+    if (meal !== undefined) dish.meal = meal;
     const i = afterId ? day.dishes.findIndex((x) => x.id === afterId) : -1;
     if (i >= 0) dish.meal = day.dishes[i].meal || ''; // the next dish usually belongs to the same meal
     if (i >= 0) day.dishes.splice(i + 1, 0, dish); else day.dishes.push(dish);
@@ -396,15 +462,22 @@
   }
   function renderLibrary() {
     $('#dishLib').innerHTML = lib.dishes.map((d) => `<option value="${esc(d.name)}" label="${esc([d.perPortion > 0 ? money(d.perPortion) + ' a portion' : '', d.from].filter(Boolean).join(' · '))}"></option>`).join('');
-    $('#addPastDay').disabled = !lib.days.length;
-    $('#libHint').textContent = lib.dishes.length
-      ? `${plural(lib.dishes.length, 'dish', 'dishes')} from past quotes: start typing a dish name to reuse one.`
-      : (settings.url ? 'Dishes from saved quotes will be offered here as you type.' : 'Connect the Google Sheet in Settings to reuse dishes and days from saved quotes.');
+    const h = $('#libHint');
+    h.className = 'hint' + (libError ? ' soft' : '');
+    h.textContent = libError ? libErrorText()
+      : lib.dishes.length ? `${plural(lib.dishes.length, 'dish', 'dishes')} from saved quotes: start typing a dish name to reuse one.`
+      : (settings.url ? 'Once quotes are saved, their dishes are offered here as you type.' : 'Connect the Google Sheet in Settings to reuse dishes and days from saved quotes.');
   }
+  let libError = '';
+  /* The sheet's script predates reuse if it doesn't know the "library" request. */
+  const libErrorText = () => /Unknown action/i.test(libError)
+    ? "Past quotes can't be loaded yet: the Google Sheet is running an older version of the app's script. Paste the latest Code.gs into the sheet's Apps Script and deploy a new version (see README)."
+    : `Past quotes couldn't be loaded: ${libError}`;
   async function loadLibrary() {
     buildLibrary(readJSON(LS_LIBRARY));
     if (!settings.url) return;
-    try { const r = await api('library'); writeJSON(LS_LIBRARY, r.quotes); buildLibrary(r.quotes); } catch (e) { /* keep the cached copy */ }
+    try { const r = await api('library'); libError = ''; writeJSON(LS_LIBRARY, r.quotes); buildLibrary(r.quotes); }
+    catch (e) { libError = e.message || 'unknown error'; renderLibrary(); } // keep whatever was cached, and say why
   }
   /* Grocery cost is carried per portion and multiplied by the portions on this quote. */
   /* Dietary groups are matched to this quote's groups by name. */
@@ -454,7 +527,7 @@
     }
     renderThumbs(); refresh();
   }
-  function shrink(file, max) {
+  function shrink(file, max, png) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file); const img = new Image();
       img.onload = () => {
@@ -462,7 +535,7 @@
         const c = document.createElement('canvas');
         c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+        URL.revokeObjectURL(url); resolve(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85));
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
       img.src = url;
@@ -502,9 +575,28 @@
       : `<div class="cover">Every day has all ${plural(c.mealsPerDay, 'meal')} and a portion for everyone.</div>`);
   }
 
+  /* Which price the PDF leads with. A job counted in days has no per-week price. */
+  const headlineKey = (c) => (q.headline === 'week' && c.mode !== 'weeks' ? 'total' : q.headline || 'total');
+  const headlineText = (c) => { const k = headlineKey(c); return k === 'total' ? `${money(c.total)} in total` : `${money(c.views[k])} ${PER[k]}`; };
+  const markupWhat = (c) => ['groceries', 'labor', 'extras'].filter((k) => c.markupOn[k]).map((k) => ({ groceries: 'groceries', labor: 'labor', extras: 'materials & misc.' }[k])).join(', ');
+  function renderMarkupHint(c) {
+    const el = $('#markupHint');
+    const own = cents2(c.markup - c.markupParts.rounding);
+    const roundNote = c.markupParts.rounding > 0 ? ` Rounding up to $5 adds another ${money(c.markupParts.rounding)}${c.roundedBeforeTax ? ' (the price before tax lands on $5; with tax on top the amount due can\'t land exactly)' : ''}.` : '';
+    if (!c.markupPct || !own) {
+      el.textContent = (c.markupPct && !markupWhat(c) ? 'Tick at least one line for the markup to apply to.' : 'No markup on this quote.') + roundNote;
+      return;
+    }
+    const parts = [['groceries', c.groceries, c.markupParts.groceries], ['your labor', c.labor, c.markupParts.labor], ['materials & misc.', c.extras, c.markupParts.extras]]
+      .filter((p) => p[2] > 0).map((p) => `${p[0]} ${money(p[1])} + ${money(p[2])}`).join('; ');
+    el.textContent = `With this quote's numbers, ${c.markupPct}% adds ${money(own)} (${parts}).${roundNote} On the client's PDF it's folded into the chef service line, so groceries and materials & misc. still show at cost.`;
+  }
+  const cents2 = (v) => WKCalc.cents(v);
+
   function renderSummary(c) {
     const taxNote = c.tax > 0 ? ' before tax' : '';
-    const views = ['meal', 'person', 'day'].concat(c.mode === 'weeks' ? ['week'] : []).map((k) => `<div class="${q.headline === k ? 'on' : ''}"><span>${VIEW_LABEL[k]}</span><b>${money(c.views[k])}</b></div>`).join('');
+    const head = headlineKey(c);
+    const views = ['total', 'meal', 'person', 'day'].concat(c.mode === 'weeks' ? ['week'] : []).map((k) => `<button type="button" class="${head === k ? 'on' : ''}${k === 'total' ? ' wide' : ''}" data-headline="${k}" aria-pressed="${head === k}" title="${head === k ? 'This is the price on the quote' : 'Use this price on the quote'}"><span>${VIEW_LABEL[k]}</span><b>${money(k === 'total' ? c.total : c.views[k])}</b></button>`).join('');
     const byDay = c.dayTotals.length > 1
       ? `<h3>Each menu day, once</h3><div class="alacarte">${c.dayTotals.map((d, i) => `<div><span>${esc(dayName(d, i))}${d.uses !== 1 ? ` <small>served ${d.uses}×</small>` : ''}</span><b>${money(d.price)}</b></div>`).join('')}</div>` : '';
     const connected = !!settings.url;
@@ -515,15 +607,17 @@
       <div class="lines">
         <div><span>Service fee</span><b>${money(c.service)}</b></div>
         <div class="sub"><span>${c.hours} hrs × ${money(c.rate)}</span><span>${money(c.labor)}</span></div>
-        <div class="sub"><span>Markup ${c.markupPct}%</span><span>${money(c.markup)}</span></div>
+        <div class="sub"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>${money(cents2(c.markup - c.markupParts.rounding))}</span></div>
+        ${c.markupParts.rounding > 0 ? `<div class="sub"><span>Rounded up to $5${c.roundedBeforeTax ? ' (before tax)' : ''}</span><span>+${money(c.markupParts.rounding)}</span></div>` : ''}
         <div><span>Groceries, at cost</span><b>${money(c.groceries)}</b></div>
         ${c.shopEstimate > 0 ? `<div class="sub"><span>Shopping list so far</span><span>${money(c.shopEstimate)}</span></div>` : ''}
         ${c.actual.total > 0 ? `<div class="sub"><span>Actually spent${c.actual.ratio ? ' (' + ranText(c.actual.ratio) + ')' : ''}</span><span>${money(c.actual.total)}</span></div>` : ''}
-        <div><span>Materials &amp; rentals, at cost</span><b>${money(c.extras)}</b></div>
+        <div><span>Materials &amp; misc., at cost</span><b>${money(c.extras)}</b></div>
         ${c.tax > 0 ? `<div><span>Subtotal</span><b>${money(c.subtotal)}</b></div><div><span>Tax ${c.taxPct}%</span><b>${money(c.tax)}</b></div>` : ''}
         <div><span>Client pays</span><b>${money(c.total)}</b></div>
       </div>
-      <h3>Same job, other ways to price it${taxNote}</h3>
+      <p class="onquote">On the quote: <b>${esc(headlineText(c))}</b></p>
+      <h3>Price the client sees: tap one${taxNote ? ' (per-unit prices are' + taxNote + ')' : ''}</h3>
       <div class="views">${views}</div>
       ${coverageHtml(c)}
       ${byDay}
@@ -567,14 +661,14 @@
     document.documentElement.classList.toggle('paper-light', q.theme === 'light');
     document.body.classList.toggle('paper-light', q.theme === 'light');
     const shown = q.photos.filter((p) => p.dataUrl);
-    const hero = shown[0]; const rest = shown.slice(1);
+    const hero = shown[0] || (settings.coverImg ? { dataUrl: settings.coverImg } : null); const rest = shown.slice(1);
     const named = (x) => (x.name || '').trim() || (x.desc || '').trim();
-    const menuDays = q.days.map((d, i) => ({ name: dayName(d, i), dishes: d.dishes.filter(named) })).filter((d) => d.dishes.length);
+    const menuDays = q.days.map((d, i) => ({ name: dayName(d, i), dishes: orderedDishes(d).filter(named) })).filter((d) => d.dishes.length);
     const k = q.headline;
     const kk = k === 'week' && c.mode !== 'weeks' ? 'total' : k; // a job counted in days has no per-week price
     const meta = [q.client.name && 'Prepared for ' + q.client.name, niceDate(q.date), q.number && 'Quote ' + q.number].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
     const range = dateRange(c);
-    const extrasLines = q.extras.filter((x) => x.amount > 0).map((x) => `<div><span>${esc(x.label || 'Materials & rentals')}</span><span>${money(x.amount)}</span></div>`).join('');
+    const extrasLines = q.extras.filter((x) => x.amount > 0).map((x) => `<div><span>${esc(x.label || 'Materials & misc.')}</span><span>${money(x.amount)}</span></div>`).join('');
     const breakdown = q.showBreakdown ? `
         <div><span>Chef service: menu planning, shopping, prep and cooking</span><span>${money(c.service)}</span></div>
         ${c.groceries > 0 ? `<div><span>Groceries, estimated and billed at cost</span><span>${money(c.groceries)}</span></div>` : ''}
@@ -629,10 +723,13 @@
           ${lines}
         </section>
         ${q.notes || settings.changeNote ? `<section class="d-sec"><h2>the details</h2><p class="d-notes">${esc([q.notes, settings.changeNote].filter(Boolean).join('\n\n'))}</p></section>` : ''}
-        <div class="d-foot">
-          <p class="jp">いただきます!</p>
-          ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
-          <p class="sm">${[settings.email, settings.instagram].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</p>
+        <div class="d-foot${settings.footerImg ? ' with-img' : ''}">
+          ${settings.footerImg ? `<img class="d-foot-img" src="${settings.footerImg}" alt="">` : ''}
+          <div>
+            <p class="jp">いただきます!</p>
+            ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
+            <p class="sm">${[settings.email, settings.instagram].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</p>
+          </div>
         </div>
       </td></tr></tbody>
     </table>`;
@@ -690,7 +787,7 @@
     const gh = $('#groupHint'); gh.className = 'hint';
     if (c.diet.over) { gh.className = 'status err'; gh.textContent = `The groups add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}.`; }
     else gh.textContent = c.diet.groups.length ? `${plural(c.diet.open, 'person', 'people')} with no restrictions.` : '';
-    syncGroceryRows(); renderDayFigures(c); renderGroceryFigures(c); renderSummary(c); renderDoc(c); saveDraft();
+    renderMarkupHint(c); syncGroceryRows(); renderDayFigures(c); renderGroceryFigures(c); renderSummary(c); renderDoc(c); saveDraft();
   }
   function saveDraft() {
     if (!writeJSON(LS_DRAFT, q)) {
@@ -724,7 +821,7 @@
         ? 'Seasonal selection' + q.days.map((d, i) => (seas(d).note ? ` | ${dayName(d, i)}: ${seas(d).note}` : '')).join('')
         : q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
       dates: dateRange(c),
-      extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & rentals', amount: WKCalc.cents(x.amount) })),
+      extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & misc.', amount: WKCalc.cents(x.amount) })),
     };
   }
   /* The copy stored in the sheet: no image data, and the day count the sheet's columns expect. */
@@ -775,7 +872,7 @@
     if (row && e.target.dataset.f) {
       const dish = day.dishes.find((x) => x.id === row.dataset.dish);
       if (dish) dish[e.target.dataset.f] = e.target.dataset.f === 'portions' ? (e.target.value === '' ? '' : parseFloat(e.target.value)) : readInput(e.target);
-      if (e.target.dataset.f === 'meal') e.target.classList.toggle('unset', !e.target.value);
+      if (e.target.dataset.f === 'meal') { renderDays(); refresh(); return; } // regroup under the new meal
       // Picking a suggestion (not ordinary typing) pulls in the rest of that dish.
       if (dish && e.target.dataset.f === 'name' && e.inputType !== 'insertText' && !/^delete/.test(e.inputType || '')) fillFromLibrary(dish, row);
     } else if (e.target.dataset.df) {
@@ -789,6 +886,47 @@
     } else return;
     refresh();
   });
+  /* ---------- drag a dish to reorder it or move it to another meal or day ---------- */
+  let drag = null;
+  const clearDropMarks = () => $$('.drop-before, .drop-after, .drop-into', daysEl).forEach((el) => el.classList.remove('drop-before', 'drop-after', 'drop-into'));
+  daysEl.addEventListener('mousedown', (e) => { const g = e.target.closest('[data-grip]'); if (g) g.closest('.dish').draggable = true; });
+  daysEl.addEventListener('dragstart', (e) => {
+    const row = e.target.closest && e.target.closest('.dish[data-dish]'); if (!row) return;
+    drag = { from: findDay(row), id: row.dataset.dish };
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag.id);
+    row.classList.add('dragging');
+  });
+  daysEl.addEventListener('dragover', (e) => {
+    if (!drag) return;
+    const row = e.target.closest('.dish[data-dish]'); const head = e.target.closest('[data-drop-meal]');
+    if (!row && !head) return;
+    e.preventDefault(); clearDropMarks();
+    if (row) { const r = row.getBoundingClientRect(); row.classList.add(e.clientY < r.top + r.height / 2 ? 'drop-before' : 'drop-after'); }
+    else head.classList.add('drop-into');
+  });
+  daysEl.addEventListener('drop', (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    const row = e.target.closest('.dish[data-dish]'); const head = e.target.closest('[data-drop-meal]');
+    const to = findDay(e.target);
+    const dish = drag.from && drag.from.dishes.find((x) => x.id === drag.id);
+    if (!to || !dish || (row && row.dataset.dish === drag.id)) { clearDropMarks(); return; }
+    drag.from.dishes = drag.from.dishes.filter((x) => x !== dish);
+    if (row) {
+      const target = to.dishes.find((x) => x.id === row.dataset.dish);
+      const after = row.classList.contains('drop-after');
+      to.dishes.splice(to.dishes.indexOf(target) + (after ? 1 : 0), 0, dish);
+      dish.meal = target.meal || '';
+    } else {
+      const m = head.dataset.dropMeal;
+      const last = to.dishes.filter((x) => (m ? sameText(x.meal, m) : !mealInList(x.meal))).pop();
+      to.dishes.splice(last ? to.dishes.indexOf(last) + 1 : to.dishes.length, 0, dish);
+      dish.meal = m;
+    }
+    drag = null; renderDays(); refresh();
+  });
+  daysEl.addEventListener('dragend', () => { drag = null; clearDropMarks(); $$('.dish[draggable]', daysEl).forEach((el) => { el.draggable = false; el.classList.remove('dragging'); }); });
+
   daysEl.addEventListener('change', (e) => {
     // Typing a past dish's full name and leaving the field also fills it in.
     const day = findDay(e.target); const row = e.target.closest('[data-dish]');
@@ -848,7 +986,13 @@
       chip.classList.toggle('on', on); chip.setAttribute('aria-pressed', on);
       return refresh();
     }
-    if (e.target.closest('[data-add-dish]')) return addDish(day);
+    const addBtn = e.target.closest('[data-add-dish]');
+    if (addBtn) {
+      // New dish goes after the last dish of that meal.
+      const m = addBtn.dataset.meal || '';
+      const last = day.dishes.filter((x) => (m ? sameText(x.meal, m) : !mealInList(x.meal))).pop();
+      return addDish(day, last ? last.id : undefined, m);
+    }
     if (e.target.closest('[data-del-dish]')) {
       const id = e.target.closest('[data-dish]').dataset.dish;
       day.dishes = day.dishes.filter((x) => x.id !== id);
@@ -868,7 +1012,11 @@
   });
   $$('#menuMode [data-menu]').forEach((b) => (b.onclick = () => { if (q.menuMode !== b.dataset.menu) { q.menuMode = b.dataset.menu; renderDays(); refresh(); } }));
   $('#addPastDay').onclick = () => {
-    $('#pastDays').innerHTML = lib.days.map((d) => `<button type="button" class="rowbtn" data-key="${esc(d.key)}"><span>${esc(d.label)}: ${esc(d.items.map((i) => i.name).join(', '))}<br><small>${esc(d.from || 'Saved quote')} · ${d.prep + d.cook} hrs</small></span><b>${money(d.items.reduce((s, i) => s + scaled(i.perPortion, ''), 0))}</b></button>`).join('');
+    const others = lib.days.length;
+    const why = !settings.url ? 'Connect the Google Sheet in Settings first; past quotes are read from it.'
+      : libError ? libErrorText()
+      : 'No days from other saved quotes yet. Days from the quote you have open aren\'t listed here; use "Duplicate day" to copy one of those.';
+    $('#pastDays').innerHTML = !others ? `<p class="hint">${esc(why)}</p>` : lib.days.map((d) => `<button type="button" class="rowbtn" data-key="${esc(d.key)}"><span>${esc(d.label)}: ${esc(d.items.map((i) => i.name).join(', '))}<br><small>${esc(d.from || 'Saved quote')} · ${d.prep + d.cook} hrs</small></span><b>${money(d.items.reduce((s, i) => s + scaled(i.perPortion, ''), 0))}</b></button>`).join('');
     $('#dlgDays').showModal();
   };
   $('#pastDays').addEventListener('click', (e) => {
@@ -902,12 +1050,25 @@
   }
   wireRows('#shop', 'shop', 'shop', renderShop);
   wireRows('#actuals', 'actuals', 'actual', renderActuals);
-  const addShopRow = () => {
-    const x = { id: uid(), item: '', qty: '', store: '', est: 0, dishId: '', got: false }; q.shop.push(x);
+  const addShopRow = (ctx) => {
+    ctx = ctx || {};
+    const x = { id: uid(), item: '', qty: '', store: '', est: 0, dayId: ctx.dayId || '', meal: ctx.meal || '', dishId: ctx.dishId || '', got: false };
+    // Keep it next to its group: after the last item already there.
+    const same = (o) => (o.dayId || '') === x.dayId && (o.meal || '') === x.meal && (o.dishId || '') === x.dishId;
+    const last = q.shop.map(same).lastIndexOf(true);
+    q.shop.splice(last < 0 ? q.shop.length : last + 1, 0, x);
     renderShop(); refresh(); $(`[data-shop="${x.id}"] [data-f="item"]`).focus();
   };
-  $('#addShop').onclick = addShopRow;
-  $('#shop').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); addShopRow(); } });
+  $('#addShop').onclick = () => { if (q.shopView === 'store') { q.shopView = 'day'; } addShopRow(); };
+  $('#shop').addEventListener('click', (e) => { const b = e.target.closest('[data-add-shop]'); if (b) addShopRow({ dayId: b.dataset.day, meal: b.dataset.meal, dishId: b.dataset.dish }); });
+  $('#shop').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;
+    e.preventDefault();
+    const x = q.shop.find((o) => o.id === e.target.closest('[data-shop]').dataset.shop) || {};
+    addShopRow({ dayId: x.dayId, meal: x.meal, dishId: x.dishId });
+  });
+  $$('#shopView [data-shop-view]').forEach((b) => (b.onclick = () => { q.shopView = b.dataset.shopView; renderShop(); saveDraft(); }));
+  $('#actualsSaved').onclick = () => $('#btnSaved').click();
   $('#addActual').onclick = () => {
     const a = { id: uid(), amount: 0, covers: 'job', note: '' }; q.actuals.push(a);
     renderActuals(); refresh(); $(`[data-actual="${a.id}"] [data-f="amount"]`).focus();
@@ -956,6 +1117,8 @@
 
   // Summary buttons are re-rendered on every change, so listen on the container.
   $('#summary').addEventListener('click', async (e) => {
+    const tile = e.target.closest('[data-headline]');
+    if (tile) { q.headline = tile.dataset.headline; $('[data-k="headline"]').value = q.headline; return refresh(); }
     const id = e.target.id;
     if (id === 'btnPdf') {
       const old = document.title;
@@ -1027,7 +1190,7 @@
 
   $('#btnSettings').onclick = () => {
     $$('#dlgSettings [data-s]').forEach((el) => fillInput(el, settings[el.dataset.s]));
-    $('#settingsStatus').textContent = ''; $('#dlgSettings').showModal();
+    $('#settingsStatus').textContent = ''; renderImagePreviews(); $('#dlgSettings').showModal();
   };
   $('#dlgSettings').addEventListener('input', (e) => {
     const k = e.target.dataset.s; if (!k) return;
@@ -1040,6 +1203,29 @@
     r.onload = () => { settings.logo = r.result; if (!writeJSON(LS_SETTINGS, settings)) $('#settingsStatus').textContent = 'That logo file is too large to keep. Try one under 1 MB.'; renderBrand(); refresh(); };
     r.readAsDataURL(f);
   };
+  /* Default cover and footer images, kept with the settings in this browser. */
+  const IMG_LABEL = { coverImg: 'cover image', footerImg: 'footer image' };
+  function renderImagePreviews() {
+    $$('[data-img-preview]').forEach((el) => {
+      const k = el.dataset.imgPreview;
+      el.innerHTML = settings[k] ? `<img src="${settings[k]}" alt="Default ${IMG_LABEL[k]}"><button type="button" class="mini" data-img-clear="${k}">Remove</button>` : '';
+    });
+  }
+  $$('[data-img-setting]').forEach((input) => (input.onchange = async (e) => {
+    const k = input.dataset.imgSetting; const f = e.target.files[0]; if (!f) return;
+    try {
+      // PNG keeps a transparent background (stickers, drawings); photos come out as JPG.
+      const url = await shrink(f, k === 'coverImg' ? 1400 : 700, /png|webp|gif/.test(f.type));
+      const prev = settings[k]; settings[k] = url;
+      if (!writeJSON(LS_SETTINGS, settings)) { settings[k] = prev; $('#settingsStatus').textContent = `That ${IMG_LABEL[k]} is too large to keep. Try a smaller one.`; }
+    } catch (err) { $('#settingsStatus').textContent = "Couldn't read that image. iPhone HEIC photos need converting to JPG first."; }
+    e.target.value = ''; renderImagePreviews(); refresh();
+  }));
+  $('#dlgSettings').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-img-clear]'); if (!b) return;
+    settings[b.dataset.imgClear] = ''; writeJSON(LS_SETTINGS, settings); renderImagePreviews(); refresh();
+  });
+
   $('#btnTest').onclick = async () => {
     const st = $('#settingsStatus'); st.className = 'status'; st.textContent = 'Checking…';
     try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}".`; }

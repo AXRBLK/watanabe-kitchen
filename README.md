@@ -1,7 +1,7 @@
 # Watanabe Kitchen quote builder
 
 A static web app for pricing private chef work. Enter headcount, menu, groceries,
-hours, rentals and markup; it shows the price per meal, per person, per day, per
+hours, materials & misc. and markup; it shows the price per meal, per person, per day, per
 week and in total, exports a client-facing PDF, saves quotes to a Google Sheet and
 creates invoices there.
 
@@ -21,10 +21,32 @@ creates invoices there.
   on the menu; portion count defaults to one per person and is used only to show
   the cost per portion.
 - One hourly rate covers prep and cooking.
-- Service fee = hours x rate x (1 + markup %). Markup is on labor only.
-- Groceries, materials and rentals pass through at cost.
+- Markup applies to whichever lines she ticks (groceries by default; labor and
+  materials & misc. optional). On the client PDF it's folded into the chef
+  service line, so groceries and materials & misc. still read "at cost".
+- Optional: round the price the quote leads with up to the nearest $5; the
+  difference is added to the markup. Per-unit prices round before tax; the total
+  rounds the amount due (or the price before tax when tax makes an exact $5
+  amount due impossible).
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
 - Per meal / person / day / week figures divide the pre-tax subtotal.
+
+## Menu entry and shopping list
+
+- Dishes are grouped by meal in each day card. Drag a dish by its handle to
+  reorder it, or onto another meal (or day) to move it. The PDF uses the same
+  order. On phones, use the Meal dropdown instead (touch screens don't drag).
+- The shopping list is laid out by menu day, meal and dish, with "+ item"
+  buttons in place. "By store" regroups the same items for the shop. Items on a
+  menu day count once for every time that day is served.
+
+## Images
+
+- Quote photos are kept in the browser until the quote is saved to the sheet,
+  then uploaded to the "Watanabe Kitchen quote photos" folder in the Google
+  Drive of the account that deployed the Apps Script.
+- Default cover and footer images are set in Settings and kept in this browser
+  on this device. A quote with no photos uses the default cover.
 
 ## Dates
 

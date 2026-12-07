@@ -174,4 +174,52 @@ assert.deepStrictEqual([ss.dayTotals[0].coverage.empty, ss.dayTotals[0].coverage
 // switching back to detailed uses the dishes again
 assert.strictEqual(calc({ people: 4, meals: ['Dinner'], days: [sday('a', { groceries: 120 })], schedule: { mode: 'days', count: 1 } }).groceries, 999);
 
+// ---------- markup on chosen lines ----------
+const mk = (markupOn) => calc({ people: 2, meals: ['Dinner'], rate: 50, markupPct: 10, markupOn, extras: [{ amount: 100 }],
+  days: [{ id: 'a', prep: 2, cook: 2, dishes: [{ id: 'x', meal: 'Dinner', name: 'A', groceries: 300 }] }], schedule: { mode: 'days', count: 1 } });
+// labor $200, groceries $300, misc $100
+let m = mk({ groceries: true });
+assert.deepStrictEqual([m.markup, m.markupParts, m.service, m.groceries, m.total], [30, { labor: 0, groceries: 30, extras: 0, rounding: 0 }, 230, 300, 630]);
+assert.strictEqual(m.dayTotals[0].price, 530); // 300 x 1.1 + 200
+m = mk({ labor: true, groceries: true, extras: true });
+assert.deepStrictEqual([m.markup, m.service, m.total], [60, 260, 660]);
+m = mk({});
+assert.deepStrictEqual([m.markup, m.total], [0, 600]);
+// billing actual groceries re-applies the grocery markup to the actual amount
+const { reprice } = require('./calc.js');
+const r = reprice(mk({ groceries: true }), 400);
+assert.deepStrictEqual([r.groceries, r.markup, r.service, r.total], [400, 40, 240, 740]);
+// shopping items under a menu day count every time that day is served
+assert.strictEqual(calc({ people: 1, days: [{ id: 'a', dishes: [] }], schedule: { mode: 'days', count: 3 },
+  shop: [{ est: 10, dayId: 'a' }, { est: 5 }] }).shopEstimate, 35);
+
+// ---------- round up to $5 ----------
+const rq = (extra) => calc(Object.assign({ people: 3, meals: ['Lunch', 'Dinner'], rate: 47, markupPct: 10, markupOn: { groceries: true },
+  days: [{ id: 'a', prep: 1, cook: 2, dishes: [{ id: 'x', meal: 'Dinner', name: 'A', groceries: 83 }] }], schedule: { mode: 'days', count: 4 } }, extra));
+let base5 = rq({});
+// labor 4 days x 3 h x $47 = 564; groceries 332, markup 33.2 -> subtotal 929.20, per meal 929.2/24 = 38.72
+assert.deepStrictEqual([base5.subtotal, base5.views.meal], [929.2, 38.72]);
+let r5 = rq({ roundUp5: true, headline: 'meal' });
+assert.deepStrictEqual([r5.views.meal, r5.subtotal, r5.markupParts.rounding, r5.markup], [40, 960, 30.8, 64]);
+r5 = rq({ roundUp5: true, headline: 'person' }); // 929.2 / 3 = 309.73 -> 310
+assert.deepStrictEqual([r5.views.person, r5.subtotal], [310, 930]);
+r5 = rq({ roundUp5: true, headline: 'day' }); // 232.30 -> 235
+assert.strictEqual(r5.views.day, 235);
+r5 = rq({ roundUp5: true, headline: 'total' }); // no tax: 929.20 -> 930
+assert.deepStrictEqual([r5.total, r5.markupParts.rounding], [930, 0.8]);
+// with tax on the service fee, the amount due lands on a multiple of $5
+r5 = rq({ roundUp5: true, headline: 'total', taxPct: 9.5, taxOn: { service: true } });
+assert.ok((r5.total % 5 === 0 && !r5.roundedBeforeTax) || (r5.roundedBeforeTax && r5.subtotal % 5 === 0), 'total ' + r5.total + ' subtotal ' + r5.subtotal);
+// sweep many tax rates: always either an exact $5 amount due, or an exact $5 price before tax
+for (let t = 0; t <= 12; t += 0.25) {
+  const z = rq({ roundUp5: true, headline: 'total', taxPct: t, taxOn: { service: true, groceries: true } });
+  assert.ok(Math.round(z.total * 100) % 500 === 0 || (z.roundedBeforeTax && Math.round(z.subtotal * 100) % 500 === 0), 'tax ' + t + ': ' + z.total);
+}
+// a job counted in days with "per week" chosen rounds the total instead
+r5 = rq({ roundUp5: true, headline: 'week' });
+assert.strictEqual(r5.total, 930);
+// already a multiple of $5: nothing added
+r5 = calc({ people: 1, meals: ['Dinner'], rate: 50, days: [{ id: 'a', prep: 1, cook: 1, dishes: [] }], schedule: { mode: 'days', count: 1 }, roundUp5: true });
+assert.deepStrictEqual([r5.total, r5.markupParts.rounding], [100, 0]);
+
 console.log('calc: all assertions passed');

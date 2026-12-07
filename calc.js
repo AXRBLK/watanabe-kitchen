@@ -36,9 +36,15 @@
  *    repeat every built day once a week for q.weeks weeks.
  *  - One hourly rate covers prep and cooking hours.
  *  - Markup is "on cost": service fee = labor x (1 + markup%).
- *  - Markup applies to labor only. Groceries, materials and rentals pass
- *    through to the client at cost.
- *  - Materials and rentals are whole-job amounts.
+ *  - Markup applies to the lines she ticks (q.markupOn: labor, groceries,
+ *    extras). Quotes saved before this existed mark up labor only. All markup
+ *    is folded into the service fee, so groceries and materials & misc. are
+ *    still shown to the client at cost.
+ *  - Materials & misc. are whole-job amounts.
+ *  - Round up (q.roundUp5): the price the quote leads with (q.headline) is
+ *    raised to the next multiple of $5 and the difference is added to the
+ *    markup. Per-unit prices are before tax; "total" is the amount due,
+ *    including tax.
  *  - Tax is optional (default 0%) and applies only to the lines ticked.
  *  - Per meal / per person / per day / per week views divide the pre-tax
  *    subtotal.
@@ -113,6 +119,7 @@
     if (dishes.length && mealList) mealList.forEach((m) => { if (!meals.has(m.toLowerCase())) issues.push(`No ${m} planned`); });
     else if (dishes.length && meals.size < mealsPerDay) issues.push(`${meals.size} of ${plural(mealsPerDay, 'meal')} planned`);
     if (unassigned) issues.push(`${plural(unassigned, 'dish').replace('dishs', 'dishes')} not assigned to a meal`);
+    if (known) tally.sort((a, b) => known.indexOf(a.label.toLowerCase()) - known.indexOf(b.label.toLowerCase()));
     return { planned: meals.size, needed: mealsPerDay, unassigned, issues, meals: tally, empty: dishes.length === 0, ok: dishes.length > 0 && issues.length === 0 };
   }
 
@@ -155,7 +162,9 @@
 
     const rate = num(q.rate);
     const markupPct = num(q.markupPct);
-    const k = 1 + markupPct / 100;
+    const mOn = q.markupOn || { labor: true };
+    const kL = 1 + (mOn.labor ? markupPct / 100 : 0);
+    const kG = 1 + (mOn.groceries ? markupPct / 100 : 0);
     const diet = dietGroups(q, people);
 
     // One entry per built day: a single occurrence, plus how often it is served.
@@ -170,7 +179,7 @@
       const cook = num(d.cook);
       const hours = prep + cook;
       const cover = seasonal ? seasonalCoverage(d, people, mealList, mealsPerDay, diet) : coverage(d, people, mealsPerDay, diet, mealList);
-      return { id: d.id, label: d.label || '', uses: uses[di], dishes: seasonal ? [] : dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k), coverage: cover };
+      return { id: d.id, label: d.label || '', uses: uses[di], dishes: seasonal ? [] : dishes, groceries, prep, cook, hours, price: cents(groceries * kG + hours * rate * kL), coverage: cover };
     });
 
     const prepHours = cents(dayTotals.reduce((t, d) => t + d.prep * d.uses, 0));
@@ -178,23 +187,59 @@
     const hours = cents(prepHours + cookHours);
     const groceries = cents(dayTotals.reduce((t, d) => t + d.groceries * d.uses, 0));
     const labor = cents(hours * rate);
-    const markup = cents((labor * markupPct) / 100);
-    const service = cents(labor + markup);
     const extras = cents(
       (Array.isArray(q.extras) ? q.extras : []).reduce((s, x) => s + num(x.amount), 0)
     );
-    const subtotal = cents(service + groceries + extras);
+    const pct = markupPct / 100;
+    const markupParts = {
+      labor: mOn.labor ? cents(labor * pct) : 0,
+      groceries: mOn.groceries ? cents(groceries * pct) : 0,
+      extras: mOn.extras ? cents(extras * pct) : 0,
+    };
+    markupParts.rounding = 0;
+    let markup = cents(markupParts.labor + markupParts.groceries + markupParts.extras);
+    let service = cents(labor + markup);
+    let subtotal = cents(service + groceries + extras);
 
     const taxPct = num(q.taxPct);
     const on = q.taxOn || {};
-    const taxable =
-      (on.service ? service : 0) + (on.groceries ? groceries : 0) + (on.extras ? extras : 0);
-    const tax = cents((taxable * taxPct) / 100);
-    const total = cents(subtotal + tax);
+    const taxableOf = (sv) => (on.service ? sv : 0) + (on.groceries ? groceries : 0) + (on.extras ? extras : 0);
+    let taxable = taxableOf(service);
+    let tax = cents((taxable * taxPct) / 100);
+    let total = cents(subtotal + tax);
+
+    // Round the headline price up to the next $5; the extra goes into the markup.
+    const units = { total: 1, week: weeks, day: serviceDays, person: people, meal: servings };
+    const head = q.headline === 'week' && mode !== 'weeks' ? 'total' : (q.headline in units ? q.headline : 'total');
+    const addToMarkup = (extra) => {
+      markupParts.rounding = cents(markupParts.rounding + extra);
+      markup = cents(markup + extra); service = cents(labor + markup); subtotal = cents(service + groceries + extras);
+      taxable = taxableOf(service); tax = cents((taxable * taxPct) / 100); total = cents(subtotal + tax);
+    };
+    const up5 = (v) => Math.ceil(v / 5 - 1e-9) * 5;
+    let roundedBeforeTax = false;
+    if (q.roundUp5 && units[head] > 0 && total > 0) {
+      if (head === 'total') {
+        const target = up5(total);
+        const r = on.service ? taxPct / 100 : 0;
+        // Tax is rounded to the cent, so the amount due can skip over the target. Look for an exact fit near the estimate.
+        const totalFor = (e) => { const sv = cents(service + e); return cents(cents(sv + groceries + extras) + cents((taxableOf(sv) * taxPct) / 100)); };
+        const e0 = cents((target - total) / (1 + r));
+        let fit = null;
+        for (let k = -5; k <= 5 && fit === null; k++) { const e = cents(e0 + k / 100); if (e >= 0 && totalFor(e) === target) fit = e; }
+        if (fit !== null) addToMarkup(fit);
+        else { addToMarkup(cents(up5(subtotal) - subtotal)); roundedBeforeTax = true; } // no exact fit: round the price before tax instead
+      } else {
+        const target = up5(subtotal / units[head]);
+        addToMarkup(cents(target * units[head] - subtotal));
+      }
+    }
 
     const div = (a, b) => (b > 0 ? cents(a / b) : 0);
 
-    const shopEstimate = cents((Array.isArray(q.shop) ? q.shop : []).reduce((s, x) => s + num(x.est), 0));
+    // Items filed under a menu day are bought every time that day is served.
+    const usesOf = (id) => { const d = dayTotals.find((x) => x.id === id); return d ? d.uses : 1; };
+    const shopEstimate = cents((Array.isArray(q.shop) ? q.shop : []).reduce((s, x) => s + num(x.est) * (x.dayId ? usesOf(x.dayId) : 1), 0));
     const actualLines = (Array.isArray(q.actuals) ? q.actuals : []).filter((a) => num(a.amount) > 0).map((a) => {
       const covers = String(a.covers || 'job');
       let estimate = groceries;
@@ -209,7 +254,8 @@
       people, mealsPerDay, seasonal, mode, built, daysPerWeek, weeks, serviceDays, servings,
       unserved: dayTotals.filter((d) => d.uses === 0).length,
       prepHours, cookHours, hours, rate, markupPct,
-      groceries, labor, markup, service, extras, subtotal,
+      rounded: !!(q.roundUp5 && markupParts.rounding >= 0 && total > 0), roundedBeforeTax, headline: head,
+      groceries, labor, markup, markupParts, markupOn: { labor: !!mOn.labor, groceries: !!mOn.groceries, extras: !!mOn.extras }, service, extras, subtotal,
       taxPct, taxable: cents(taxable), tax, total,
       views: {
         total: subtotal,
@@ -276,10 +322,13 @@
   /* The same quote with a different grocery amount billed (e.g. actual spend instead of the estimate). */
   function reprice(c, groceries) {
     const g = cents(num(groceries));
-    const subtotal = cents(c.service + g + c.extras);
-    const taxable = (c.taxOn.service ? c.service : 0) + (c.taxOn.groceries ? g : 0) + (c.taxOn.extras ? c.extras : 0);
+    const mg = c.markupOn.groceries ? cents((g * c.markupPct) / 100) : 0;
+    const markup = cents(c.markupParts.labor + mg + c.markupParts.extras + (c.markupParts.rounding || 0));
+    const service = cents(c.labor + markup);
+    const subtotal = cents(service + g + c.extras);
+    const taxable = (c.taxOn.service ? service : 0) + (c.taxOn.groceries ? g : 0) + (c.taxOn.extras ? c.extras : 0);
     const tax = cents((taxable * c.taxPct) / 100);
-    return Object.assign({}, c, { groceries: g, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
+    return Object.assign({}, c, { groceries: g, markup, markupParts: Object.assign({}, c.markupParts, { groceries: mg }), service, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
   }
 
   const api = { calc, cents, reprice, suggestEnd, dateNotes };

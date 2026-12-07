@@ -102,20 +102,26 @@
 
       <section>
         <h2>groceries</h2>
+        <p class="hint">Optional. The price uses the grocery amounts on your menu days; this section is for planning the shop and, later, recording what you actually spent.</p>
         <h3>Shopping list</h3>
-        <p class="hint">Build the list for the whole job. Tag a line to a dish if you like. It is a planning tool: the quote still uses the grocery estimate on each dish, and the totals are compared below.</p>
+        <p class="hint">Laid out by cooking day and meal from your menu. Use "+ item" to add what you need to buy right where it belongs. Switch to "By store" when you head out.</p>
+        <div class="seg" role="group" aria-label="Shopping list view" id="shopView">
+          <button type="button" data-shop-view="day">By day</button>
+          <button type="button" data-shop-view="store">By store</button>
+        </div>
         <div id="shop"></div>
-        <button type="button" class="ghost" id="addShop">+ Add an item</button>
+        <button type="button" class="ghost" id="addShop">+ Add an item not tied to a day</button>
         <p class="hint" id="shopSum"></p>
         <h3>What you actually spent</h3>
-        <p class="hint">After shopping, enter what groceries really cost: one total for the job, or an amount for a particular week or cooking day. Each is compared with the estimate for what it covers.</p>
+        <p class="hint">Fill this in after shopping: one total for the job, or an amount for a particular week or menu day. Each is compared with the estimate for what it covers. For a job you quoted earlier, open it from Saved quotes, add what you spent, and save it again.</p>
         <div id="actuals"></div>
         <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
+        <button type="button" class="ghost" id="actualsSaved">Record spending on a saved quote</button>
         <p class="hint" id="actualSum"></p>
       </section>
 
       <section>
-        <h2>materials &amp; rentals</h2>
+        <h2>materials &amp; misc.</h2>
         <p class="hint">Whole-job amounts, passed to the client at cost.</p>
         <div id="extras"></div>
         <button type="button" class="ghost" id="addExtra">+ Add a line</button>
@@ -125,20 +131,28 @@
         <h2>your rate &amp; margin</h2>
         <div class="row three">
           <label>Hourly rate <span class="unit"><b>$</b><input type="number" min="0" step="1" data-k="rate"><i>/ hr</i></span></label>
-          <label>Markup on your labor <span class="unit"><input type="number" min="0" step="1" data-k="markupPct"><i>%</i></span></label>
+          <label>Markup <span class="unit"><input type="number" min="0" step="1" data-k="markupPct"><i>%</i></span></label>
           <label>Sales tax <span class="unit"><input type="number" min="0" step="0.01" data-k="taxPct"><i>%</i></span></label>
         </div>
-        <p class="hint">Markup is on cost: $1,000 of labor at 20% becomes a $1,200 service fee. Groceries, materials and rentals are not marked up.</p>
+        <div class="checks">
+          <span>Markup applies to:</span>
+          <label class="check"><input type="checkbox" data-k="markupOn.groceries"> groceries</label>
+          <label class="check"><input type="checkbox" data-k="markupOn.labor"> your labor</label>
+          <label class="check"><input type="checkbox" data-k="markupOn.extras"> materials &amp; misc.</label>
+        </div>
+        <p class="hint" id="markupHint"></p>
+        <label class="check"><input type="checkbox" data-k="roundUp5"> Round the price on the quote up to the nearest $5 (the difference is added to your markup)</label>
         <div class="checks" id="taxOn">
           <span>Tax applies to:</span>
           <label class="check"><input type="checkbox" data-k="taxOn.service"> service fee</label>
           <label class="check"><input type="checkbox" data-k="taxOn.groceries"> groceries</label>
-          <label class="check"><input type="checkbox" data-k="taxOn.extras"> materials &amp; rentals</label>
+          <label class="check"><input type="checkbox" data-k="taxOn.extras"> materials &amp; misc.</label>
         </div>
       </section>
 
       <section>
         <h2>photos</h2>
+        <p class="hint">Photos appear on the client PDF: the first one is the cover, shown large under the title, and the rest make a small gallery after the menu. Once the Google Sheet is connected, they're saved to Google Drive with the quote. A quote with no photos uses the default cover image from Settings, if one is set.</p>
         <div class="drop" id="drop" tabindex="0">
           <p>Drop food photos here, or <u>choose files</u></p>
           <p class="hint">The first photo is the cover. JPG or PNG.</p>
@@ -167,7 +181,7 @@
           </label>
         </div>
         <div class="checks">
-          <label class="check"><input type="checkbox" data-k="showBreakdown"> Show the client the breakdown (service fee, groceries, rentals)</label>
+          <label class="check"><input type="checkbox" data-k="showBreakdown"> Show the client the breakdown (service fee, groceries, materials &amp; misc.)</label>
         </div>
         <label>Terms or closing note <textarea rows="3" data-k="notes" placeholder="Deposit, cancellation, dietary notes"></textarea></label>
       </section>
@@ -198,6 +212,16 @@
     <label>Replace the logo (optional; a cream or white PNG works best on olive)
       <input type="file" id="logoFile" accept="image/*">
     </label>
+    <h3>Default images</h3>
+    <label>Cover image (used on any quote that has no photos of its own)
+      <input type="file" data-img-setting="coverImg" accept="image/*">
+    </label>
+    <div class="footer-preview" data-img-preview="coverImg"></div>
+    <label>Footer image (bottom of the PDF, to the left of the sign-off)
+      <input type="file" data-img-setting="footerImg" accept="image/*">
+    </label>
+    <div class="footer-preview" data-img-preview="footerImg"></div>
+    <p class="hint">Default images are kept in this browser, on this device.</p>
     <div class="row two">
       <label>Default hourly rate <span class="unit"><b>$</b><input type="number" min="0" data-s="rate"></span></label>
       <label>Default markup <span class="unit"><input type="number" min="0" data-s="markupPct"><i>%</i></span></label>
