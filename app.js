@@ -50,7 +50,8 @@
     mealPresets: 'Breakfast, Lunch, Dinner, Snack',
     dietPresets: 'Gluten-free, Dairy-free, Vegetarian, Vegan, Anti-inflammatory, Postpartum',
     portionSizes: '4 oz, 6 oz, 8 oz, 12 oz, 16 oz, 1 cup, 2 cups, 1 bowl, 1 plate, 1 piece, 2 pieces, 1 slice, 1 pint, 1 quart',
-    changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
+    containerFee: 2,
+    changeNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup\n\nThis quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     payment: '',
     url: '',
     key: '',
@@ -88,7 +89,7 @@
       markupPct: settings ? settings.markupPct : 20,
       markupOn: { labor: false, groceries: true, extras: false },
       taxPct: Number(settings.taxPct) || 0, taxOn: { service: true, groceries: false, extras: false },
-      headline: 'total', theme: 'dark', showBreakdown: true, showPerMeal: true,
+      headline: 'total', theme: 'dark', showBreakdown: true, showPerMeal: true, containers: '', containerFee: Number(settings.containerFee) || 2,
       menuMode: 'detailed', seasonalNote: settings.seasonalNote || SEASONAL_NOTE,
       shop: [], shopText: '', actuals: [],
       photos: [], notes: '', invoices: [],
@@ -118,6 +119,7 @@
     if (!Array.isArray(out.schedule.weekdays)) out.schedule.weekdays = [];
     out.meals = Array.isArray(out.meals) ? out.meals : ['Breakfast', 'Lunch', 'Dinner'];
     out.extras = Array.isArray(out.extras) ? out.extras : [];
+    if (out.containerFee === undefined) out.containerFee = Number(settings.containerFee) || 2;
     if (out.showPerMeal === undefined) out.showPerMeal = true; // price per meal on the PDF unless she hides it
     out.client = Object.assign({ name: '', email: '', phone: '', address: '' }, out.client || {});
     out.groups = Array.isArray(out.groups) ? out.groups : [];
@@ -187,6 +189,7 @@
   function categoryOptions() {
     return [{ v: 'groceries', label: 'Groceries' }]
       .concat(q.extras.filter((x) => (x.label || '').trim() || x.amount > 0).map((x) => ({ v: 'extra:' + x.id, label: 'Materials: ' + ((x.label || '').trim() || 'unnamed line') })))
+      .concat(q.containers === 'chef' ? [{ v: 'extra:containers', label: 'Materials: Glass containers' }] : [])
       .concat([{ v: 'extra:other', label: 'Other materials & misc.' }]);
   }
   const kindOf = (a) => (String(a.covers || 'job').indexOf('extra:') === 0 ? a.covers : 'groceries');
@@ -918,12 +921,25 @@
   }
 
   /* "the details": everything known about the client, then her notes and the renegotiation note. */
+  // Notes: lines starting with • or - become a list; everything else stays as paragraphs.
+  function notesHtml(text) {
+    const out = []; let list = [];
+    const flush = () => { if (list.length) { out.push(`<ul class="d-list">${list.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`); list = []; } };
+    String(text).split('\n').forEach((line) => {
+      const m = line.match(/^\s*[•\-*]\s*(.+)$/);
+      if (m) list.push(m[1].trim());
+      else { flush(); if (line.trim()) out.push(`<p class="d-notes">${esc(line.trim())}</p>`); }
+    });
+    flush();
+    return out.join('');
+  }
   function detailsSection() {
     const cl = q.client || {};
-    const rows = [['Client', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Address', cl.address]].filter(([, v]) => String(v || '').trim());
+    const containers = q.containers === 'chef' ? 'Glass containers provided by the chef' + (q.showBreakdown !== false && (lastCalc || {}).containerLine ? ' (listed in the price)' : '') : q.containers === 'client' ? 'Please have your own glass containers ready for us to fill' : '';
+    const rows = [['Client', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Address', cl.address], ['Containers', containers]].filter(([, v]) => String(v || '').trim());
     const notes = [q.notes, settings.changeNote].filter(Boolean).join('\n\n');
     if (!rows.length && !notes) return '';
-    return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${notes ? `<p class="d-notes">${esc(notes)}</p>` : ''}</section>`;
+    return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${notes ? notesHtml(notes) : ''}</section>`;
   }
   function renderDoc(c) {
     const doc = $('#doc');
@@ -939,7 +955,7 @@
     const kk = k === 'week' && c.mode !== 'weeks' ? 'total' : k; // a job counted in days has no per-week price
     const meta = [q.client.name && 'Prepared for ' + q.client.name, niceDate(q.date), q.number && 'Quote ' + q.number].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
     const range = dateRange(c);
-    const extrasLines = q.extras.filter((x) => x.amount > 0).map((x) => `<div><span>${esc(x.label || 'Materials & misc.')}</span><span>${money(x.amount)}</span></div>`).join('');
+    const extrasLines = c.extraItems.map((x) => `<div><span>${esc(x.label || 'Materials & misc.')}</span><span>${money(x.amount)}</span></div>`).join('');
     const breakdown = q.showBreakdown ? `
         <div><span>Chef service: menu planning, shopping, prep and cooking</span><span>${money(c.service)}</span></div>
         ${c.groceries > 0 ? `<div><span>Groceries (estimate)</span><span>${money(c.groceries)}</span></div>` : ''}
@@ -1188,6 +1204,10 @@
     else gh.textContent = c.diet.groups.length ? `${plural(c.diet.open, 'person', 'people')} with no restrictions.` : '';
     renderMarkupHint(c); syncGroceryRows(); renderDayFigures(c); renderGroceryFigures(c); renderSummary(c); renderDoc(c); saveDraft(); renderSaveFab();
     // Duplicating only makes sense when the job has more than one cooking day.
+    // Containers: who brings them, and the per-meal charge when it's the chef.
+    $$('#containersSeg [data-cont]').forEach((b) => { const on = b.dataset.cont === q.containers; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('#containerFeeWrap').hidden = q.containers !== 'chef';
+    $('#containerNote').textContent = q.containers === 'chef' ? (c.containerLine ? `${money(c.containerLine.amount)} for ${plural(c.servings, 'meal')}, added to materials & misc.` : 'Set a charge per meal.') : q.containers === 'client' ? 'The quote asks the client to have glass containers ready.' : 'Not stated on the quote yet.';
     const single = c.serviceDays <= 1;
     $$('#days [data-dup]').forEach((b) => (b.hidden = single));
     // One cooking day: no extra days to add; a past day fills this one instead.
@@ -1294,7 +1314,7 @@
         ? 'Simple menu' + q.days.map((d, i) => (seas(d).note ? ` | ${dayName(d, i)}: ${seas(d).note}` : '')).join('')
         : q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
       dates: dateRange(c),
-      extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & misc.', amount: WKCalc.cents(x.amount) })),
+      extrasLines: c.extraItems.map((x) => ({ label: x.label || 'Materials & misc.', amount: x.amount })),
       // What she actually spent, for the Quotes columns and the Spending tab.
       spent: c.actual.total, spentEstimate: c.actual.estimate,
       extrasSpent: c.extrasActual.total, extrasSpentEstimate: c.extrasActual.estimate,
@@ -1611,6 +1631,7 @@
     q.extras = q.extras.filter((o) => o.id !== e.target.closest('[data-id]').dataset.id);
     renderExtras(); refresh();
   });
+  $$('#containersSeg [data-cont]').forEach((b) => (b.onclick = () => { q.containers = q.containers === b.dataset.cont ? '' : b.dataset.cont; refresh(); }));
   $('#addExtra').onclick = () => { q.extras.push({ id: uid(), label: '', amount: 0 }); renderExtras(); refresh(); };
 
   const drop = $('#drop'); const file = $('#file');
@@ -2071,7 +2092,8 @@
     ['dietPresets', 'Dietary categories', 'Comma-separated quick picks under "Dietary needs"'],
     ['portionSizes', 'Portion sizes', 'Comma-separated; offered on every dish\'s Portion size'],
     ['seasonalNote', 'Simple menu note', 'Starting note for Simple menu quotes'],
-    ['changeNote', 'Note printed on every quote', 'Ends every quote PDF'],
+    ['changeNote', 'Note printed on every quote', 'Ends every quote PDF; lines starting with • become a list'],
+    ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],

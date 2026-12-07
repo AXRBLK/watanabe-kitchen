@@ -828,3 +828,11 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .lines .sub2 .gm-row { display: flex; justify-content: space-between; padding: 0; border: 0; }
 .lines .sub2 .gm-row small { font-size: 10px; opacity: 0.8; margin-left: 4px; }
 .checks.col { flex-direction: column; align-items: flex-start; gap: 6px; }
+
+/* Containers: client's own or the chef's (with a per-meal charge). */
+.containers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 4px; }
+.containers label { margin: 0; width: 150px; }
+.containers label input { margin-top: 0; }
+/* Notes printed as a list on the quote */
+.d-list { margin: 0 0 0.12in; padding-left: 0.22in; font-style: italic; }
+.d-list li { margin: 0.03in 0; }

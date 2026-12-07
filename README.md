@@ -318,3 +318,9 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   apart from groceries, and count in You keep and Reports.
 - Past client: the "Past client…" menu beside Client name lists clients from saved
   quotes (newest details for each); picking one fills in name, email, phone and address.
+- Containers (in materials & misc.): "Client's own" or "I bring them". When she brings
+  them, a per-meal charge (default from Settings, "Container charge per meal") adds a
+  "Glass containers (N meals × $X)" line. Either choice is stated under "the details"
+  on the quote.
+- The note printed on every quote can include a list: lines starting with • print as
+  bullets.

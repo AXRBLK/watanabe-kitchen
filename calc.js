@@ -188,9 +188,13 @@
     const hours = cents(prepHours + cookHours);
     const groceries = cents(dayTotals.reduce((t, d) => t + d.groceries * d.uses, 0));
     const labor = cents(hours * rate);
-    const extras = cents(
-      (Array.isArray(q.extras) ? q.extras : []).reduce((s, x) => s + num(x.amount), 0)
-    );
+    // Containers: if the chef brings them, a per-meal charge joins the materials & misc. lines.
+    const containerFee = num(q.containerFee);
+    const containerLine = q.containers === 'chef' && containerFee > 0 && servings > 0
+      ? { id: 'containers', label: `Glass containers (${servings} meals × $${containerFee.toFixed(2)})`, amount: cents(servings * containerFee) } : null;
+    const extraItems = (Array.isArray(q.extras) ? q.extras : []).filter((x) => num(x.amount) > 0).map((x) => ({ id: x.id, label: x.label || '', amount: cents(num(x.amount)) }))
+      .concat(containerLine ? [containerLine] : []);
+    const extras = cents(extraItems.reduce((s, x) => s + x.amount, 0));
     const pct = markupPct / 100;
     const markupParts = {
       labor: mOn.labor ? cents(labor * pct) : 0,
@@ -255,7 +259,7 @@
       return { lines, total: cents(rows.reduce((s, r) => s + r.amount, 0)), estimate: cents(keys.reduce((s, k) => s + groups[k].estimate, 0)) };
     };
     const extrasActual = shareOut(allActuals.filter(isExtra).map((a) => {
-      const covers = String(a.covers); const x = (Array.isArray(q.extras) ? q.extras : []).find((e) => e.id === covers.slice(6));
+      const covers = String(a.covers); const x = extraItems.find((e) => e.id === covers.slice(6));
       return { id: a.id, covers, amount: cents(num(a.amount)), scope: x ? cents(num(x.amount)) : 0 };
     }));
     const groc = shareOut(allActuals.filter((a) => !isExtra(a)).map((a) => {
@@ -275,6 +279,7 @@
       unserved: dayTotals.filter((d) => d.uses === 0).length,
       prepHours, cookHours, hours, rate, markupPct,
       roundMode, roundedBeforeTax, headline: head,
+      extraItems, containerLine,
       groceries, labor, markup, markupParts, markupOn: { labor: !!mOn.labor, groceries: !!mOn.groceries, extras: !!mOn.extras }, service, extras, subtotal,
       taxPct, taxable: cents(taxable), tax, total,
       views: {

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261209j">
+<link rel="stylesheet" href="styles.css?v=20261209k">
 </head>
 <body>
 
@@ -142,6 +142,15 @@
 
       <section>
         <h2>materials &amp; misc. <span class="info" tabindex="0" role="img" aria-label="One-off costs for the whole job, like rentals or containers. Each shows as its own line on the quote. If markup applies to them, it goes in the chef service line." data-tip="One-off costs for the whole job, like rentals or containers. Each shows as its own line on the quote. If markup applies to them, it goes in the chef service line.">i</span></h2>
+        <div class="containers">
+          <span class="field-label">Containers</span>
+          <div class="seg" role="group" aria-label="Who provides the containers" id="containersSeg">
+            <button type="button" data-cont="client">Client's own</button>
+            <button type="button" data-cont="chef">I bring them</button>
+          </div>
+          <label id="containerFeeWrap" hidden><span class="unit"><b>$</b><input type="number" min="0" step="0.25" data-k="containerFee" aria-label="Container charge per meal"><i>/ meal</i></span></label>
+        </div>
+        <p class="hint" id="containerNote"></p>
         <div id="extras"></div>
         <button type="button" class="ghost" id="addExtra">+ Add a line</button>
       </section>
@@ -375,7 +384,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261209j"></script>
-<script src="app.js?v=20261209j"></script>
+<script src="calc.js?v=20261209k"></script>
+<script src="app.js?v=20261209k"></script>
 </body>
 </html>
