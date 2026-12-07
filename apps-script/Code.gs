@@ -51,6 +51,7 @@ function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   tab_(ss, QUOTES_TAB, QUOTE_HEADERS);
   tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
+  tab_(ss, SPENDING_TAB, SPENDING_HEADERS);
   photoFolder_();
   const props = PropertiesService.getScriptProperties();
   let key = props.getProperty('ACCESS_KEY');
