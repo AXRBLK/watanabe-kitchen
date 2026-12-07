@@ -1132,3 +1132,32 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 
 .sub-form-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-family: var(--sans); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); }
 .sub-form-head .sub-acts { margin: 0; }
+
+/* Calendar quotes: colour = job type; status = a small labelled cell inside */
+:root { --jt-one: var(--s1); --jt-rec: var(--s3); }
+.sw.jt-one, .map-pin.jt-one i, .cal-ev.jt-one, .cal-card.jt-one { background: var(--jt-one); }
+.sw.jt-rec, .map-pin.jt-rec i, .cal-ev.jt-rec, .cal-card.jt-rec { background: var(--jt-rec); }
+.cal-ev.jt-one, .cal-ev.jt-rec, .cal-card.jt-one, .cal-card.jt-rec { color: #fff; }
+.st { display: inline-block; font-family: var(--sans); font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1; padding: 3px 5px; border-radius: 4px; white-space: nowrap; vertical-align: 1px; }
+.cal-ev .st { margin-right: 5px; padding: 2px 4px; font-size: 8.5px; }
+.st-quote { background: #fffdf6; color: #1f1f1a; box-shadow: inset 0 0 0 1px rgba(31, 31, 26, 0.25); }
+.st-inv { background: var(--s2); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55); }
+.st-part { background: repeating-linear-gradient(135deg, var(--s2) 0 4px, #f7b58e 4px 8px); color: #1f1f1a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55); }
+.st-paid { background: var(--hi); color: #1f1f1a; }
+.cal-card .cc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.st-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; font-family: var(--sans); font-size: 11px; color: var(--cream-dim); }
+.st-legend > span:first-child { margin-right: 4px; }
+/* Paid weeks under each meal subscription */
+.sub-rec { border-bottom: 1px solid color-mix(in srgb, var(--cream) 12%, transparent); padding-bottom: 8px; }
+.sub-rec .sub-item { border-bottom: 0; }
+.sub-weeks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 2px 24px; font-family: var(--sans); font-size: 12px; }
+.sub-weeks .sw-sum { color: var(--cream-dim); margin-right: 6px; }
+.owed { color: var(--s2); font-weight: 600; }
+.wk { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 5px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 11px; line-height: 1.1; }
+.wk input { margin: 0; accent-color: var(--olive); width: 13px; height: 13px; }
+.wk small { display: block; font-size: 9.5px; opacity: 0.7; }
+.wk.on { background: var(--hi); color: #1f1f1a; border-color: var(--hi); }
+.wk.later { opacity: 0.55; border-style: dashed; }
+.wk:focus-within { outline: 2px solid var(--hi-ink); outline-offset: 1px; }
+.cal-card .cc-top b { min-width: 0; flex: 1 1 auto; }
+.cal-card .cc-top .st { flex: 0 0 auto; }

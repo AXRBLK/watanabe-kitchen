@@ -2247,7 +2247,20 @@
       <div class="sub-acts"><button type="button" class="pill sm" data-sub-save>Save</button><button type="button" class="mini" data-sub-cancel>Cancel</button>${s.id ? '<button type="button" class="mini danger" data-sub-del>Remove</button>' : ''}</div>
     </div>`;
     };
-    const item = (s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw ${typeCls(s.type)}"></span><b>${esc(s.name || 'Unnamed')}${s.address ? `<small>${esc(s.address)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}${s.portions ? `<small>${plural(s.portions, 'portion')} each delivery</small>` : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? esc(dayDate(s.start)) : ''}${s.end ? ` – ${esc(dayDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`);
+    // Paid weeks: one box per week of service (weeks run from the start date). Set-length: every week; ongoing: up to this week.
+    const subWeekList = (s) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s.start || '')) return [];
+      const todayIso = today(); const n = subWeeks(s) || Math.max(1, Math.floor((dateOf(todayIso) - dateOf(s.start)) / 604800000) + 1);
+      return Array.from({ length: Math.min(n, 104) }, (_, i) => { const iso = addDays(s.start, i * 7); return { iso, n: i + 1, started: iso <= todayIso }; });
+    };
+    const owedOf = (s) => { const paid = s.paid || []; return subWeekList(s).filter((w) => w.started && paid.indexOf(w.iso) < 0).length * (Number(s.price) || 0); };
+    const weeksRow = (s) => {
+      const ws = subWeekList(s); if (!ws.length || s.active === false) return '';
+      const paid = s.paid || []; const started = ws.filter((w) => w.started); const paidN = started.filter((w) => paid.indexOf(w.iso) >= 0).length; const owed = owedOf(s);
+      const show = ws.length > 12 && !s._allWeeks ? ws.slice(Math.max(0, started.length - 9), Math.max(12, started.length + 3)) : ws;
+      return `<div class="sub-weeks"><span class="sw-sum">${started.length ? `Paid ${paidN} of ${plural(started.length, 'week')} so far` : 'Starts soon'}${owed ? ` · <b class="owed">${money(owed)} owed</b>` : started.length ? ' · all paid' : ''}</span>${show.length < ws.length ? `<button type="button" class="mini" data-weeks-all="${esc(s.id)}">All ${ws.length} weeks</button>` : ''}${show.map((w) => `<label class="wk${w.started ? '' : ' later'}${paid.indexOf(w.iso) >= 0 ? ' on' : ''}" title="Week ${w.n}, from ${esc(dayDate(w.iso))}${w.started ? '' : ' (not started yet)'}"><input type="checkbox" data-paid-week="${w.iso}" data-sub="${esc(s.id)}"${paid.indexOf(w.iso) >= 0 ? ' checked' : ''}><span>Wk ${w.n}<small>${esc(dayDate(w.iso).replace(/^\w+, /, ''))}</small></span></label>`).join('')}</div>`;
+    };
+    const item = (s) => (subEdit === s.id ? form(s) : `<div class="sub-rec"><div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw ${typeCls(s.type)}"></span><b>${esc(s.name || 'Unnamed')}${s.address ? `<small>${esc(s.address)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}${s.portions ? `<small>${plural(s.portions, 'portion')} each delivery</small>` : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? esc(dayDate(s.start)) : ''}${s.end ? ` – ${esc(dayDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>${weeksRow(s)}</div>`);
     // Grouped by type. Each group's header is its batch plan: how many clients, on which days, and their dietary needs.
     const known = (s) => s.type && types.indexOf(s.type) >= 0;
     const groups = types.concat(list.some((s) => !known(s)) ? [''] : []).map((t) => {
@@ -2260,11 +2273,20 @@
     }).join('');
     return `<div class="rep-card wide subs"><div class="cal-head"><h3>Meal subscriptions</h3><div class="sub-head-acts"><button type="button" class="mini" data-types-toggle>${typesOpen ? 'Done with types' : 'Edit meal subscription types'}</button>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add meal subscription</button>'}</div></div>
       ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip type-chip ${typeCls(t)}">${esc(t)}<span class="tc-pick" role="group" aria-label="Colour for ${esc(t)}">${TYPE_COLORS_().map(([c, n]) => `<button type="button" class="tc-dot tc-${c}${typeCls(t) === 'tc-' + c ? ' on' : ''}" data-type-color="${c}" data-type="${esc(t)}" title="${n}" aria-label="${n}" aria-pressed="${typeCls(t) === 'tc-' + c}"></button>`).join('')}</span><button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<span class="tc-custom" role="group" aria-label="Your colours">Your colours ${customColors().map((h, i) => `<span class="tc-own"><i class="tc-dot tc-c${i + 1}" title="${h.toUpperCase()}"></i><button type="button" class="x" data-custom-del="${i}" aria-label="Remove colour ${h.toUpperCase()}">&times;</button></span>`).join('')}${customColors().length < 2 ? '<label class="tc-add" title="Add a colour of your own"><input type="color" id="newCustomColor" value="#2a9d8f" aria-label="Add a colour of your own"><span aria-hidden="true">+</span></label>' : ''}</span><input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
-      ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
+      ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}${(() => { const o = active.reduce((t, s) => t + owedOf(s), 0); return o ? ` · <b class="owed">${money(o)} owed</b>` : ''; })()}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
       ${groups}
     </div>`;
   }
+  // Tick a week paid / unpaid: saved straight away.
+  const subsShowAll = new Set();
+  $('#repBody').addEventListener('change', (e) => {
+    const w = e.target.dataset.paidWeek; if (!w) return;
+    const list = subs(); const s = list.find((x) => x.id === e.target.dataset.sub); if (!s) return;
+    const paid = new Set(s.paid || []); if (e.target.checked) paid.add(w); else paid.delete(w);
+    s.paid = [...paid].sort(); saveSubs(list, s);
+  });
+  $('#repBody').addEventListener('click', (e) => { const b = e.target.closest('[data-weeks-all]'); if (!b) return; const s = subs().find((x) => x.id === b.dataset.weeksAll); if (s) { s._allWeeks = true; renderReports(); } });
   $('#repBody').addEventListener('change', (e) => { if (e.target.id === 'newCustomColor') setCustomColors(customColors().concat([e.target.value.toLowerCase()])); });
   paintCustomColors();
   $('#repBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newSubType') { e.preventDefault(); $('[data-type-add]').click(); } });
@@ -2293,7 +2315,8 @@
     if (t.closest('[data-sub-del]')) { if (confirm('Remove this meal subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id), null, id); } return; }
     if (t.closest('[data-sub-save]')) {
       const v = (k) => f.querySelector(`[data-sf="${k}"]`).value.trim();
-      const rec = { id: id === 'new' ? uid() : id, name: v('name'), type: v('type'), time: v('time'), notes: v('notes'), address: v('address'), portions: Math.max(0, Math.round(Number(v('portions')) || 0)), price: Number(v('price')) || 0, diet: $$('[data-sdiet].on', f).map((b) => b.dataset.sdiet).join(', '), start: v('start'), end: subEnd(v('start'), Math.round(Number(v('weeks')) || 0)), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
+      const prev = list.find((x) => x.id === id) || {};
+      const rec = { paid: prev.paid || [], id: id === 'new' ? uid() : id, name: v('name'), type: v('type'), time: v('time'), notes: v('notes'), address: v('address'), portions: Math.max(0, Math.round(Number(v('portions')) || 0)), price: Number(v('price')) || 0, diet: $$('[data-sdiet].on', f).map((b) => b.dataset.sdiet).join(', '), start: v('start'), end: subEnd(v('start'), Math.round(Number(v('weeks')) || 0)), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
       if (!rec.name) { f.querySelector('[data-sf="name"]').focus(); return; }
       subEdit = null; saveSubs(id === 'new' ? list.concat([rec]) : list.map((s) => (s.id === id ? Object.assign({}, s, rec) : s)), rec);
     }
@@ -2314,11 +2337,16 @@
     for (let i = 0; d <= last && i < 400; i++, d.setDate(d.getDate() + 1)) { if (!wds || !wds.length || wds.indexOf((d.getDay() + 6) % 7) >= 0) out.push(isoOf(d)); }
     return out;
   }
+  // Calendar colour for a quote: its job type. Saved quotes carry jobType once Code.gs is redeployed; until then it's
+  // worked out the same way the quote does (more than one cooking day = recurring).
+  const jobKind = (s) => (s.jobType === 'recurring' || s.jobType === 'one-off' ? s.jobType : serviceDates(s).length > 1 ? 'recurring' : 'one-off');
+  const jtCls = (s) => (jobKind(s) === 'recurring' ? 'jt-rec' : 'jt-one');
+  const stCell = (st, short) => `<span class="st ${st.st}">${short ? st.short : st.label}</span>`;
   function jobStatus(s) {
     const invs = s.invoices || [];
-    if (quotePaid(s)) return { cls: 's1', label: 'Paid' };
-    if (invs.length) return { cls: 's2', label: invs.some(isPartly) ? 'Partly paid' : 'Invoiced, unpaid' };
-    return { cls: 's3', label: 'Quoted' };
+    if (quotePaid(s)) return { cls: 's1', st: 'st-paid', label: 'Paid', short: 'Paid', mid: 'Paid' };
+    if (invs.length) return invs.some(isPartly) ? { cls: 's2', st: 'st-part', label: 'Partly paid', short: 'Part', mid: 'Part paid' } : { cls: 's2', st: 'st-inv', label: 'Invoiced, unpaid', short: 'Inv', mid: 'Invoiced' };
+    return { cls: 's3', st: 'st-quote', label: 'Quoted', short: 'Quote', mid: 'Quoted' };
   }
   function calendarHtml(list) {
     const week = calDays === 'week';
@@ -2344,7 +2372,7 @@
     const jobs = new Set(Object.values(byDay).flat().filter((s) => !s.sub).map((s) => s.id)).size;
     const subDays = Object.values(byDay).reduce((t, x) => t + x.filter((s) => s.sub).reduce((u, s) => u + s.members.length, 0), 0);
     const subTip = (s) => `<b>${s.typeGroup || 'Meal subscription'}</b>${s.members.map((x) => `<br>${x.name}${x.time ? ' · ' + x.time : ''}${x.diet ? ' · ' + x.diet.toLowerCase() : ''}${x.notes ? '<br><small>' + x.notes + '</small>' : ''}`).join('')}`;
-    const jobTip = (s, st) => `<b>${s.client || 'No client'}</b>${s.title ? '<br>' + s.title : ''}<br>${s.number} · ${money(s.total)}<br><i class="sw ${st.cls}"></i>${st.label}<br><small>Click to open</small>`;
+    const jobTip = (s, st) => `<b>${s.client || 'No client'}</b>${s.title ? '<br>' + s.title : ''}<br>${s.number} · ${money(s.total)} · ${jobKind(s) === 'recurring' ? 'Recurring' : 'One-off'}<br><i class="sw ${st.cls}"></i>${st.label}<br><small>Click to open</small>`;
     // Compact chip (30/60/90 days) or a detail card (this week).
     const chip = (s) => {
       if (s.sub) {
@@ -2353,8 +2381,8 @@
         return `<div class="cal-card ${typeCls(s.typeGroup || s.sub.type)}"><b>${esc(label)}</b>${m.map((x) => `<span class="cc-line">${s.typeGroup ? esc(x.name) : ''}${x.time ? `<em>${esc(x.time)}</em>` : ''}${x.portions ? `<small>${plural(x.portions, 'portion')}</small>` : ''}${x.diet ? `<small>${esc(x.diet)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</span>`).join('')}</div>`;
       }
       const st = jobStatus(s);
-      if (!week) return `<button type="button" class="cal-ev ${st.cls}" data-open="${esc(s.id)}" data-tt="${esc(jobTip(s, st))}">${esc(s.client || s.title || s.number)}</button>`;
-      return `<button type="button" class="cal-card ${st.cls}" data-open="${esc(s.id)}" title="Open this quote"><b>${esc(s.client || s.title || s.number)}</b>${s.title && s.client ? `<span class="cc-line">${esc(s.title)}</span>` : ''}<span class="cc-line"><small>${esc(s.number)} · ${money(s.total)} · ${st.label}</small></span></button>`;
+      if (!week) return `<button type="button" class="cal-ev ${jtCls(s)}" data-open="${esc(s.id)}" data-tt="${esc(jobTip(s, st))}">${stCell(st, true)}${esc(s.client || s.title || s.number)}</button>`;
+      return `<button type="button" class="cal-card ${jtCls(s)}" data-open="${esc(s.id)}" title="Open this quote"><span class="cc-top"><b>${esc(s.client || s.title || s.number)}</b>${stCell(Object.assign({}, st, { label: st.mid }))}</span>${s.title && s.client ? `<span class="cc-line">${esc(s.title)}</span>` : ''}<span class="cc-line"><small>${esc(s.number)} · ${money(s.total)} · ${jobKind(s) === 'recurring' ? 'Recurring' : 'One-off'}</small></span></button>`;
     };
     // Whole weeks (Sunday first) from this week to the week of the last day.
     const first = new Date(from); first.setDate(first.getDate() - first.getDay());
@@ -2375,14 +2403,15 @@
       detail = `<div class="cal-day" id="calDay"><div class="cal-day-head"><h4>${esc(dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</h4><button type="button" class="mini" data-day-close>Close</button></div>
         ${evs.length ? '' : '<p class="hint">Nothing scheduled.</p>'}
         ${(() => { const pins = dayPins(jobsOn, subsOn); dayMapPins = pins; return pins.length ? '<div class="day-map" id="dayMap" role="img" aria-label="Map of the client addresses for this day"></div><p class="map-note" id="dayMapNote"></p>' : (evs.length ? '<p class="map-note">Add addresses to see them on a map: client address on the quote, or Address on the meal subscription.</p>' : ''); })()}
-        ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${st.cls}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small>${quoteAddr(s) ? `<small>${esc(quoteAddr(s))}</small>` : ''}</div><span class="cd-acts">${dirLink(quoteAddr(s))}<button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></span></div>`; }).join('')}` : ''}
+        ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${jtCls(s)}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small>${quoteAddr(s) ? `<small>${esc(quoteAddr(s))}</small>` : ''}</div><span class="cd-acts">${dirLink(quoteAddr(s))}<button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></span></div>`; }).join('')}` : ''}
         ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw ${typeCls(x.type)}"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.portions ? plural(x.portions, 'portion') : '', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.address ? `<small>${esc(x.address)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div><span class="cd-acts">${dirLink(x.address)}</span></div>`).join('')}` : ''}
       </div>`;
     }
     const range = week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
     const usedTypes = [...new Set(Object.values(byDay).flat().filter((s) => s.sub).map((s) => s.typeGroup || s.sub.type || ''))];
     const subLegend = usedTypes.some(Boolean) ? usedTypes.map((t) => [t || 'Meal subscription', 0, typeCls(t)]) : [['Meal subscription', 0, 'tc-violet']];
-    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3']].concat(subLegend))}
+    return `${legend([['One-off job', 0, 'jt-one'], ['Recurring job', 0, 'jt-rec']].concat(subLegend))}
+      <p class="st-legend"><span>Quote status</span>${[{ st: 'st-quote', label: 'Quoted' }, { st: 'st-inv', label: 'Invoiced, unpaid' }, { st: 'st-part', label: 'Partly paid' }, { st: 'st-paid', label: 'Paid' }].map((x) => stCell(x)).join('')}</p>
       <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'meal subscription delivery', 'meal subscription deliveries')}` : ''} ${range}. Click a day to see everything on it.</p>
       <div class="cal${week ? ' week' : ''}"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>${detail}`;
   }
@@ -2408,7 +2437,7 @@
   const quoteAddr = (s) => s.address || (lib.addrById || {})[s.id] || '';
   function dayPins(jobsOn, subsOn) {
     const pins = [];
-    jobsOn.forEach((s) => { const a = quoteAddr(s); if (a) pins.push({ addr: a, name: s.client || s.title || s.number, sub: s.title || '', cls: jobStatus(s).cls }); });
+    jobsOn.forEach((s) => { const a = quoteAddr(s); if (a) pins.push({ addr: a, name: s.client || s.title || s.number, sub: [s.title, jobStatus(s).label].filter(Boolean).join(' · '), cls: jtCls(s) }); });
     subsOn.forEach((x) => { if (x.address) pins.push({ addr: x.address, name: x.name, sub: [x.time, x.type].filter(Boolean).join(' · '), cls: typeCls(x.type) }); });
     return pins;
   }
