@@ -665,3 +665,6 @@ html[data-ui='light'] .fx-steam-bob .puff { border-color: var(--cream); }
 .row .stack { display: flex; flex-direction: column; }
 .row .addr { display: flex; flex-direction: column; }
 .row .addr textarea { flex: 1; min-height: 4.5em; }
+
+/* Saved quotes: a green check once spending has been recorded for that quote. */
+.mini.has-spend::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; background: var(--ico-ok) center / contain no-repeat; }

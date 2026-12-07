@@ -130,7 +130,7 @@ const ACTIONS = {
     const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
     const last = sh.getLastRow();
     if (last < 2) return { quotes: [] };
-    const rows = sh.getRange(2, 1, last - 1, 23).getValues();
+    const rows = sh.getRange(2, 1, last - 1, QUOTE_HEADERS.length).getValues();
     const tz = Session.getScriptTimeZone();
     const byQuote = invoicesByQuote_(SpreadsheetApp.getActiveSpreadsheet());
     const quotes = rows.filter(function (r) { return r[0]; }).map(function (r) {
@@ -140,6 +140,7 @@ const ACTIONS = {
         saved: r[2] instanceof Date ? r[2].getTime() : 0,
         date: r[3] instanceof Date ? Utilities.formatDate(r[3], tz, 'yyyy-MM-dd') : String(r[3]),
         client: String(r[4]), title: String(r[6]), total: Number(r[22]) || 0,
+        spent: spentOf_(r),
       };
     });
     quotes.sort(function (a, b) { return b.saved - a.saved; });
@@ -406,6 +407,16 @@ function writeSpending_(ss, quotesSh, quoteRow, q, s) {
     return ['=HYPERLINK("' + link + '","' + label + '")', txt_((q.client || {}).name || ''), txt_(e.covers || 'Whole job'), spent, est, Math.round((spent - est) * 100) / 100, txt_(e.note || ''), now, txt_(q.id), txt_(e.id || '')];
   });
   sp.getRange(sp.getLastRow() + 1, 1, rows.length, SPENDING_HEADERS.length).setValues(rows);
+}
+
+/* What she has recorded as spent for a quote row: the Groceries spent column, or (saved before that column existed) the entries in the data copy. */
+function spentOf_(r) {
+  const col = Number(r[QUOTE_HEADERS.length - 3]);
+  if (col > 0) return col;
+  try {
+    const q = JSON.parse(String(r[QUOTE_HEADERS.length - 1]));
+    return (q.actuals || []).reduce(function (t, a) { return t + (Number(a.amount) || 0); }, 0);
+  } catch (e) { return 0; }
 }
 
 function tab_(ss, name, headers) {
