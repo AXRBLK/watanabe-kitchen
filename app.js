@@ -965,7 +965,7 @@
         ${cl.name ? `<p class="r-name">${esc(cl.name)}</p>` : ''}
         ${cl.email || cl.phone ? `<p>${esc([cl.email, cl.phone].filter(Boolean).join(' · '))}</p>` : ''}
         <p>${esc([q.title, range].filter(Boolean).join(' · '))}</p>
-        <p>${esc([plural(c.people, 'person', 'people') + (diet ? ` (${diet})` : ''), sched, `${plural(c.servings, 'meal')}${q.meals.length ? ' (' + q.meals.join(', ') + ')' : ''}`].join(' · '))}</p>
+        <p>${esc([plural(c.people, 'person', 'people') + (diet ? ` (${diet})` : ''), sched, `${plural(c.servings, 'serving')}${q.meals.length ? ' (' + q.meals.join(', ') + ')' : ''}`].join(' · '))}</p>
         ${containers ? `<p>${esc(containers)}</p>` : ''}
         <p class="r-qno">${esc(['Quote', q.number, niceDate(q.date)].filter(Boolean).join(' · '))}</p>
       </div>
