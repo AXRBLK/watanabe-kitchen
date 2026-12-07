@@ -709,16 +709,20 @@
   /* "2 hrs prep × 3 days = 6 hrs", per menu day: for her eyes only. */
   function hoursBreakdown(c) {
     const many = c.dayTotals.filter((d) => d.uses > 0).length > 1;
-    const lines = [];
+    const groups = [];
     c.dayTotals.forEach((d, i) => {
       if (!d.uses) return;
-      const who = many ? `${dayName(q.days[i] || {}, i)}: ` : '';
       const days = `${d.uses} day${d.uses === 1 ? '' : 's'}`;
-      if (d.prep) lines.push(`${who}${hrs(d.prep)} prep × ${days} = ${hrs(d.prep * d.uses)}`);
-      if (d.cook) lines.push(`${who}${hrs(d.cook)} cooking × ${days} = ${hrs(d.cook * d.uses)}`);
+      const lines = [];
+      if (d.prep) lines.push(`${hrs(d.prep)} prep × ${days} = ${hrs(d.prep * d.uses)}`);
+      if (d.cook) lines.push(`${hrs(d.cook)} cooking × ${days} = ${hrs(d.cook * d.uses)}`);
+      if (lines.length) groups.push({ name: many ? dayName(q.days[i] || {}, i) : '', lines });
     });
-    return lines.length ? `<div class="sub2">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : '';
+    if (!groups.length) return '';
+    // Grouped by day: the day's name once, its prep and cooking lines beside it.
+    return `<div class="sub2${many ? ' by-day' : ''}">${groups.map((g) => (g.name ? `<div class="hb-day"><b>${esc(g.name)}</b><div>${g.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div></div>` : g.lines.map((l) => `<span>${esc(l)}</span>`).join(''))).join('')}</div>`;
   }
+
 
   /* What she keeps: labor plus markup, plus (or minus) the difference between grocery estimate and actual spend. */
   function takeHome(c) {
