@@ -641,7 +641,7 @@ html[data-ui='light'] .status:not(.err) { color: #1a1a14; } /* the peach status 
 html[data-ui='light'] dialog::backdrop { background: rgba(47, 48, 31, 0.35); }
 html[data-ui='light'] .save-fab:not(.dirty), html[data-ui='light'] .busy-pill { box-shadow: 0 8px 24px rgba(47, 48, 31, 0.18); }
 /* P-Chan is drawn in white lines; on cream she's drawn dark instead. */
-html[data-ui='light'] .brand .pchan img[src$='logo.png'] { filter: brightness(0.18); }
+html[data-ui='light'] .brand .pchan img[src$='logo.png'], html[data-ui='light'] .busy-ico { filter: brightness(0); } /* P-Chan in black on cream: top bar and every loading spinner */
 html[data-ui='light'] .fx-steam-bob .puff { border-color: var(--cream); }
 .theme-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .theme-toggle svg { width: 15px; height: 15px; }
