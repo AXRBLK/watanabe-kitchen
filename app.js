@@ -985,7 +985,16 @@
   }
   async function printReceipt() {
     renderReceipt(lastCalc);
-    try { await document.fonts.ready; } catch (e) { /* print anyway */ }
+    // The receipt is built while hidden, so ask for its fonts by name (with the text they'll draw: the Japanese font arrives in pieces) before printing.
+    try {
+      const text = $('#receipt').textContent;
+      await Promise.all([
+        document.fonts.load("17pt 'Shrikhand'", text), document.fonts.load("21pt 'Potta One'", 'いただきます!'),
+        document.fonts.load("italic 11pt 'Instrument Serif'", text), document.fonts.load("11pt 'Instrument Serif'", text),
+        document.fonts.load("500 10pt 'Poppins'", text), document.fonts.load("600 10pt 'Poppins'", text),
+      ]);
+      await document.fonts.ready;
+    } catch (e) { /* print anyway */ }
     const el = $('#receipt');
     document.documentElement.classList.add('print-receipt'); document.body.classList.add('print-receipt');
     // A receipt-sized page: 4.25 in wide, as tall as the receipt.
