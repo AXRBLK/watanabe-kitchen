@@ -918,7 +918,7 @@
       <p class="status" id="status"></p>`;
   }
 
-  /* This quote's invoices: status, Mark paid (amount received + date) / Mark unpaid, and the PDF. Changes go to the Invoices log and the invoice tab. */
+  /* This quote's invoices: status, Mark paid (amount received + date) / Mark unpaid, and the PDF. Changes go to the Invoices log and the invoice doc. */
   let payOpen = '';
   function invoicesHtml(connected) {
     const info = q.invoiceInfo && q.invoiceInfo.length ? q.invoiceInfo : q.invoices.map((n) => ({ number: n, status: '', total: 0 }));
@@ -1245,7 +1245,7 @@
 
   /* ---------- invoices as PDFs ---------- */
   const SERVICE_LINE = 'Chef service: menu planning, shopping, prep and cooking';
-  /* Same lines as the invoice tab in the sheet (see createInvoice in Code.gs). */
+  /* Same lines as the invoice doc (see createInvoice in Code.gs). */
   function invoiceLines(s, breakdown) {
     if (!breakdown) return [[SERVICE_LINE, s.subtotal, 1, s.subtotal]];
     const lines = [s.hours > 0 ? [SERVICE_LINE, Math.round((s.service / s.hours) * 100) / 100, s.hours, s.service] : [SERVICE_LINE, s.service, 1, s.service]];
@@ -1986,7 +1986,7 @@
       document.title = old;
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
-      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
+      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the “Watanabe Kitchen invoices” Drive folder and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
       $('#invoiceStatus').textContent = ''; $('#invActions').hidden = false; $('#invDoneActions').hidden = true;
       const hasActual = lastCalc.actual.total > 0;
       $('#invGroceries').hidden = !hasActual;
@@ -2043,7 +2043,7 @@
       st.className = 'status'; st.textContent = `Invoice ${r.number} created and logged in the sheet.`;
       $('#invActions').hidden = true; $('#invDoneActions').hidden = false;
       $('#invSheetLink').href = r.url; $('#btnInvoicePdf').dataset.number = r.number;
-      say(`Invoice ${esc(r.number)} created. <a href="${esc(r.url)}" target="_blank" rel="noopener">Open it in the sheet</a>`, false, true);
+      say(`Invoice ${esc(r.number)} created. <a href="${esc(r.url)}" target="_blank" rel="noopener">Open the invoice doc</a>`, false, true);
     } catch (err) { done(); st.className = 'status err'; st.textContent = err.message; }
     btn.disabled = false;
   };

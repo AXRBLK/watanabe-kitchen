@@ -54,7 +54,7 @@ creates invoices there.
 
 ## Invoice PDFs
 
-"Create invoice" logs the invoice in the sheet (Invoices log + an INV tab),
+"Create invoice" logs the invoice in the sheet (Invoices log + a Google Doc in the invoices folder),
 then offers "Download PDF": a clean, printable invoice in the same layout. The
 app keeps a snapshot of each invoice it creates, so "INV-0003 PDF" buttons
 under the quote summary re-download exactly what was invoiced, even if the
@@ -133,7 +133,7 @@ Business details, defaults and images are kept in the sheet's **Settings** tab
   date overrides it; clearing it goes back to automatic.
 - Gentle notes appear when the dates and the repeat disagree: too few or too
   many days in the range, or a start/end that isn't a serving weekday.
-- The range prints at the top of the quote PDF and the invoice tab.
+- The range prints at the top of the quote PDF and the invoice doc.
 - Every quote ends with a note (editable in Settings) that a change to the
   arrangement means the price and terms will be renegotiated.
 
@@ -225,9 +225,9 @@ version. The URL stays the same.
 - A quote's number and its invoices are read from the sheet, not remembered by
   the browser. The app re-checks when it opens and whenever you come back to
   its tab.
-- An invoice counts while its row is in the Invoices log, its Status isn't
-  "Void", and its INV tab still exists. To cancel one, set Status to Void or
-  delete its tab.
+- An invoice counts while its row is in the Invoices log and its Status isn't
+  "Void" (older tab invoices also need their INV tab). To cancel one, set
+  Status to Void.
 - If a quote's row is deleted from the Quotes tab, the app treats the quote as
   unsaved; saving again gives it a new number.
 
@@ -307,7 +307,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Invoices in the quote panel: each invoice shows Paid or Unpaid. "Mark paid" asks for
   the amount received (defaults to the invoice total) and the date; it updates the
   Invoices log (Status, Paid on, Amount paid) and adds Paid and Balance due lines under
-  the total on the invoice tab and the invoice PDF. "Mark unpaid" undoes it. Less than the total received marks it
+  the total on the invoice doc and the invoice PDF. "Mark unpaid" undoes it. Less than the total received marks it
   Partly paid: the part received counts as Paid, the rest stays Unpaid, and "Update
   payment" records more. More than the total counts as a tip (Tip column in the Invoices log,
   "Includes tip" on the invoice, a Tips box in Reports). Paid totals and Reports use the
@@ -381,3 +381,5 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Meal subscriptions have Portions per delivery (next to price per week). It shows in the list, on calendar cards, in the day panel, and in each type's batch row as portions per delivery day.
 - Calendar: quotes are coloured by job type (one-off blue, recurring green), with a small status cell inside each (Quoted, Invoiced, Part paid, Paid). Saved quotes send their job type once Code.gs is redeployed; until then it's worked out from the cooking days.
 - Meal subscriptions: a row of week boxes under each one (weeks run from the start date) to tick off who has paid. Shows paid weeks so far and the amount owed, and the total owed across subscriptions. Stored in the sheet's Paid weeks column as each paid week's start date.
+- Invoices are Google Docs (not tabs) in the "Watanabe Kitchen invoices" folder. The Invoices log links each number to its doc and keeps the doc ID; recording a payment adds Paid / Balance due (or Includes tip) under the doc's total. To cancel an invoice, set its status to Void in the log. Older tab invoices keep working.
+- Drive: the spreadsheet, "Watanabe Kitchen invoices" and "Watanabe Kitchen quote photos" live in one folder, "Watanabe Kitchen / Xerophyte". After updating Code.gs, run organizeDrive once from the Apps Script editor: it makes the folder, moves everything in, and asks for the new permissions (Google Docs, fetching the logo).

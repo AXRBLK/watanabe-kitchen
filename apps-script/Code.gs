@@ -12,6 +12,8 @@
 const QUOTES_TAB = 'Quotes';
 const INVOICES_TAB = 'Invoices';
 const PHOTO_FOLDER_NAME = 'Watanabe Kitchen quote photos';
+const INVOICE_FOLDER_NAME = 'Watanabe Kitchen invoices';
+const HOME_FOLDER_NAME = 'Watanabe Kitchen / Xerophyte'; // holds this spreadsheet, the invoices folder and the photos folder
 const SETTINGS_TAB = 'Settings';
 const OLIVE = '#2f301f';
 const CREAM = '#ece8df';
@@ -75,8 +77,45 @@ const STATUSES = ['Unpaid', 'Partly paid', 'Paid', 'Void'];
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
   'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
-  'Status', 'Paid on', 'Invoice tab', 'Amount paid', 'Tip',
+  'Status', 'Paid on', 'Invoice', 'Amount paid', 'Tip', 'Invoice doc ID',
 ];
+
+/**
+ * Puts the spreadsheet, the invoices folder and the quote photos folder into one Drive folder,
+ * "Watanabe Kitchen / Xerophyte". Safe to run again. Run it once from the Apps Script editor after
+ * updating this script: that also asks for the new permissions (Google Docs for invoices).
+ */
+function organizeDrive() {
+  const home = homeFolder_();
+  DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId()).moveTo(home);
+  photoFolder_(); invoiceFolder_(); // each moves itself into the home folder if it's elsewhere
+  return home.getUrl();
+}
+
+/** The parent folder, made once next to wherever the spreadsheet was. */
+function homeFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('HOME_FOLDER_ID');
+  if (id) {
+    try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { /* deleted; make a new one */ }
+  }
+  const file = DriveApp.getFileById(SpreadsheetApp.getActiveSpreadsheet().getId());
+  const ps = file.getParents(); const parent = ps.hasNext() ? ps.next() : DriveApp.getRootFolder();
+  if (parent.getName() === HOME_FOLDER_NAME) { props.setProperty('HOME_FOLDER_ID', parent.getId()); return parent; }
+  const home = parent.createFolder(HOME_FOLDER_NAME);
+  props.setProperty('HOME_FOLDER_ID', home.getId());
+  file.moveTo(home);
+  return home;
+}
+/** Moves a folder into the home folder if it isn't there already. */
+function intoHome_(folder) {
+  const props = PropertiesService.getScriptProperties(); const key = 'IN_HOME_' + folder.getId();
+  if (props.getProperty(key)) return folder; // already checked once: skip the Drive lookups
+  const home = homeFolder_(); const ps = folder.getParents();
+  if (!(ps.hasNext() && ps.next().getId() === home.getId())) folder.moveTo(home);
+  props.setProperty(key, '1');
+  return folder;
+}
 
 /** Run once from the Apps Script editor. Creates the tabs and the access key. */
 function setup() {
@@ -85,7 +124,7 @@ function setup() {
   tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
   tab_(ss, SPENDING_TAB, SPENDING_HEADERS);
   subsTab_(ss);
-  photoFolder_();
+  organizeDrive();
   const props = PropertiesService.getScriptProperties();
   let key = props.getProperty('ACCESS_KEY');
   if (!key) {
@@ -242,8 +281,10 @@ const ACTIONS = {
       // Anything received above the invoice total is a tip.
       const tip = paid && amount > total + 0.005 ? Math.round((amount - total) * 100) / 100 : '';
       log.getRange(row, 17, 1, 2).setValues([[amount, tip]]).setNumberFormat('$#,##0.00');
-      // On the invoice tab: a Paid line and the balance under the total, or clear them.
-      const inv = ss.getSheetByName(String(req.number));
+      // On the invoice doc (or, for older invoices, the invoice tab): a Paid line and the balance under the total, or clear them.
+      const docId = String(log.getRange(row, INVOICE_HEADERS.length).getValue() || '');
+      if (docId) { try { stampInvoiceDoc_(docId, paid, on, amount, tip, total); } catch (e) { /* doc deleted or moved: the log still records it */ } }
+      const inv = docId ? null : ss.getSheetByName(String(req.number));
       if (inv) {
         const col = inv.getRange(1, 3, inv.getLastRow(), 1).getValues().map(function (r) { return String(r[0]); });
         const t = col.indexOf('TOTAL') + 1;
@@ -439,93 +480,15 @@ const ACTIONS = {
         (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label), n_(x.amount), 1, n_(x.amount)]); });
       }
 
-      const INK = '#2b2b2b', SOFT = '#6b6b6b', RULE = '#cfcfcf', FONT = 'Montserrat';
-      const sh = ss.insertSheet(number, ss.getNumSheets());
-      sh.setHiddenGridlines(true);
-      [330, 95, 70, 115].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
-
-      const rows = [];
-      const add = function (r) { rows.push(r.concat(['', '', '', '']).slice(0, 4)); return rows.length; };
-      const LOGO = /^https:\/\/[^"]+$/.test(biz.logo || '') ? biz.logo : 'https://axrblk.github.io/watanabe-kitchen/invoice-logo.png';
-      const rLogo = add(['', '', '', '=IMAGE("' + LOGO + '", 4, 80, 36)']);
-      const rTitle = add(['I N V O I C E', '', '', txt_(biz.name || 'Watanabe Kitchen')]);
-      const bizAddr = String(biz.address || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
-      const rAddr = bizAddr.length ? add(['', '', '', txt_(bizAddr.join('\n'))]) : 0;
-      const rTag = add(['', '', '', txt_(biz.email || '')]);
-      add([]); add([]);
-      const rInfo = add(['ISSUED TO:', '', 'INVOICE NO:', number]);
-      add([txt_(client.name || ''), '', 'DATE:', issued]);
-      add([txt_(client.address || ''), '', 'DUE DATE:', due]);
-      add([txt_([client.email, client.phone].filter(Boolean).join('  ·  ')), '', q.number ? 'QUOTE:' : '', txt_(q.number || '')]);
-      const rInfoEnd = add([txt_(q.title || ''), '', s.dates ? 'SERVICE DATES:' : '', txt_(s.dates || '')]);
-      add([]); add([]);
-      const headRow = add(['DESCRIPTION', 'RATE', 'QTY', 'TOTAL']);
-      const firstLine = rows.length + 1;
-      lines.forEach(function (l) { add(l); });
-      const lastLine = rows.length;
-      add([]);
-      const subRow = add(['SUBTOTAL', '', '', '=SUM(D' + firstLine + ':D' + lastLine + ')']);
-      const taxRow = add(['', '', n_(s.taxPct) ? 'Tax ' + n_(s.taxPct) + '%' : 'Tax', n_(s.tax)]);
-      const totalRow = add(['', '', 'TOTAL', '=D' + subRow + '+D' + taxRow]);
-      add([]); add([]);
-      const payRow = add(['PAYMENT INFO:', '', '', '']);
-      const payLines = String(biz.payment || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
-      (payLines.length ? payLines : ['Payment details to follow.']).forEach(function (l) { add([txt_(l), '', '', '']); });
-      add([]);
-      const thanksRow = add(['Thank you. いただきます!', '', '', '']);
-
-      const all = sh.getRange(1, 1, rows.length, 4);
-      all.setValues(rows).setFontFamily(FONT).setFontSize(10).setFontColor(INK).setVerticalAlignment('middle').setWrap(true);
-      sh.getRange(1, 1, rows.length, 1).setHorizontalAlignment('left');
-      sh.getRange(1, 2, rows.length, 3).setHorizontalAlignment('right');
-
-      // Title and business name
-      sh.getRange(rTitle, 1, 1, 2).merge().setFontSize(28).setFontWeight('bold').setFontColor('#444444').setWrap(false);
-      sh.getRange(rTitle, 3, 1, 2).merge().setFontSize(13).setFontWeight('bold').setHorizontalAlignment('right');
-      sh.getRange(rTag, 3, 1, 2).merge().setFontSize(9).setFontColor(SOFT).setHorizontalAlignment('right');
-      if (rAddr) { sh.getRange(rAddr, 3, 1, 2).merge().setFontSize(9).setFontColor(SOFT).setHorizontalAlignment('right'); sh.setRowHeight(rAddr, 15 * bizAddr.length + 4); }
-      sh.setRowHeight(rTitle, 56);
-      sh.setRowHeight(rLogo, 90);
-      sh.getRange(rLogo, 4).setHorizontalAlignment('right').setVerticalAlignment('bottom');
-
-      // Issued to (left) and invoice details (right)
-      sh.getRange(rInfo, 1).setFontWeight('bold').setFontSize(9);
-      sh.getRange(rInfo, 3, rInfoEnd - rInfo + 1, 1).setFontWeight('bold').setFontSize(9).setFontColor(SOFT);
-      sh.getRange(rInfo, 4).setFontWeight('bold');
-      sh.getRange(rInfo + 1, 4, 2, 1).setNumberFormat('mm.dd.yyyy');
-      for (let r = rInfo + 1; r <= rInfoEnd; r++) sh.getRange(r, 1, 1, 2).merge();
-      sh.getRange(rInfo + 1, 1, rInfoEnd - rInfo, 1).setFontColor('#444444');
-
-      // Line items
-      sh.getRange(headRow, 1, 1, 4).setFontWeight('bold').setFontSize(9)
-        .setBorder(true, null, true, null, null, null, INK, SpreadsheetApp.BorderStyle.SOLID);
-      sh.setRowHeight(headRow, 30);
-      sh.getRange(firstLine, 1, lastLine - firstLine + 1, 4).setFontColor('#444444')
-        .setBorder(null, null, true, null, null, true, RULE, SpreadsheetApp.BorderStyle.SOLID);
-      for (let r = firstLine; r <= lastLine; r++) sh.setRowHeight(r, 28);
-      sh.getRange(firstLine, 2, lastLine - firstLine + 1, 1).setNumberFormat('$#,##0.00');
-      sh.getRange(firstLine, 3, lastLine - firstLine + 1, 1).setNumberFormat('0.##');
-      sh.getRange(firstLine, 4, totalRow - firstLine + 1, 1).setNumberFormat('$#,##0.00');
-
-      // Totals
-      sh.getRange(subRow, 1, 1, 4).setFontWeight('bold').setBorder(true, null, null, null, null, null, INK, SpreadsheetApp.BorderStyle.SOLID);
-      sh.getRange(taxRow, 3, 1, 2).setFontColor(SOFT);
-      sh.getRange(totalRow, 3, 1, 2).setFontWeight('bold').setFontSize(11);
-
-      // Payment info and thanks
-      sh.getRange(payRow, 1).setFontWeight('bold').setFontSize(9);
-      sh.getRange(payRow + 1, 1, thanksRow - payRow - 1, 1).setFontColor('#444444');
-      sh.getRange(thanksRow, 1).setFontStyle('italic').setFontColor(SOFT);
-
-      if (sh.getMaxColumns() > 4) sh.deleteColumns(5, sh.getMaxColumns() - 4);
-      if (sh.getMaxRows() > rows.length + 3) sh.deleteRows(rows.length + 4, sh.getMaxRows() - rows.length - 3);
-
-      const url = ss.getUrl() + '#gid=' + sh.getSheetId();
+      // The invoice itself: a Google Doc in the invoices folder (next to this spreadsheet).
+      const doc = buildInvoiceDoc_({ number: number, issued: issued, due: due, client: client, q: q, s: s, biz: biz, lines: lines });
+      const url = doc.getUrl();
+      if (!String(log.getRange(1, INVOICE_HEADERS.length).getValue())) log.getRange(1, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS]).setFontWeight('bold');
       const r = log.getLastRow() + 1;
       log.getRange(r, 1, 1, INVOICE_HEADERS.length).setValues([[
         number, issued, due, txt_(client.name), txt_(client.email), txt_(q.number), txt_(q.id),
         n_(s.service), n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
-        'Unpaid', '', '=HYPERLINK("#gid=' + sh.getSheetId() + '","' + number + '")', '', '',
+        'Unpaid', '', '=HYPERLINK("' + url + '","' + number + '")', '', '', doc.getId(),
       ]]);
       log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       return { number: number, url: url };
@@ -628,7 +591,7 @@ function tab_(ss, name, headers) {
 
 /**
  * Invoices recorded in the Invoices log, grouped by quote id. An invoice counts while its log row
- * exists, its status isn't Void and its invoice tab still exists, so deleting the tab or voiding
+ * exists and its status isn't Void (and, for older tab invoices, while its tab exists), so voiding
  * the row in the sheet is enough to cancel one.
  */
 function invoicesByQuote_(ss) {
@@ -638,7 +601,8 @@ function invoicesByQuote_(ss) {
   const width = Math.min(INVOICE_HEADERS.length, log.getLastColumn() || 16);
   log.getRange(2, 1, log.getLastRow() - 1, width).getValues().forEach(function (r) {
     const number = String(r[0]); const quoteId = String(r[6]); const status = String(r[13] || 'Unpaid');
-    if (!number || !quoteId || status === 'Void' || !ss.getSheetByName(number)) return;
+    const hasDoc = !!String(r[18] || ''); // newer invoices are Google Docs; older ones are tabs in this sheet
+    if (!number || !quoteId || status === 'Void' || (!hasDoc && !ss.getSheetByName(number))) return;
     (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0, date: dateStr_(r[1]), service: Number(r[7]) || 0, groceries: Number(r[8]) || 0, extras: Number(r[9]) || 0, tax: Number(r[11]) || 0, paidOn: dateStr_(r[14]), amountPaid: r[16] === '' || r[16] == null ? null : Number(r[16]) });
   });
   return out;
@@ -681,13 +645,115 @@ function nextNumber_(sh, col, prefix) {
   return prefix + ('0000' + (max + 1)).slice(-4);
 }
 
+/* ---------- Invoice docs ---------- */
+
+/** "Watanabe Kitchen invoices": made once, inside the home folder. */
+function invoiceFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('INVOICE_FOLDER_ID');
+  if (id) {
+    try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return intoHome_(f); } catch (e) { /* deleted; make a new one */ }
+  }
+  const folder = homeFolder_().createFolder(INVOICE_FOLDER_NAME);
+  props.setProperty('INVOICE_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+/** Builds the invoice as a Google Doc: logo and business, issued-to and invoice details, line items, totals, payment info. */
+function buildInvoiceDoc_(o) {
+  const INK = '#2b2b2b', SOFT = '#6b6b6b', RULE = '#cfcfcf', FONT = 'Montserrat';
+  const tz = Session.getScriptTimeZone();
+  const fmt = function (d) { return Utilities.formatDate(d, tz, 'MM.dd.yyyy'); };
+  const usd = function (v) { return '$' + n_(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+  const doc = DocumentApp.create(o.number + (o.client.name ? ' · ' + String(o.client.name) : ''));
+  DriveApp.getFileById(doc.getId()).moveTo(invoiceFolder_());
+  const body = doc.getBody();
+  body.setMarginTop(48).setMarginBottom(48).setMarginLeft(56).setMarginRight(56);
+  body.editAsText().setFontFamily(FONT).setFontSize(10).setForegroundColor(INK);
+  const noBorders = function (t) { t.setBorderWidth(0); return t; };
+  const style = function (el, size, bold, color) { const tx = el.editAsText(); tx.setFontFamily(FONT); if (size) tx.setFontSize(size); tx.setBold(!!bold); if (color) tx.setForegroundColor(color); return el; };
+  const right = function (cell) { for (let i = 0; i < cell.getNumChildren(); i++) { const c = cell.getChild(i); if (c.getType() === DocumentApp.ElementType.PARAGRAPH) c.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT); } return cell; };
+
+  // Header: INVOICE on the left; logo, business name, address and email on the right.
+  const biz = o.biz || {};
+  const bizAddr = String(biz.address || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
+  const head = noBorders(body.appendTable([['I N V O I C E', '']]));
+  style(head.getCell(0, 0), 26, true, '#444444');
+  const hr = head.getCell(0, 1);
+  hr.clear();
+  const LOGO = /^https:\/\/[^"]+$/.test(biz.logo || '') ? biz.logo : 'https://axrblk.github.io/watanabe-kitchen/invoice-logo.png';
+  try { const img = hr.getChild(0).asParagraph().appendInlineImage(UrlFetchApp.fetch(LOGO).getBlob()); const w = img.getWidth(), h = img.getHeight(); img.setHeight(56).setWidth(Math.round((w / h) * 56)); } catch (e) { /* no logo: carry on */ }
+  style(hr.appendParagraph(String(biz.name || 'Watanabe Kitchen')), 13, true, INK);
+  if (bizAddr.length) style(hr.appendParagraph(bizAddr.join('\n')), 9, false, SOFT);
+  if (biz.email) style(hr.appendParagraph(String(biz.email)), 9, false, SOFT);
+  right(hr);
+  body.appendParagraph('');
+
+  // Issued to (left) and invoice details (right).
+  const c = o.client || {};
+  const left = [['ISSUED TO:', true], [c.name || '', false], [c.address || '', false], [[c.email, c.phone].filter(Boolean).join('  ·  '), false], [o.q.title || '', false]].filter(function (x) { return x[0]; });
+  const rightRows = [['INVOICE NO:', o.number], ['DATE:', fmt(o.issued)], ['DUE DATE:', fmt(o.due)]];
+  if (o.q.number) rightRows.push(['QUOTE:', o.q.number]);
+  if (o.s.dates) rightRows.push(['SERVICE DATES:', o.s.dates]);
+  const info = noBorders(body.appendTable([['', '']]));
+  const il = info.getCell(0, 0); il.clear();
+  left.forEach(function (x, i) { const para = i === 0 ? il.getChild(0).asParagraph().setText(String(x[0])) : il.appendParagraph(String(x[0])); style(para, x[1] ? 9 : 10, x[1], x[1] ? INK : '#444444'); });
+  const ir = info.getCell(0, 1); ir.clear();
+  const det = noBorders(ir.appendTable(rightRows));
+  for (let r = 0; r < det.getNumRows(); r++) { style(det.getCell(r, 0), 9, true, SOFT); style(det.getCell(r, 1), 10, r === 0, INK); right(det.getCell(r, 1)); det.getCell(r, 0).setPaddingTop(1).setPaddingBottom(1); det.getCell(r, 1).setPaddingTop(1).setPaddingBottom(1); }
+  if (ir.getChild(0).getType() === DocumentApp.ElementType.PARAGRAPH && ir.getNumChildren() > 1) ir.getChild(0).removeFromParent();
+  body.appendParagraph('');
+
+  // Line items.
+  const items = [['DESCRIPTION', 'RATE', 'QTY', 'TOTAL']].concat(o.lines.map(function (l) { return [String(l[0]), usd(l[1]), String(+n_(l[2]).toFixed(2)), usd(l[3])]; }));
+  const t = body.appendTable(items);
+  t.setBorderColor(RULE).setBorderWidth(0.5);
+  t.setColumnWidth(0, 270); t.setColumnWidth(1, 80); t.setColumnWidth(2, 50); t.setColumnWidth(3, 90);
+  for (let r = 0; r < t.getNumRows(); r++) for (let k = 0; k < 4; k++) { const cell = t.getCell(r, k); style(cell, r === 0 ? 9 : 10, r === 0, r === 0 ? INK : '#444444'); cell.setPaddingTop(6).setPaddingBottom(6); if (k) right(cell); }
+
+  // Totals: Subtotal, Tax, Total (Paid and Balance due are added under Total when she records a payment).
+  const totals = noBorders(body.appendTable([['', 'SUBTOTAL', usd(o.s.subtotal)], ['', n_(o.s.taxPct) ? 'Tax ' + n_(o.s.taxPct) + '%' : 'Tax', usd(o.s.tax)], ['', 'TOTAL', usd(o.s.total)]]));
+  totals.setColumnWidth(0, 270); totals.setColumnWidth(1, 130); totals.setColumnWidth(2, 90);
+  for (let r = 0; r < 3; r++) { style(totals.getCell(r, 1), r === 2 ? 11 : 10, r !== 1, r === 1 ? SOFT : INK); style(totals.getCell(r, 2), r === 2 ? 11 : 10, r !== 1, r === 1 ? SOFT : INK); right(totals.getCell(r, 1)); right(totals.getCell(r, 2)); }
+  body.appendParagraph('');
+
+  // Payment info and thanks.
+  style(body.appendParagraph('PAYMENT INFO:'), 9, true, INK);
+  const pay = String(biz.payment || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
+  (pay.length ? pay : ['Payment details to follow.']).forEach(function (l) { style(body.appendParagraph(l), 10, false, '#444444'); });
+  body.appendParagraph('');
+  const thanks = style(body.appendParagraph('Thank you. いただきます!'), 10, false, SOFT); thanks.editAsText().setItalic(true);
+  if (body.getChild(0).getType() === DocumentApp.ElementType.PARAGRAPH && !body.getChild(0).asParagraph().getText()) body.getChild(0).removeFromParent();
+  doc.saveAndClose();
+  return doc;
+}
+
+/** Records a payment on an invoice doc: Paid (date) and Balance due / Includes tip under the total, or clears them. */
+function stampInvoiceDoc_(docId, paid, on, amount, tip, total) {
+  const doc = DocumentApp.openById(docId); const body = doc.getBody();
+  const tables = body.getTables(); let totals = null;
+  tables.forEach(function (t) { for (let r = 0; r < t.getNumRows(); r++) if (t.getRow(r).getNumCells() === 3 && t.getCell(r, 1).getText() === 'TOTAL') totals = t; });
+  if (!totals) return;
+  while (totals.getNumRows() > 3) totals.removeRow(totals.getNumRows() - 1);
+  if (paid) {
+    const usd = function (v) { return '$' + n_(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+    const when = Utilities.formatDate(isoToDate_(on), Session.getScriptTimeZone(), 'MM.dd.yyyy');
+    const rows = [['PAID ' + when, usd(amount), '#2e7d32', true], tip ? ['INCLUDES TIP', usd(tip), '#6b6b6b', false] : ['BALANCE DUE', usd(Math.max(0, total - amount)), '#6b6b6b', false]];
+    rows.forEach(function (x) {
+      const row = totals.appendTableRow(); row.appendTableCell(''); 
+      [x[0], x[1]].forEach(function (v) { const cell = row.appendTableCell(v); const tx = cell.editAsText(); tx.setFontFamily('Montserrat').setFontSize(10).setBold(x[3]).setForegroundColor(x[2]); cell.getChild(0).asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT); });
+    });
+  }
+  doc.saveAndClose();
+}
+
 function photoFolder_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('PHOTO_FOLDER_ID');
   if (id) {
-    try { return DriveApp.getFolderById(id); } catch (e) { /* folder was deleted; make a new one */ }
+    try { return intoHome_(DriveApp.getFolderById(id)); } catch (e) { /* folder was deleted; make a new one */ }
   }
-  const folder = DriveApp.createFolder(PHOTO_FOLDER_NAME);
+  const folder = homeFolder_().createFolder(PHOTO_FOLDER_NAME);
   props.setProperty('PHOTO_FOLDER_ID', folder.getId());
   return folder;
 }
