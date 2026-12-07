@@ -637,6 +637,7 @@ html[data-ui='light'] {
   --bad-text: #b3261e;
 }
 html[data-ui='light'] body { background: var(--olive); }
+html[data-ui='light'] .status:not(.err) { color: #1a1a14; } /* the peach status text doesn't read on cream */
 html[data-ui='light'] dialog::backdrop { background: rgba(47, 48, 31, 0.35); }
 html[data-ui='light'] .save-fab:not(.dirty), html[data-ui='light'] .busy-pill { box-shadow: 0 8px 24px rgba(47, 48, 31, 0.18); }
 /* P-Chan is drawn in white lines; on cream she's drawn dark instead. */
