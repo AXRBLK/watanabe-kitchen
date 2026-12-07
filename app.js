@@ -385,7 +385,7 @@
         <input type="text" data-f="name" list="dishLib" value="${esc(x.name)}" placeholder="Dish" aria-label="Dish name">
         <textarea rows="1" data-f="desc" class="grow" placeholder="Menu description" title="What the client reads on the menu" aria-label="Menu description">${esc(x.desc)}</textarea>
         <input type="text" data-f="size" list="portionList" autocomplete="off" value="${esc(x.size)}" placeholder="6 oz, 1 bowl" aria-label="Portion size">
-        <input type="number" min="0" step="1" data-f="portions" value="${x.portions || ''}" aria-label="Number of portions">
+        <input type="number" min="0" step="1" data-f="portions" value="${x.portions || ''}" aria-label="Number of portions" title="Leave blank for one portion per person">
         <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="groceries" value="${x.groceries || ''}" aria-label="Grocery cost for this dish"></span>
         <button type="button" class="x" data-del-dish title="Remove dish" aria-label="Remove dish">&times;</button>
         <div class="dish-sub">${namedGroups().length ? '<span>Safe for</span>' : ''}${chipsHtml(x)}<small class="pp"></small></div>
@@ -441,7 +441,7 @@
         </div>
         <div class="cover"></div>
         ${seasonal ? seasonalBody(d) : `
-        <div class="dish dish-cols" aria-hidden="true"><span></span><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions</span><span>Groceries</span><span></span></div>
+        <div class="dish dish-cols" aria-hidden="true"><span></span><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions<small>defaults to # of people</small></span><span>Groceries</span><span></span></div>
         ${dishGroups(d).map((g) => `
         <div class="meal-head" data-drop-meal="${esc(g.meal)}"><span>${esc(g.meal || 'No meal chosen')}</span>${g.dishes.length ? '' : '<span class="empty">Nothing yet. Drag a dish here or add one.</span>'}</div>
         ${g.dishes.map(dishRow).join('')}
@@ -759,6 +759,7 @@
       $$('.dish[data-dish]', node).forEach((row) => {
         const x = t.dishes.find((d) => d.id === row.dataset.dish); if (!x) return;
         $('[data-f="portions"]', row).placeholder = c.people || '';
+        $('[data-f="portions"]', row).title = `Leave blank for one portion per person (${c.people || 0})`;
         const src = (q.days.find((d) => d.id === node.dataset.day).dishes.find((d) => d.id === row.dataset.dish) || {}).hist;
         $('.pp', row).textContent = [x.groceries > 0 && x.portions > 0 ? `${money(x.perPortion)} a portion` : '', src].filter(Boolean).join(' · ');
       });
