@@ -394,12 +394,8 @@
   function renderMenuMode() {
     const seasonal = q.menuMode === 'seasonal';
     $$('#menuMode [data-menu]').forEach((b) => { const on = b.dataset.menu === q.menuMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    $('#menuModeHint').textContent = seasonal
-      ? 'Set one grocery amount and the portions you plan for each cooking day. Dishes can be decided later.'
-      : 'List the dishes for each day, with portions and grocery costs.';
     $('#seasonalNoteWrap').hidden = !seasonal;
     $('#addPastDay').hidden = seasonal;
-    $('#detailHint').hidden = seasonal;
   }
   function seasonalBody(d) {
     const s = seas(d);

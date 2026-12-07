@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261207x">
+<link rel="stylesheet" href="styles.css?v=20261207y">
 </head>
 <body>
 
@@ -74,13 +74,11 @@
           <h3>Serving on</h3>
           <div class="presets" id="weekdays"></div>
         </div>
-        <h3>Meals each day</h3>
-        <p class="hint">Tick the meals this job includes. These are the choices in each dish's Meal dropdown, and every cooking day is checked for each one.</p>
+        <h3>Meals each day <span class="info" tabindex="0" role="img" aria-label="The meals this job includes. Each dish gets one of these, and every cooking day is checked to make sure each meal is covered." data-tip="The meals this job includes. Each dish gets one of these, and every cooking day is checked to make sure each meal is covered.">i</span></h3>
         <div class="presets" id="meals"></div>
         <div class="add-meal"><input type="text" id="newMeal" placeholder="Add your own, e.g. Broth, Afternoon tea" aria-label="Add your own meal"><button type="button" class="mini" id="addMeal">Add</button></div>
         <p class="hint" id="servingsHint"></p>
-        <h3>Dietary needs</h3>
-        <p class="hint">Pick a category or add your own, then say how many of the people above are in it. Each person belongs to one group; give a combined need its own group ("vegan + nut-free"). Then mark which dishes are safe for each group.</p>
+        <h3>Dietary needs <span class="info" tabindex="0" role="img" aria-label="Add a group and how many people are in it. Each person counts in one group only, so give a combined need its own group (e.g. vegan + nut-free). Then mark which dishes are safe for each group." data-tip="Add a group and how many people are in it. Each person counts in one group only, so give a combined need its own group (e.g. vegan + nut-free). Then mark which dishes are safe for each group.">i</span></h3>
         <div class="presets" id="presets"></div>
         <div id="groups"></div>
         <button type="button" class="ghost" id="addGroup">+ Add another group</button>
@@ -89,15 +87,13 @@
       </section>
 
       <section>
-        <h2>the menu</h2>
+        <h2>the menu <span class="info" tabindex="0" role="img" aria-label="Simple: one grocery amount and portion count per day, with dishes decided later. Detailed: list each dish with its meal, portions and grocery cost. Every day is checked against the meals and people above. Press Enter in a dish to add the next one." data-tip="Simple: one grocery amount and portion count per day, with dishes decided later. Detailed: list each dish with its meal, portions and grocery cost. Every day is checked against the meals and people above. Press Enter in a dish to add the next one.">i</span></h2>
         <div class="seg seg-wide" role="group" aria-label="Menu style" id="menuMode">
           <button type="button" data-menu="seasonal">Simple</button>
           <button type="button" data-menu="detailed">Detailed</button>
         </div>
-        <p class="hint" id="menuModeHint"></p>
         <label id="seasonalNoteWrap">A note about the menu, for the client <textarea rows="3" data-k="seasonalNote"></textarea></label>
         <p class="hint" id="rotationHint"></p>
-        <p class="hint" id="detailHint">Build each menu day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
         <div class="day-bar" id="dayBar">
           <label class="switch" id="applyAllWrap" hidden>
             <input type="checkbox" id="applyAll" role="switch">
@@ -120,9 +116,8 @@
       <section>
         <details class="fold" id="groceriesFold">
           <summary><h2>groceries</h2><span class="fold-note" id="groceriesNote">Optional: a quick shopping list, and what you actually spent</span></summary>
-          <p class="hint">The price uses the grocery amounts on your menu days. This section is just for you: jot down the shop, and record what you spent once you've bought it.</p>
           <div class="shop-top">
-            <span class="field-label">Shopping list</span>
+            <span class="field-label">Shopping list <span class="info" tabindex="0" role="img" aria-label="Just for you: the quote uses the grocery amounts on your menu days, not this list. It prints as a checklist on the chef prep sheet." data-tip="Just for you: the quote uses the grocery amounts on your menu days, not this list. It prints as a checklist on the chef prep sheet.">i</span></span>
             <div class="seg" role="group" aria-label="Shopping list mode" id="shopMode">
               <button type="button" data-shop-mode="write">Write</button>
               <button type="button" data-shop-mode="check">Preview</button>
@@ -131,10 +126,8 @@
           </div>
           <textarea rows="8" data-k="shopText" class="shoplist" aria-label="Shopping list" placeholder="One item per line, or separate with semicolons, e.g.&#10;3 lb beef short ribs&#10;2 daikon; white miso; kabocha"></textarea>
           <div id="shopCheck" class="checklist" hidden></div>
-          <p class="hint">The list prints as tick boxes on the chef prep sheet (button under the quote summary).</p>
-          <h3>What you actually spent</h3>
+          <h3>What you actually spent <span class="info" tabindex="0" role="img" aria-label="After shopping, add what you spent: for the whole job, a week, or one menu day. Each amount is compared with the estimate for that part. For an older quote, use Record spending in Saved quotes." data-tip="After shopping, add what you spent: for the whole job, a week, or one menu day. Each amount is compared with the estimate for that part. For an older quote, use Record spending in Saved quotes.">i</span></h3>
           <p class="spend-banner" id="spendBanner" hidden></p>
-          <p class="hint">Fill this in after shopping: one total for the job, or an amount for a particular week or menu day. Each is compared with the estimate for what it covers. For a job you quoted earlier, use "Record spending" next to it in Saved quotes.</p>
           <div id="actuals"></div>
           <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
           <p class="hint" id="actualSum"></p>
@@ -142,8 +135,7 @@
       </section>
 
       <section>
-        <h2>materials &amp; misc.</h2>
-        <p class="hint">Whole-job amounts. They show on the quote as their own lines; markup on them, if ticked, goes in the chef service line.</p>
+        <h2>materials &amp; misc. <span class="info" tabindex="0" role="img" aria-label="One-off costs for the whole job, like rentals or containers. Each shows as its own line on the quote. If markup applies to them, it goes in the chef service line." data-tip="One-off costs for the whole job, like rentals or containers. Each shows as its own line on the quote. If markup applies to them, it goes in the chef service line.">i</span></h2>
         <div id="extras"></div>
         <button type="button" class="ghost" id="addExtra">+ Add a line</button>
       </section>
@@ -162,7 +154,7 @@
           <label class="check"><input type="checkbox" data-k="markupOn.extras"> materials &amp; misc.</label>
         </div>
         <p class="hint" id="markupHint"></p>
-        <label class="narrow-wide">Round the price on the quote
+        <label class="narrow-wide">Round the price on the quote <span class="info" tabindex="0" role="img" aria-label="Rounding up adds the difference to your markup. Rounding down takes it off." data-tip="Rounding up adds the difference to your markup. Rounding down takes it off.">i</span>
           <select data-k="round5">
             <option value="">No rounding</option>
             <option value="up">Up to the next $5</option>
@@ -170,7 +162,6 @@
             <option value="nearest">To the nearest $5</option>
           </select>
         </label>
-        <p class="hint">Rounding changes your markup by the difference: up adds to it, down takes from it.</p>
         <div class="checks" id="taxOn">
           <span>Tax applies to:</span>
           <label class="check"><input type="checkbox" data-k="taxOn.service"> service fee</label>
@@ -180,11 +171,10 @@
       </section>
 
       <section>
-        <h2>photos</h2>
-        <p class="hint">Photos appear on the client PDF: the first one is the cover, shown large under the title, and the rest make a small gallery after the menu. Once the Google Sheet is connected, they're saved to Google Drive with the quote. If a default cover is set in Settings, it's the cover unless you choose "Make cover" on one of this quote's photos; it shows greyed out when it isn't in use.</p>
+        <h2>photos <span class="info" tabindex="0" role="img" aria-label="The first photo is the cover, shown large under the title; the rest make a gallery after the menu. A default cover from Settings is used unless you pick Make cover on one of these. Photos save to Google Drive with the quote." data-tip="The first photo is the cover, shown large under the title; the rest make a gallery after the menu. A default cover from Settings is used unless you pick Make cover on one of these. Photos save to Google Drive with the quote.">i</span></h2>
         <div class="drop" id="drop" tabindex="0">
           <p>Drop food photos here, or <u>choose files</u></p>
-          <p class="hint">The first photo is the cover. JPG or PNG.</p>
+          <p class="hint">JPG or PNG</p>
           <input type="file" id="file" accept="image/*" multiple hidden>
         </div>
         <div class="thumbs" id="thumbs"></div>
@@ -238,8 +228,7 @@
 
 <dialog id="dlgSettings">
   <form method="dialog" class="dlg">
-    <h2>settings</h2>
-    <p class="hint" id="sharedHint">These are shared through the Google Sheet's Settings tab: changes here update the sheet, and changes made in the sheet show up here when the app opens. Only the connection details at the bottom stay in this browser.</p>
+    <h2>settings <span class="info" tabindex="0" role="img" aria-label="Saved to the Google Sheet&#x27;s Settings tab, so they&#x27;re the same on every device. Only the connection at the bottom stays in this browser." data-tip="Saved to the Google Sheet&#x27;s Settings tab, so they&#x27;re the same on every device. Only the connection at the bottom stays in this browser.">i</span></h2>
     <div class="row two">
       <label>Business name <input type="text" data-s="business"></label>
       <label>Tagline <input type="text" data-s="tagline"></label>
@@ -249,7 +238,7 @@
       <label>Instagram <input type="text" data-s="instagram"></label>
     </div>
     <label>Business address <textarea rows="2" data-s="address" placeholder="Street, city, state, ZIP (printed on invoices)"></textarea></label>
-    <h3>Images</h3>
+    <h3>Images <span class="info" tabindex="0" role="img" aria-label="Images show on quotes right away. They upload to Google Drive when you click Done or Save to the sheet now." data-tip="Images show on quotes right away. They upload to Google Drive when you click Done or Save to the sheet now.">i</span></h3>
     <label>Logo (optional; a cream or white PNG works best on olive. Leave empty for P-Chan)
       <input type="file" data-img-setting="logo" accept="image/*">
     </label>
@@ -266,7 +255,6 @@
       <button type="button" class="pill" id="btnSaveImages">Save to the sheet now</button>
       <span class="status" id="imgStatus"></span>
     </div>
-    <p class="hint">Images show on quotes as soon as you choose them. Settings and images are saved to the sheet (images to Google Drive) when you click Done, or with the button above.</p>
     <h3>New quote defaults</h3>
     <div class="row three">
       <label>Hourly rate <span class="unit"><b>$</b><input type="number" min="0" data-s="rate"></span></label>
@@ -289,10 +277,9 @@
     </label>
     <label>Note printed on every quote <textarea rows="3" data-s="changeNote"></textarea></label>
     <label>Payment instructions (printed on invoices) <textarea rows="2" data-s="payment"></textarea></label>
-    <h3>Google Sheet connection (this browser only)</h3>
+    <h3>Google Sheet connection <span class="info" tabindex="0" role="img" aria-label="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only." data-tip="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only.">i</span></h3>
     <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
     <label>Access key <input type="password" data-s="key"></label>
-    <p class="hint">Both come from the one-time Apps Script setup (see README). They are kept in this browser only.</p>
     <p class="status" id="settingsStatus"></p>
     <div class="dlg-actions">
       <button type="button" class="ghost" id="btnTest">Test connection</button>
@@ -325,8 +312,7 @@
 
 <dialog id="dlgDays">
   <form method="dialog" class="dlg">
-    <h2>days from past quotes</h2>
-    <p class="hint">Dishes come in with their grocery cost scaled to this quote's headcount. Hours come in unchanged.</p>
+    <h2>days from past quotes <span class="info" tabindex="0" role="img" aria-label="Grocery costs are scaled to this quote&#x27;s headcount. Hours come in as they were." data-tip="Grocery costs are scaled to this quote&#x27;s headcount. Hours come in as they were.">i</span></h2>
     <div id="pastDays" class="saved-list"></div>
     <div class="dlg-actions"><button class="pill" value="close">Close</button></div>
   </form>
@@ -359,7 +345,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261207x"></script>
-<script src="app.js?v=20261207x"></script>
+<script src="calc.js?v=20261207y"></script>
+<script src="app.js?v=20261207y"></script>
 </body>
 </html>
