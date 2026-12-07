@@ -2292,8 +2292,8 @@
       detail = `<div class="cal-day" id="calDay"><div class="cal-day-head"><h4>${esc(dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</h4><button type="button" class="mini" data-day-close>Close</button></div>
         ${evs.length ? '' : '<p class="hint">Nothing scheduled.</p>'}
         ${(() => { const pins = dayPins(jobsOn, subsOn); dayMapPins = pins; return pins.length ? '<div class="day-map" id="dayMap" role="img" aria-label="Map of the client addresses for this day"></div><p class="map-note" id="dayMapNote"></p>' : (evs.length ? '<p class="map-note">Add addresses to see them on a map: client address on the quote, or Address on the meal subscription.</p>' : ''); })()}
-        ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${st.cls}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small>${quoteAddr(s) ? `<small>${esc(quoteAddr(s))}</small>` : ''}</div><button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></div>`; }).join('')}` : ''}
-        ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw s4"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.address ? `<small>${esc(x.address)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div></div>`).join('')}` : ''}
+        ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${st.cls}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small>${quoteAddr(s) ? `<small>${esc(quoteAddr(s))}</small>` : ''}</div><span class="cd-acts">${dirLink(quoteAddr(s))}<button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></span></div>`; }).join('')}` : ''}
+        ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw s4"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.address ? `<small>${esc(x.address)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div><span class="cd-acts">${dirLink(x.address)}</span></div>`).join('')}` : ''}
       </div>`;
     }
     const range = week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
@@ -2327,6 +2327,10 @@
     subsOn.forEach((x) => { if (x.address) pins.push({ addr: x.address, name: x.name, sub: [x.time, x.type].filter(Boolean).join(' · '), cls: 's4' }); });
     return pins;
   }
+  // One tap to directions: Apple Maps on iPhone, iPad and Mac; Google Maps everywhere else.
+  const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+  const dirUrl = (addr) => (isApple ? 'https://maps.apple.com/?daddr=' : 'https://www.google.com/maps/dir/?api=1&destination=') + encodeURIComponent(addr);
+  const dirLink = (addr) => (addr ? `<a class="mini dir-link" href="${esc(dirUrl(addr))}" target="_blank" rel="noopener">Directions</a>` : '');
   const GEO_KEY = 'wk.geo.v1';
   let leafletP = null;
   function loadLeaflet() {
@@ -2368,7 +2372,10 @@
       const ll = await geocode(p.addr); if (!document.body.contains(el)) return;
       if (!ll) { if (p.cls !== 'home') missing.push(p.name); continue; }
       const icon = L.divIcon({ className: 'map-pin ' + p.cls, html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] });
-      L.marker(ll, { icon, title: p.name }).addTo(dayMap).bindPopup(`<b>${esc(p.name)}</b>${p.sub ? '<br>' + esc(p.sub) : ''}<br><small>${esc(p.addr)}</small>`);
+      // Tap a pin: straight to directions. Hover (on a computer) shows who it is.
+      const m = L.marker(ll, { icon, title: p.name, keyboard: true }).addTo(dayMap);
+      if (m.bindTooltip) m.bindTooltip(`<b>${esc(p.name)}</b>${p.sub ? '<br>' + esc(p.sub) : ''}<br><small>${esc(p.addr)}</small><br><small>Tap for directions</small>`, { direction: 'top', offset: [0, -8] });
+      m.on && m.on('click', () => window.open(dirUrl(p.addr), '_blank', 'noopener'));
       pts.push(ll);
     }
     if (pts.length === 1) dayMap.setView(pts[0], 13); else if (pts.length) dayMap.fitBounds(pts, { padding: [28, 28], maxZoom: 14 });
