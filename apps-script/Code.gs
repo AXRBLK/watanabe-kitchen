@@ -247,12 +247,18 @@ const ACTIONS = {
 
       // Line items: description, rate, quantity, total. The chef service shows an hourly rate that
       // already includes any markup, so the client never sees the markup itself.
+      // Without a breakdown (her choice on the quote), the whole job is one line.
+      const SERVICE = 'Chef service: menu planning, shopping, prep and cooking';
       const hours = n_(s.hours);
       const lines = [];
-      if (hours > 0) lines.push(['Chef service: menu planning, shopping, prep and cooking', Math.round((n_(s.service) / hours) * 100) / 100, hours, n_(s.service)]);
-      else lines.push(['Chef service: menu planning, shopping, prep and cooking', n_(s.service), 1, n_(s.service)]);
-      if (n_(s.groceries) > 0) lines.push(['Groceries, billed at cost', n_(s.groceries), 1, n_(s.groceries)]);
-      (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label), n_(x.amount), 1, n_(x.amount)]); });
+      if (req.breakdown === false) {
+        lines.push([SERVICE, n_(s.subtotal), 1, n_(s.subtotal)]);
+      } else {
+        if (hours > 0) lines.push([SERVICE, Math.round((n_(s.service) / hours) * 100) / 100, hours, n_(s.service)]);
+        else lines.push([SERVICE, n_(s.service), 1, n_(s.service)]);
+        if (n_(s.groceries) > 0) lines.push(['Groceries', n_(s.groceries), 1, n_(s.groceries)]);
+        (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label), n_(x.amount), 1, n_(x.amount)]); });
+      }
 
       const INK = '#2b2b2b', SOFT = '#6b6b6b', RULE = '#cfcfcf', FONT = 'Montserrat';
       const sh = ss.insertSheet(number, ss.getNumSheets());

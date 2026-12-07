@@ -1297,7 +1297,7 @@
       catch (err) { done(); refresh(); say(err.message, true); }
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
-      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log.` + (q.invoices.length ? ` This quote already has ${q.invoices.join(', ')}; this will create another.` : '');
+      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.` + (q.invoices.length ? ` This quote already has ${q.invoices.join(', ')}; this will create another.` : '');
       $('#invoiceStatus').textContent = '';
       const hasActual = lastCalc.actual.total > 0;
       $('#invGroceries').hidden = !hasActual;
@@ -1317,7 +1317,7 @@
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
       const billActual = lastCalc.actual.total > 0 && $('input[name="invG"]:checked').value === 'actual';
       const billed = billActual ? WKCalc.reprice(lastCalc, lastCalc.actual.total) : lastCalc;
-      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(billed), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, business: { name: settings.business, email: settings.email, payment: settings.payment } });
+      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(billed), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, breakdown: q.showBreakdown !== false, business: { name: settings.business, email: settings.email, payment: settings.payment } });
       const saved = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
       if (saved.invoices) setInvoices(saved.invoices); else q.invoices.push(r.number);
       done(); $('#dlgInvoice').close(); refresh();
