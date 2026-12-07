@@ -201,11 +201,13 @@ const ACTIONS = {
         [s.dates ? 'Service dates' : '', txt_(s.dates || '')],
         ['Bill to', ''],
         [txt_(client.name), ''],
+        [txt_(client.address || ''), ''],
         [txt_(client.email), ''],
         [txt_(q.title), ''],
         ['', ''],
         ['Description', 'Amount'],
       ];
+      const headRow = rows.length; // the Description / Amount header
       const firstLine = rows.length + 1;
       lines.forEach(function (l) { rows.push(l); });
       const lastLine = rows.length;
@@ -226,8 +228,8 @@ const ACTIONS = {
       sh.getRange(4, 2, 5, 1).setHorizontalAlignment('right');
       sh.getRange(5, 2, 2, 1).setNumberFormat('mmmm d, yyyy');
       sh.getRange(9, 1).setFontWeight('bold');
-      sh.getRange(14, 1, 1, 2).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
-      sh.getRange(14, 2, totalRow - 13, 1).setHorizontalAlignment('right');
+      sh.getRange(headRow, 1, 1, 2).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+      sh.getRange(headRow, 2, totalRow - headRow + 1, 1).setHorizontalAlignment('right');
       sh.getRange(firstLine, 2, totalRow - firstLine + 1, 1).setNumberFormat('$#,##0.00');
       sh.getRange(firstLine, 1, lastLine - firstLine + 1, 2).setBorder(null, null, true, null, null, true, '#b9b6a8', SpreadsheetApp.BorderStyle.SOLID);
       sh.getRange(totalRow, 1, 1, 2).setFontSize(14).setFontWeight('bold').setBorder(true, null, true, null, null, null, OLIVE, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);

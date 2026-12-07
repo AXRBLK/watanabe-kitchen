@@ -41,8 +41,9 @@
  *    is folded into the service fee, so groceries and materials & misc. are
  *    still shown to the client at cost.
  *  - Materials & misc. are whole-job amounts.
- *  - Round up (q.roundUp5): the price the quote leads with (q.headline) is
- *    raised to the next multiple of $5 and the difference is added to the
+ *  - Rounding (q.round5: 'up' | 'down' | 'nearest'; older quotes: roundUp5):
+ *    the price the quote leads with (q.headline) moves to a multiple of $5
+ *    and the difference is added to (or, rounding down, taken off) the
  *    markup. Per-unit prices are before tax; "total" is the amount due,
  *    including tax.
  *  - Tax is optional (default 0%) and applies only to the lines ticked.
@@ -216,9 +217,10 @@
       markup = cents(markup + extra); service = cents(labor + markup); subtotal = cents(service + groceries + extras);
       taxable = taxableOf(service); tax = cents((taxable * taxPct) / 100); total = cents(subtotal + tax);
     };
-    const up5 = (v) => Math.ceil(v / 5 - 1e-9) * 5;
+    const roundMode = ['up', 'down', 'nearest'].indexOf(q.round5) >= 0 ? q.round5 : (q.roundUp5 ? 'up' : '');
+    const up5 = (v) => (roundMode === 'down' ? Math.floor(v / 5 + 1e-9) : roundMode === 'nearest' ? Math.round(v / 5) : Math.ceil(v / 5 - 1e-9)) * 5;
     let roundedBeforeTax = false;
-    if (q.roundUp5 && units[head] > 0 && total > 0) {
+    if (roundMode && units[head] > 0 && total > 0 && up5(head === 'total' ? total : subtotal / units[head]) > 0) {
       if (head === 'total') {
         const target = up5(total);
         const r = on.service ? taxPct / 100 : 0;
@@ -226,7 +228,7 @@
         const totalFor = (e) => { const sv = cents(service + e); return cents(cents(sv + groceries + extras) + cents((taxableOf(sv) * taxPct) / 100)); };
         const e0 = cents((target - total) / (1 + r));
         let fit = null;
-        for (let k = -5; k <= 5 && fit === null; k++) { const e = cents(e0 + k / 100); if (e >= 0 && totalFor(e) === target) fit = e; }
+        for (let k = 0; k <= 10 && fit === null; k++) for (const sgn of [1, -1]) { const e = cents(e0 + (sgn * k) / 100); if (fit === null && totalFor(e) === target) fit = e; }
         if (fit !== null) addToMarkup(fit);
         else { addToMarkup(cents(up5(subtotal) - subtotal)); roundedBeforeTax = true; } // no exact fit: round the price before tax instead
       } else {
@@ -254,7 +256,7 @@
       people, mealsPerDay, seasonal, mode, built, daysPerWeek, weeks, serviceDays, servings,
       unserved: dayTotals.filter((d) => d.uses === 0).length,
       prepHours, cookHours, hours, rate, markupPct,
-      rounded: !!(q.roundUp5 && markupParts.rounding >= 0 && total > 0), roundedBeforeTax, headline: head,
+      roundMode, roundedBeforeTax, headline: head,
       groceries, labor, markup, markupParts, markupOn: { labor: !!mOn.labor, groceries: !!mOn.groceries, extras: !!mOn.extras }, service, extras, subtotal,
       taxPct, taxable: cents(taxable), tax, total,
       views: {

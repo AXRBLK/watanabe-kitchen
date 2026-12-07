@@ -37,6 +37,7 @@
           <label>Client name <input type="text" data-k="client.name" placeholder="P-Chan Blobbins"></label>
           <label>Client email <input type="email" data-k="client.email" placeholder="optional"></label>
         </div>
+        <label>Client address <textarea rows="2" data-k="client.address" placeholder="Street, city, state, ZIP (printed on the invoice)"></textarea></label>
         <label>What you're quoting <input type="text" data-k="title" placeholder="Postpartum meals, two weeks"></label>
         <div class="row two">
           <label>Quote date <input type="date" data-k="date"></label>
@@ -141,7 +142,15 @@
           <label class="check"><input type="checkbox" data-k="markupOn.extras"> materials &amp; misc.</label>
         </div>
         <p class="hint" id="markupHint"></p>
-        <label class="check"><input type="checkbox" data-k="roundUp5"> Round the price on the quote up to the nearest $5 (the difference is added to your markup)</label>
+        <label class="narrow-wide">Round the price on the quote
+          <select data-k="round5">
+            <option value="">No rounding</option>
+            <option value="up">Up to the next $5</option>
+            <option value="down">Down to the next $5</option>
+            <option value="nearest">To the nearest $5</option>
+          </select>
+        </label>
+        <p class="hint">Rounding changes your markup by the difference: up adds to it, down takes from it.</p>
         <div class="checks" id="taxOn">
           <span>Tax applies to:</span>
           <label class="check"><input type="checkbox" data-k="taxOn.service"> service fee</label>

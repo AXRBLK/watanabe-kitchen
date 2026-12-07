@@ -222,4 +222,24 @@ assert.strictEqual(r5.total, 930);
 r5 = calc({ people: 1, meals: ['Dinner'], rate: 50, days: [{ id: 'a', prep: 1, cook: 1, dishes: [] }], schedule: { mode: 'days', count: 1 }, roundUp5: true });
 assert.deepStrictEqual([r5.total, r5.markupParts.rounding], [100, 0]);
 
+// ---------- round down / to nearest ----------
+let rd = rq({ round5: 'down', headline: 'meal' }); // 38.72 -> 35 a meal, x24
+assert.deepStrictEqual([rd.views.meal, rd.subtotal, rd.markupParts.rounding], [35, 840, -89.2]);
+rd = rq({ round5: 'nearest', headline: 'meal' }); // 38.72 -> 40
+assert.strictEqual(rd.views.meal, 40);
+rd = rq({ round5: 'nearest', headline: 'person' }); // 309.73 -> 310
+assert.strictEqual(rd.views.person, 310);
+rd = rq({ round5: 'down', headline: 'total' }); // 929.20 -> 925
+assert.deepStrictEqual([rd.total, rd.markupParts.rounding], [925, -4.2]);
+rd = rq({ round5: 'nearest', headline: 'day' }); // 232.30 -> 230
+assert.strictEqual(rd.views.day, 230);
+for (const mode of ['down', 'nearest']) for (let t = 0; t <= 12; t += 0.5) {
+  const z = rq({ round5: mode, headline: 'total', taxPct: t, taxOn: { service: true } });
+  assert.ok(Math.round(z.total * 100) % 500 === 0 || (z.roundedBeforeTax && Math.round(z.subtotal * 100) % 500 === 0), mode + ' tax ' + t + ': ' + z.total);
+}
+// older quotes that saved roundUp5 still round up
+assert.strictEqual(rq({ roundUp5: true, headline: 'meal' }).views.meal, 40);
+// rounding a price under $5 down to $0 is skipped
+assert.strictEqual(calc({ people: 10, meals: ['Dinner'], rate: 10, days: [{ id: 'a', prep: 1, cook: 1, dishes: [] }], schedule: { mode: 'days', count: 1 }, round5: 'down', headline: 'meal' }).views.meal, 2);
+
 console.log('calc: all assertions passed');

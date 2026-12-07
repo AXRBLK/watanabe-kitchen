@@ -109,6 +109,7 @@ h3 { font-family: var(--sans); font-size: 12px; letter-spacing: 0.14em; text-tra
 .row.three { grid-template-columns: repeat(3, 1fr); }
 .row.four { grid-template-columns: repeat(4, 1fr); }
 .narrow { max-width: 240px; }
+.narrow-wide { max-width: 360px; }
 
 label { display: block; font-size: 18px; margin-bottom: 14px; }
 input, select, textarea {

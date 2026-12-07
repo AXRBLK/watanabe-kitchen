@@ -24,8 +24,8 @@ creates invoices there.
 - Markup applies to whichever lines she ticks (groceries by default; labor and
   materials & misc. optional). On the client PDF it's folded into the chef
   service line, so groceries and materials & misc. still read "at cost".
-- Optional: round the price the quote leads with up to the nearest $5; the
-  difference is added to the markup. Per-unit prices round before tax; the total
+- Optional: round the price the quote leads with up, down or to the nearest $5;
+  the difference is added to (or taken off) the markup. Per-unit prices round before tax; the total
   rounds the amount due (or the price before tax when tax makes an exact $5
   amount due impossible).
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
@@ -47,6 +47,11 @@ creates invoices there.
   Drive of the account that deployed the Apps Script.
 - Default cover and footer images are set in Settings and kept in this browser
   on this device. A quote with no photos uses the default cover.
+
+## Clients
+
+- Client name, email and address are entered under "who & when". The address
+  prints in the invoice's Bill to block.
 
 ## Dates
 

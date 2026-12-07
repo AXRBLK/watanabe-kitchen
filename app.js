@@ -55,7 +55,7 @@
   function blankQuote() {
     return {
       id: uid(), number: '', date: today(), start: '', end: '', endAuto: true,
-      client: { name: '', email: '' }, title: '', intro: '',
+      client: { name: '', email: '', address: '' }, title: '', intro: '',
       people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'],
       schedule: { mode: 'days', count: 1, weeks: 2, weekdays: [] },
       groups: [],
@@ -91,6 +91,8 @@
     }
     delete out.weeks;
     out.groups = Array.isArray(out.groups) ? out.groups : [];
+    if (saved && saved.roundUp5 && !saved.round5) out.round5 = 'up';
+    delete out.roundUp5;
     if (saved && !saved.markupOn) out.markupOn = { labor: true, groceries: false, extras: false }; // older quotes marked up labor only
     if (saved && saved.endAuto === undefined) out.endAuto = !saved.end; // an end date typed before this existed counts as her own
     if (saved && !Array.isArray(saved.meals)) {
@@ -582,7 +584,8 @@
   function renderMarkupHint(c) {
     const el = $('#markupHint');
     const own = cents2(c.markup - c.markupParts.rounding);
-    const roundNote = c.markupParts.rounding > 0 ? ` Rounding up to $5 adds another ${money(c.markupParts.rounding)}${c.roundedBeforeTax ? ' (the price before tax lands on $5; with tax on top the amount due can\'t land exactly)' : ''}.` : '';
+    const r = c.markupParts.rounding;
+    const roundNote = r ? ` Rounding ${r > 0 ? 'adds' : 'takes off'} ${money(Math.abs(r))}${r < 0 && Math.abs(r) > own ? ', more than the markup itself, so it comes out of your labor' : ''}${c.roundedBeforeTax ? ' (the price before tax lands on $5; with tax on top the amount due can\'t land exactly)' : ''}.` : '';
     if (!c.markupPct || !own) {
       el.textContent = (c.markupPct && !markupWhat(c) ? 'Tick at least one line for the markup to apply to.' : 'No markup on this quote.') + roundNote;
       return;
@@ -608,7 +611,7 @@
         <div><span>Service fee</span><b>${money(c.service)}</b></div>
         <div class="sub"><span>${c.hours} hrs × ${money(c.rate)}</span><span>${money(c.labor)}</span></div>
         <div class="sub"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>${money(cents2(c.markup - c.markupParts.rounding))}</span></div>
-        ${c.markupParts.rounding > 0 ? `<div class="sub"><span>Rounded up to $5${c.roundedBeforeTax ? ' (before tax)' : ''}</span><span>+${money(c.markupParts.rounding)}</span></div>` : ''}
+        ${c.markupParts.rounding ? `<div class="sub"><span>Rounded ${c.roundMode === 'nearest' ? 'to the nearest' : c.roundMode + ' to'} $5${c.roundedBeforeTax ? ' (before tax)' : ''}</span><span>${c.markupParts.rounding > 0 ? '+' : '−'}${money(Math.abs(c.markupParts.rounding))}</span></div>` : ''}
         <div><span>Groceries, at cost</span><b>${money(c.groceries)}</b></div>
         ${c.shopEstimate > 0 ? `<div class="sub"><span>Shopping list so far</span><span>${money(c.shopEstimate)}</span></div>` : ''}
         ${c.actual.total > 0 ? `<div class="sub"><span>Actually spent${c.actual.ratio ? ' (' + ranText(c.actual.ratio) + ')' : ''}</span><span>${money(c.actual.total)}</span></div>` : ''}
@@ -1181,7 +1184,7 @@
       q = migrate(r.quote);
       if (b.hasAttribute('data-copy')) {
         // Same menu, costs and photos; a fresh quote for a new client.
-        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '' }, invoices: [], actuals: [] });
+        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '', address: '' }, invoices: [], actuals: [] });
         q.shop.forEach((x) => (x.got = false));
       }
       $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
