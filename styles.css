@@ -952,3 +952,12 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .cal-ev.s1 { background: var(--s1); } .cal-ev.s2 { background: var(--s2); } .cal-ev.s3 { background: var(--s3); }
 .cal-ev:hover, .cal-ev:focus-visible { outline: 2px solid var(--cream); outline-offset: 1px; }
 @media (max-width: 700px) { .cal-cell { min-height: 54px; } .cal-ev { font-size: 0; height: 6px; padding: 0; } }
+
+/* Hours actually worked, per menu day */
+.actual-hours { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.ah-row { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 1fr; gap: 12px; align-items: end; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--cream) 12%, transparent); }
+.ah-name { display: flex; flex-direction: column; font-size: 15px; }
+.ah-name small { font-family: var(--sans); font-size: 11.5px; color: var(--cream-dim); margin-top: 2px; }
+.ah-row label { margin: 0; font-size: 13px; }
+.ah-row input { margin-top: 4px; }
+@media (max-width: 640px) { .ah-row { grid-template-columns: 1fr 1fr; } .ah-name { grid-column: 1 / -1; } }

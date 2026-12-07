@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261210q">
+<link rel="stylesheet" href="styles.css?v=20261210r">
 </head>
 <body>
 
@@ -144,7 +144,7 @@
 
       <section>
         <details class="fold" id="groceriesFold">
-          <summary><h2>groceries</h2><span class="fold-note" id="groceriesNote">Optional: a quick shopping list, and what you actually spent</span></summary>
+          <summary><h2>groceries &amp; prep</h2><span class="fold-note" id="groceriesNote">Optional: a quick shopping list, what you actually spent, and the hours you actually worked</span></summary>
           <div class="shop-top">
             <span class="field-label">Shopping list <span class="info" tabindex="0" role="img" aria-label="Just for you: the quote uses the grocery amounts on your menu days, not this list. It prints as a checklist on the chef prep sheet." data-tip="Just for you: the quote uses the grocery amounts on your menu days, not this list. It prints as a checklist on the chef prep sheet.">i</span></span>
             <div class="seg" role="group" aria-label="Shopping list mode" id="shopMode">
@@ -160,6 +160,9 @@
           <div id="actuals"></div>
           <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
           <p class="hint" id="actualSum"></p>
+          <h3>Hours you actually worked <span class="info" tabindex="0" role="img" aria-label="Total prep and cooking hours for the whole job, by menu day when there's more than one. Leave blank to use the estimate. Used for what you keep per hour, here and in Reports." data-tip="Total prep and cooking hours for the whole job, by menu day when there's more than one. Leave blank to use the estimate.&#10;&#10;Used for what you keep per hour, here and in Reports.">i</span></h3>
+          <div id="actualHours" class="actual-hours"></div>
+          <p class="hint" id="hoursSum"></p>
         </details>
       </section>
 
@@ -402,7 +405,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261210q"></script>
-<script src="app.js?v=20261210q"></script>
+<script src="calc.js?v=20261210r"></script>
+<script src="app.js?v=20261210r"></script>
 </body>
 </html>

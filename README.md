@@ -357,3 +357,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Quote photos download from Drive only once a quote is open (not on the home screen).
 - The receipt logo is small (about 15 KB) and fetched in the background before it's needed.
 - Reports, the quick quote and the prep sheet are only built when she opens them.
+- Groceries & prep (folded section): besides the shopping list and what she spent,
+  "Hours you actually worked" takes whole-job prep and cooking hours per menu day (one
+  row for all cooking days when there's a single menu). Blank fields use the estimate.
+  You keep then shows pay per hour on the hours she really worked, and Reports uses them.

@@ -159,6 +159,7 @@ const ACTIONS = {
         // For Reports
         // For the Reports calendar: when the job runs.
         start: ((dataOf_(r) || {}).start) || '', end: ((dataOf_(r) || {}).end) || '',
+        hoursActual: hoursActualOf_(dataOf_(r)),
         sched: (function (d) { const s = (d && d.schedule) || {}; return { mode: s.mode || 'days', weekdays: s.weekdays || [] }; })(dataOf_(r)), hours: Number(r[qc_('Hours')]) || 0, labor: Number(r[qc_('Labor')]) || 0,
         markup: Number(r[qc_('Markup $')]) || 0, service: Number(r[qc_('Service fee')]) || 0, groceries: Number(r[qc_('Groceries (estimate)')]) || 0,
         extrasSpent: extrasSpentOf_(r).spent, extrasSpentEst: extrasSpentOf_(r).est,
@@ -514,6 +515,22 @@ function extrasSpentOf_(r) {
     out.est += x ? Number(x.amount) || 0 : 0;
   });
   return out;
+}
+/* Hours she actually worked (whole job), from the quote's per-day entries; blank entries use the estimate. 0 when none were entered. */
+function hoursActualOf_(q) {
+  if (!q || !q.actualHours) return 0;
+  const ah = q.actualHours; let any = false, total = 0;
+  const sched = q.schedule || {}; const built = (q.days || []).length || 1;
+  const serve = sched.mode === 'weeks' ? (sched.weekdays || []).length * (Number(sched.weeks) || 1) : Number(sched.count) || 1;
+  (q.days || []).forEach(function (d, i) {
+    const uses = sched.mode === 'weeks' && d.weekday != null && built > 1 ? (Number(sched.weeks) || 1) : Math.floor(serve / built) + (i < serve % built ? 1 : 0);
+    const e = ah[d.id] || {};
+    const p = e.prep === '' || e.prep == null ? (Number(d.prep) || 0) * uses : Number(e.prep);
+    const c = e.cook === '' || e.cook == null ? (Number(d.cook) || 0) * uses : Number(e.cook);
+    if ((e.prep !== '' && e.prep != null) || (e.cook !== '' && e.cook != null)) any = true;
+    total += p + c;
+  });
+  return any ? Math.round(total * 100) / 100 : 0;
 }
 function spentOf_(r) {
   const col = Number(r[qc_('Groceries spent')]);
