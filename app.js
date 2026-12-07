@@ -102,6 +102,12 @@
       } else out.schedule = { mode: 'days', count: out.days.length, weeks: 2, weekdays: [] };
     }
     delete out.weeks;
+    // Fill in any schedule fields an older or hand-edited quote is missing.
+    out.schedule = Object.assign({ mode: 'days', count: out.days.length || 1, weeks: 2, weekdays: [] }, out.schedule || {});
+    if (!Array.isArray(out.schedule.weekdays)) out.schedule.weekdays = [];
+    out.meals = Array.isArray(out.meals) ? out.meals : ['Breakfast', 'Lunch', 'Dinner'];
+    out.extras = Array.isArray(out.extras) ? out.extras : [];
+    out.client = Object.assign({ name: '', email: '', address: '' }, out.client || {});
     out.groups = Array.isArray(out.groups) ? out.groups : [];
     if (saved && saved.roundUp5 && !saved.round5) out.round5 = 'up';
     delete out.roundUp5;
@@ -146,6 +152,7 @@
     renderSchedule(); renderMeals(); renderGroups(); renderDays(); renderActuals();
     $('#groceriesFold').open = !!((q.shopText || '').trim() || q.actuals.length); // open it when there's something in it
     renderExtras(); renderThumbs(); refresh();
+    $('#spendBanner').hidden = true; shopMode = 'write'; renderShopCheck();
   }
 
   /* ---------- shopping list and actual spend ---------- */
@@ -393,8 +400,9 @@
         ${seasonal ? seasonalBody(d) : `
         <div class="dish dish-cols" aria-hidden="true"><span></span><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions</span><span>Groceries</span><span></span></div>
         ${dishGroups(d).map((g) => `
-        <div class="meal-head" data-drop-meal="${esc(g.meal)}"><span>${esc(g.meal || 'No meal chosen')}</span>${g.dishes.length ? '' : '<span class="empty">Nothing yet. Drag a dish here or add one.</span>'}<button type="button" class="mini" data-add-dish data-meal="${esc(g.meal)}">+ Dish</button></div>
-        ${g.dishes.map(dishRow).join('')}`).join('')}`}
+        <div class="meal-head" data-drop-meal="${esc(g.meal)}"><span>${esc(g.meal || 'No meal chosen')}</span>${g.dishes.length ? '' : '<span class="empty">Nothing yet. Drag a dish here or add one.</span>'}</div>
+        ${g.dishes.map(dishRow).join('')}
+        <div class="meal-add"><button type="button" class="add-dish" data-add-dish data-meal="${esc(g.meal)}">+ Dish${g.meal ? ' for ' + esc(g.meal) : ''}</button></div>`).join('')}`}
         <div class="day-foot">
           <span class="labor-label">Labor estimate <small>for this cooking day</small></span>
           <label>Prep <span class="unit"><input type="number" min="0" step="0.25" data-df="prep" value="${d.prep || ''}"><i>hrs</i></span></label>
@@ -634,6 +642,7 @@
       <p class="take">You keep <b>${money(c.service)}</b> for ${c.hours} hours, which is <b>${money(c.effectiveHourly)}</b> an hour.</p>
       <div class="actions">
         <button type="button" class="pill" id="btnPdf">Export PDF</button>
+        <button type="button" class="ghost" id="btnPrep">Chef prep sheet</button>
         <button type="button" class="ghost" id="btnSave" ${connected ? '' : 'disabled'}>Save to Google Sheet</button>
         <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
       </div>
@@ -759,6 +768,62 @@
     if (sy === ey && sm === em) return `${start} – ${Number(e.split('-')[2])}, ${ey}`;
     if (sy === ey) return `${start} – ${longDate(e)}`;
     return `${longDate(s)} – ${longDate(e)}`;
+  }
+
+  /* ---------- chef prep sheet ---------- */
+  const shopLines = () => (q.shopText || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const normLine = (l) => l.trim().toLowerCase();
+  const isTicked = (l) => (q.shopTicked || []).indexOf(normLine(l)) >= 0;
+  function renderPrep(c) {
+    const range = dateRange(c);
+    const meta = [q.client.name, q.number, range].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
+    const schedule = c.mode === 'weeks' ? `${q.days.map((d) => WEEKDAY_SHORT[d.weekday]).filter(Boolean).join(', ')} × ${plural(c.weeks, 'week')}` : (c.built > 1 ? `${plural(c.built, 'menu')} rotating` : '');
+    const diet = c.diet.groups.length
+      ? c.diet.groups.map((g) => `<div class="alert"><b>${g.count}</b><span>${esc(g.name)}</span></div>`).join('') + (c.diet.open ? `<div><b>${c.diet.open}</b><span>no restrictions</span></div>` : '')
+      : '<div class="none">No dietary restrictions</div>';
+    const groupNames = (ids) => namedGroups().filter((g) => (ids || []).indexOf(g.id) >= 0).map((g) => g.name.trim()).join(', ');
+    const days = q.days.map((d, i) => {
+      const t = c.dayTotals[i] || {}; if (!t.uses) return '';
+      const head = `<h2>${esc(dayName(d, i))}<small>${t.uses > 1 ? `served ${t.uses}× · ` : ''}prep ${hrs(t.prep)} · cooking ${hrs(t.cook)} · groceries ${money(t.groceries)}</small></h2>`;
+      let body;
+      if (c.seasonal) {
+        const s = seas(d); const portions = Number(s.portions) || c.people;
+        body = `${s.note ? `<p class="p-note">${esc(s.note)}</p>` : ''}<table class="p-table"><thead><tr><th>Meal</th><th style="text-align:right">Portions</th>${c.diet.groups.map((g) => `<th style="text-align:right">${esc(g.name)}</th>`).join('')}</tr></thead><tbody>${q.meals.map((m) => `<tr><td class="meal">${esc(m)}</td><td class="num">${portions}</td>${c.diet.groups.map((g) => `<td class="num">${s.safe && s.safe[g.id] !== undefined && s.safe[g.id] !== '' ? Number(s.safe[g.id]) : g.count}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      } else {
+        const rows = orderedDishes(d).filter((x) => (x.name || '').trim());
+        let lastMeal = null;
+        body = rows.length ? `<table class="p-table"><colgroup><col class="c-meal"><col class="c-dish"><col class="c-size"><col class="c-num"><col class="c-safe"><col class="c-gro"></colgroup><thead><tr><th>Meal</th><th>Dish</th><th>Portion size</th><th style="text-align:right">Portions</th><th>Safe for</th><th style="text-align:right">Groceries</th></tr></thead><tbody>${rows.map((x) => {
+          const meal = mealInList(x.meal) || '—'; const show = meal !== lastMeal; lastMeal = meal;
+          return `<tr><td class="meal">${show ? esc(meal) : ''}</td><td>${esc(x.name)}${x.desc ? `<br><span class="muted">${esc(x.desc)}</span>` : ''}</td><td>${esc(x.size || '')}</td><td class="num">${Number(x.portions) || c.people}</td><td>${esc(groupNames(x.safe))}</td><td class="muted" style="text-align:right">${Number(x.groceries) ? money(Number(x.groceries)) : ''}</td></tr>`;
+        }).join('')}</tbody></table>` : '<p class="p-note">No dishes named for this day yet.</p>';
+      }
+      const warn = t.coverage && t.coverage.issues.length ? `<p class="p-warn">Check: ${t.coverage.issues.map(esc).join(' · ')}</p>` : '';
+      return `<section class="p-sec">${head}${body}${warn}</section>`;
+    }).join('');
+    const lines = shopLines();
+    const list = lines.length
+      ? lines.map((l) => `<li class="${isTicked(l) ? 'done' : ''}"><span class="box">${isTicked(l) ? '✓' : ''}</span><span>${esc(l)}</span></li>`).join('')
+      : Array.from({ length: 16 }, () => '<li class="blank"><span class="box"></span><span></span></li>').join('');
+    $('#prep').innerHTML = `
+    <table class="doc-frame">
+      <thead><tr><td><div class="pad"></div></td></tr></thead>
+      <tfoot><tr><td><div class="pad"></div></td></tr></tfoot>
+      <tbody><tr><td>
+        <div class="p-head">
+          <div><p class="p-kicker">Chef prep sheet · for the kitchen, not the client</p><h1>${esc(q.title || 'Untitled job')}</h1>${meta ? `<p class="p-meta">${meta}</p>` : ''}</div>
+          <img src="${esc(logoSrc())}" alt="" onerror="this.remove()">
+        </div>
+        <div class="p-stats">
+          <div><b>${c.people}</b><span>guests</span></div>
+          <div><b>${c.mealsPerDay}</b><span>meals a day</span><small>${esc(q.meals.join(', '))}</small></div>
+          <div><b>${c.serviceDays}</b><span>cooking days</span>${schedule ? `<small>${esc(schedule)}</small>` : ''}</div>
+          <div><b>${c.servings}</b><span>meals in all</span></div>
+        </div>
+        <div class="p-diet">${diet}</div>
+        ${days}
+        <section class="p-sec"><h2>Grocery list<small>${lines.length ? plural(lines.length, 'item') + ' · ' : ''}estimated ${money(c.groceries)} for the job</small></h2><ul class="p-check">${list}</ul></section>
+      </td></tr></tbody>
+    </table>`;
   }
 
   function renderBrand() {
@@ -1094,7 +1159,52 @@
     });
   }
   wireRows('#actuals', 'actuals', 'actual', renderActuals);
-  $('#actualsSaved').onclick = () => $('#btnSaved').click();
+  /* Shopping list: write it as text, or tick it off line by line while shopping. */
+  let shopMode = 'write';
+  function renderShopCheck() {
+    $$('#shopMode [data-shop-mode]').forEach((b) => { const on = b.dataset.shopMode === shopMode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const lines = shopLines();
+    $('[data-k="shopText"]').hidden = shopMode === 'check';
+    $('#shopCheck').hidden = shopMode !== 'check';
+    const ticked = lines.filter(isTicked).length;
+    $('#shopCount').textContent = lines.length ? `${ticked} of ${lines.length} bought` : '';
+    if (shopMode === 'check') {
+      $('#shopCheck').innerHTML = lines.length
+        ? lines.map((l, i) => `<label class="${isTicked(l) ? 'done' : ''}"><input type="checkbox" data-line="${i}"${isTicked(l) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')
+        : '<p class="empty">Nothing on the list yet. Switch to Write to add items.</p>';
+    }
+  }
+  $$('#shopMode [data-shop-mode]').forEach((b) => (b.onclick = () => { shopMode = b.dataset.shopMode; renderShopCheck(); }));
+  $('#shopCheck').addEventListener('change', (e) => {
+    const l = shopLines()[Number(e.target.dataset.line)]; if (l == null) return;
+    const set = new Set(q.shopTicked || []); const k = normLine(l);
+    if (e.target.checked) set.add(k); else set.delete(k);
+    q.shopTicked = Array.from(set); renderShopCheck(); saveDraft();
+  });
+  $('[data-k="shopText"]').addEventListener('input', () => renderShopCheck());
+
+  /* Recording spending on an earlier job: pick the quote, land on the spending section, save. */
+  let afterOpen = '';
+  $('#actualsSaved').onclick = () => {
+    afterOpen = 'spend';
+    $('#savedTitle').textContent = 'record spending';
+    $('#savedHint').hidden = false;
+    $('#savedHint').textContent = 'Pick the job you shopped for. It opens with the spending section ready for you.';
+    $('#btnSaved').click();
+  };
+  $('#dlgSaved').addEventListener('close', () => {
+    $('#savedTitle').textContent = 'saved quotes'; $('#savedHint').hidden = true;
+    setTimeout(() => { afterOpen = ''; }, 0);
+  });
+  function startSpending() {
+    $('#groceriesFold').open = true;
+    if (!q.actuals.some((a) => !a.amount)) q.actuals.push({ id: uid(), amount: 0, covers: 'job', note: '' });
+    renderActuals(); refresh();
+    const b = $('#spendBanner'); b.hidden = false;
+    b.textContent = `Recording spending for ${[q.number, q.client.name].filter(Boolean).join(' · ') || 'this quote'}. Enter what you spent, then click "Save to Google Sheet" in the summary.`;
+    const last = $$('#actuals .actual').pop();
+    if (last) { last.scrollIntoView({ block: 'center' }); $('[data-f="amount"]', last).focus(); }
+  }
   $('#addActual').onclick = () => {
     const a = { id: uid(), amount: 0, covers: 'job', note: '' }; q.actuals.push(a);
     renderActuals(); refresh(); $(`[data-actual="${a.id}"] [data-f="amount"]`).focus();
@@ -1147,14 +1257,23 @@
     const tile = e.target.closest('[data-headline]');
     if (tile) { q.headline = tile.dataset.headline; $('[data-k="headline"]').value = q.headline; return refresh(); }
     const id = e.target.id;
-    if (id === 'btnPdf') {
+    if (id === 'btnPrep') {
+      renderPrep(lastCalc);
+      const old = document.title;
+      document.title = ['Prep sheet', q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');
+      document.documentElement.classList.add('print-prep'); document.body.classList.add('print-prep');
+      const restore = () => { document.documentElement.classList.remove('print-prep'); document.body.classList.remove('print-prep'); document.title = old; window.removeEventListener('afterprint', restore); };
+      window.addEventListener('afterprint', restore);
+      window.print();
+      setTimeout(restore, 1000); // browsers that don't fire afterprint
+    } else if (id === 'btnPdf') {
       const old = document.title;
       document.title = [settings.business, q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');
       window.print();
       document.title = old;
     } else if (id === 'btnSave') {
       e.target.disabled = true; busy('Saving to the Google Sheet…');
-      try { const r = await saveToSheet(); done(); refresh(); say(`Saved as ${esc(r.number)}. <a href="${esc(r.sheetUrl)}" target="_blank" rel="noopener">Open the sheet</a>`, false, true); }
+      try { const r = await saveToSheet(); done(); refresh(); if (!$('#spendBanner').hidden) $('#spendBanner').textContent = `Saved to ${r.number}. Spending is recorded in the sheet.`; say(`Saved as ${esc(r.number)}. <a href="${esc(r.sheetUrl)}" target="_blank" rel="noopener">Open the sheet</a>`, false, true); }
       catch (err) { done(); refresh(); say(err.message, true); }
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
@@ -1217,7 +1336,9 @@
         Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '', address: '' }, invoices: [], invoiceInfo: [], actuals: [] });
         q.shop.forEach((x) => (x.got = false));
       }
+      const spend = afterOpen === 'spend' && !copying;
       done(); $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
+      if (spend) startSpending();
     } catch (err) {
       done(); $$('#savedList .rowbtn').forEach((x) => x.classList.remove('loading')); $$('#savedList .opening').forEach((x) => x.remove());
       $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`);

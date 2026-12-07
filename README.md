@@ -50,6 +50,23 @@ creates invoices there.
   buttons in place. "By store" regroups the same items for the shop. Items on a
   menu day count once for every time that day is served.
 
+## Chef prep sheet
+
+"Chef prep sheet" (under the quote summary) prints a separate, printer-friendly
+PDF for the kitchen, never shown to the client: big numbers for guests, meals a
+day, cooking days and meals in all; dietary groups with counts; each menu day's
+dishes with portion size, portion count, who it's safe for and grocery cost,
+plus prep and cooking hours; and the shopping list as tick boxes (items already
+ticked in the app print crossed off; with no list, blank lines to write on).
+
+## Shopping and spending
+
+- The shopping list has Write and Check off modes. Check off shows each line
+  with a tick box for use while shopping; ticks are saved with the quote.
+- To record spending on an earlier job: Groceries → "Record spending on a saved
+  quote" → pick the job. It opens with a spending line ready; enter the amount
+  (and what it covers), then click "Save to Google Sheet".
+
 ## Shared settings (Settings tab)
 
 Business details, defaults and images are kept in the sheet's **Settings** tab

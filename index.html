@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206k">
+<link rel="stylesheet" href="styles.css?v=20261206o">
 </head>
 <body>
 
@@ -106,8 +106,19 @@
         <details class="fold" id="groceriesFold">
           <summary><h2>groceries</h2><span class="fold-note" id="groceriesNote">Optional: a quick shopping list, and what you actually spent</span></summary>
           <p class="hint">The price uses the grocery amounts on your menu days. This section is just for you: jot down the shop, and record what you spent once you've bought it.</p>
-          <label>Shopping list <textarea rows="8" data-k="shopText" class="shoplist" placeholder="One item per line, e.g.&#10;3 lb beef short ribs&#10;2 daikon&#10;white miso&#10;kabocha"></textarea></label>
+          <div class="shop-top">
+            <span class="field-label">Shopping list</span>
+            <div class="seg" role="group" aria-label="Shopping list mode" id="shopMode">
+              <button type="button" data-shop-mode="write">Write</button>
+              <button type="button" data-shop-mode="check">Check off</button>
+            </div>
+            <span class="hint" id="shopCount"></span>
+          </div>
+          <textarea rows="8" data-k="shopText" class="shoplist" aria-label="Shopping list" placeholder="One item per line, e.g.&#10;3 lb beef short ribs&#10;2 daikon&#10;white miso&#10;kabocha"></textarea>
+          <div id="shopCheck" class="checklist" hidden></div>
+          <p class="hint">The list prints as tick boxes on the chef prep sheet (button under the quote summary).</p>
           <h3>What you actually spent</h3>
+          <p class="spend-banner" id="spendBanner" hidden></p>
           <p class="hint">Fill this in after shopping: one total for the job, or an amount for a particular week or menu day. Each is compared with the estimate for what it covers. For a job you quoted earlier, open it from Saved quotes, add what you spent, and save it again.</p>
           <div id="actuals"></div>
           <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
@@ -202,6 +213,9 @@
 <!-- The printable document. On screen it sits inside the Preview tab; in print it is the only thing shown. -->
 <div id="doc" class="doc"></div>
 
+<!-- The chef's prep sheet: printed on its own, never shown to the client. -->
+<div id="prep" class="prep"></div>
+
 <div class="busy-pill" id="busy" role="status" aria-live="polite" hidden><span class="busy-ico" aria-hidden="true"></span><span id="busyText"></span></div>
 
 <dialog id="dlgSettings">
@@ -269,7 +283,8 @@
 
 <dialog id="dlgSaved">
   <form method="dialog" class="dlg">
-    <h2>saved quotes</h2>
+    <h2 id="savedTitle">saved quotes</h2>
+    <p class="hint" id="savedHint" hidden></p>
     <div id="savedList" class="saved-list"></div>
     <div class="dlg-actions"><button class="pill" value="close">Close</button></div>
   </form>
@@ -305,7 +320,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261206k"></script>
-<script src="app.js?v=20261206k"></script>
+<script src="calc.js?v=20261206o"></script>
+<script src="app.js?v=20261206o"></script>
 </body>
 </html>
