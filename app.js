@@ -2232,6 +2232,7 @@
     const form = (s) => {
       const diets = dietsOf(s); const extra = diets.filter((d) => dietPresets().map((p) => p.toLowerCase()).indexOf(d.toLowerCase()) < 0);
       return `<div class="sub-form" data-sub-form="${esc(s.id || 'new')}">
+      <div class="sub-form-head"><span>${s.id ? 'Editing ' + esc(s.name || 'meal subscription') : 'New meal subscription'}</span><div class="sub-acts"><button type="button" class="pill sm" data-sub-save>Save</button><button type="button" class="mini" data-sub-cancel>Cancel</button>${s.id ? '<button type="button" class="mini danger" data-sub-del>Remove</button>' : ''}</div></div>
       <div class="row two"><label>Name <input type="text" data-sf="name" value="${esc(s.name || '')}" placeholder="e.g. The Tanakas"></label>
       <div class="sub-type-pick"><span class="lbl">Type</span><input type="hidden" data-sf="type" value="${esc(s.type || '')}"><div class="seg sm type-seg" role="radiogroup" aria-label="Type">${[''].concat(types, s.type && types.indexOf(s.type) < 0 ? [s.type] : []).map((t) => `<button type="button" role="radio" data-stype="${esc(t)}" aria-checked="${(s.type || '') === t}" class="${(s.type || '') === t ? 'on' : ''}">${t ? `<i class="sw ${typeCls(t)}"></i>` : ''}${esc(t || 'No type')}</button>`).join('')}</div>${types.length ? '' : '<small class="dim">Add types with “Edit meal subscription types”.</small>'}</div></div>
       <div class="sub-days"><span>Dietary needs</span>${chips(dietPresets().concat(extra), diets, 'data-sdiet')}</div>
