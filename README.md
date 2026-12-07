@@ -289,3 +289,18 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   the difference and her note. Quote # links to the quote's row. The rows for a quote
   are replaced each time it's saved. Older sheets get the new columns added
   automatically, just before the hidden data column.
+
+## Saved quotes and reports
+
+- Saved quotes are listed newest quote date first. Paid quotes (every invoice marked
+  Paid in the Invoices log) and closed quotes are hidden; "Show paid & closed" brings
+  them back. The totals underneath: Quoted (open quotes with no invoice yet), Unpaid
+  (invoices not marked Paid) and Paid.
+- Close a saved quote with the Closed switch in the quote panel, under Create invoice.
+  It asks for an optional reason. The Quotes tab gets Closed and Close reason columns.
+- Reports (third tab in the top bar) reads every saved quote from the sheet. Jobs are
+  grouped by service start date (quote date if there's no start). It shows Quoted /
+  Unpaid / Paid, take-home (labor + markup; with actuals it also counts grocery
+  savings or overruns), hours and pay per hour, money by month, where the money goes,
+  per-hour by job against her rate, groceries estimate vs spent, and a jobs table.
+  Closed quotes are left out of the money and listed underneath.

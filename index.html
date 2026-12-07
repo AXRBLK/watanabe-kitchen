@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261208f">
+<link rel="stylesheet" href="styles.css?v=20261208i">
 </head>
 <body>
 
@@ -21,6 +21,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab on" data-view="build" role="tab">Build</button>
       <button class="tab" data-view="preview" role="tab">Preview</button>
+      <button class="tab" data-view="reports" role="tab">Reports</button>
     </nav>
     <div class="top-actions">
       <button class="link" id="btnNew">New quote</button>
@@ -211,6 +212,21 @@
     <aside class="summary" id="summary" aria-live="polite"></aside>
   </main>
 
+  <section class="reports" id="reportView" hidden>
+    <div class="rep-head">
+      <h2>reports <span class="info" tabindex="0" role="img" aria-label="Built from the Google Sheet. Jobs are grouped by service start date (quote date if there's no start). Closed quotes are left out of the money and counted separately. Take-home is your labor plus markup, plus any grocery savings once spending is recorded." data-tip="Built from the Google Sheet. Jobs are grouped by service start date (quote date if there's no start).&#10;&#10;Closed quotes are left out of the money and counted separately.&#10;&#10;Take-home is your labor plus markup, plus any grocery savings once spending is recorded.">i</span></h2>
+      <div class="rep-controls">
+        <div class="seg" role="group" aria-label="Period" id="repPeriod">
+          <button type="button" data-period="12">Last 12 months</button>
+          <button type="button" data-period="year">This year</button>
+          <button type="button" data-period="all">All time</button>
+        </div>
+        <button type="button" class="mini" id="repRefresh">Refresh</button>
+      </div>
+    </div>
+    <div id="repBody"></div>
+  </section>
+
   <div class="preview-wrap" id="previewView" hidden>
     <p class="hint center">This is what the PDF will look like. Use Export PDF, then choose "Save as PDF".</p>
   </div>
@@ -351,7 +367,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261208f"></script>
-<script src="app.js?v=20261208f"></script>
+<script src="calc.js?v=20261208i"></script>
+<script src="app.js?v=20261208i"></script>
 </body>
 </html>

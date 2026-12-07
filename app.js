@@ -1505,9 +1505,12 @@
 
   $$('.tab').forEach((t) => (t.onclick = () => {
     $$('.tab').forEach((x) => x.classList.toggle('on', x === t));
-    const prev = t.dataset.view === 'preview';
+    const prev = t.dataset.view === 'preview'; const rep = t.dataset.view === 'reports';
     document.body.classList.toggle('preview', prev);
+    document.body.classList.toggle('reporting', rep);
     $('#previewView').hidden = !prev;
+    $('#reportView').hidden = !rep;
+    if (rep) showReports();
     window.scrollTo(0, 0);
   }));
 
@@ -1609,6 +1612,164 @@
     if (settings.url && isDirty() ? !(await okToLeave('start a new quote')) : !confirm('Start a new quote? This clears the form.')) return;
     q = blankQuote(); fillForm(); markSaved();
   };
+
+  /* ---------- reports: revenue, costs and hours across saved quotes, estimated and actual ---------- */
+  let repPeriod = '12';
+  const monthKey = (s) => String(s.start || s.date || '').slice(0, 7);
+  const monthLabel = (k) => { const [y, m] = k.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short' }) + (m === 1 ? ' ’' + String(y).slice(2) : ''); };
+  const addMonth = (k, n) => { const [y, m] = k.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const kMoney = (n) => (Math.abs(n) >= 1000 ? '$' + (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : '$' + Math.round(n));
+  /* One job's numbers, estimated and (where she has recorded them) actual. */
+  function jobFigures(s) {
+    const invs = s.invoices || [];
+    const invoiced = invs.reduce((t, i) => t + i.total, 0);
+    const paid = invs.filter(isPaidInv).reduce((t, i) => t + i.total, 0);
+    const invNet = invs.reduce((t, i) => t + i.total - (i.tax || 0), 0);
+    const spent = s.spent > 0 ? s.spent : 0;
+    const estKeep = s.service; // labor + markup
+    // Actual: what was billed (or the quote, if not invoiced yet), less what groceries and materials really cost.
+    const billedNet = invs.length ? invNet : s.total - s.tax;
+    const actualKeep = spent ? billedNet - spent - s.extras : null;
+    return { invoiced, paid, spent, estKeep, actualKeep, revenue: s.total - s.tax, estRate: s.hours ? estKeep / s.hours : 0, actualRate: s.hours && actualKeep != null ? actualKeep / s.hours : null };
+  }
+  async function showReports() {
+    $$('#repPeriod [data-period]').forEach((b) => b.classList.toggle('on', b.dataset.period === repPeriod));
+    if (!settings.url) { $('#repBody').innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see reports.</p>'; return; }
+    if (!savedQuotes) {
+      $('#repBody').innerHTML = LOADER('Loading quotes from the sheet…');
+      try { await loadSaved(); } catch (err) { $('#repBody').innerHTML = `<p class="status err">${esc(err.message)}</p>`; return; }
+    }
+    renderReports();
+  }
+  $('#repPeriod').addEventListener('click', (e) => { const b = e.target.closest('[data-period]'); if (b) { repPeriod = b.dataset.period; showReports(); } });
+  $('#repRefresh').onclick = () => { savedQuotes = null; showReports(); };
+  function renderReports() {
+    const now = today().slice(0, 7);
+    const from = repPeriod === '12' ? addMonth(now, -11) : repPeriod === 'year' ? now.slice(0, 4) + '-01' : '';
+    const inPeriod = (s) => { const k = monthKey(s); return k && (!from || k >= from) && (repPeriod !== '12' || k <= addMonth(now, 12)); };
+    const all = (savedQuotes || []).filter(inPeriod);
+    const closed = all.filter((s) => s.closed);
+    const jobs = all.filter((s) => !s.closed).map((s) => Object.assign({ f: jobFigures(s) }, s));
+    if (!all.length) { $('#repBody').innerHTML = '<p class="hint">No saved quotes in this period yet.</p>'; return; }
+    if (all.every((s) => s.service === undefined)) { $('#repBody').innerHTML = '<p class="hint warn">The sheet\'s script is out of date, so it doesn\'t send the numbers reports need. Redeploy Code.gs (see README), then press Refresh.</p>'; return; }
+    const sum = (arr, fn) => arr.reduce((t, x) => t + (fn(x) || 0), 0);
+    const pipe = pipeline(jobs);
+    const hours = sum(jobs, (j) => j.hours);
+    const estKeep = sum(jobs, (j) => j.f.estKeep);
+    const withActual = jobs.filter((j) => j.f.actualKeep != null);
+    const actKeepAll = sum(jobs, (j) => (j.f.actualKeep != null ? j.f.actualKeep : j.f.estKeep));
+    const grocEst = sum(withActual, (j) => j.groceries), grocAct = sum(withActual, (j) => j.f.spent);
+    const tiles = [
+      ['Quoted', money(pipe.quoted), plural(pipe.nQuoted, 'open quote')],
+      ['Unpaid', money(pipe.unpaid), plural(pipe.nUnpaid, 'invoice')],
+      ['Paid', money(pipe.paid), plural(pipe.nPaid, 'invoice'), 'good'],
+      ['Take-home (estimate)', money(estKeep), 'labor + markup'],
+      ['Take-home (with actuals)', money(actKeepAll), withActual.length ? `${withActual.length} of ${plural(jobs.length, 'job')} with spending` : 'no spending recorded yet'],
+      ['Hours', String(+hours.toFixed(1)), plural(jobs.length, 'job')],
+      ['Per hour (estimate)', hours ? money(estKeep / hours) : '—', 'take-home ÷ hours'],
+      ['Per hour (with actuals)', hours ? money(actKeepAll / hours) : '—', 'uses spending where recorded'],
+      ['Groceries vs estimate', withActual.length ? (grocAct <= grocEst ? '−' : '+') + money(Math.abs(grocAct - grocEst)) : '—', withActual.length ? `${money(grocAct)} spent of ${money(grocEst)}` : 'record spending to compare', withActual.length ? (grocAct <= grocEst ? 'good' : 'warn') : ''],
+    ];
+    const tileHtml = `<div class="rep-tiles">${tiles.map(([k, v, sub, tone]) => `<div class="rep-tile${tone ? ' ' + tone : ''}"><span>${esc(k)}</span><b>${esc(v)}</b><small>${esc(sub)}</small></div>`).join('')}</div>`;
+
+    // 1. Money by month: paid, invoiced but unpaid, quoted (not invoiced).
+    const keys = jobs.map(monthKey).sort();
+    let first = from || keys[0] || now, last = repPeriod === '12' ? now : (keys[keys.length - 1] || now);
+    if (keys.length && keys[keys.length - 1] > last) last = keys[keys.length - 1];
+    if (keys.length && keys[0] < first) first = keys[0];
+    const months = []; for (let k = first; k <= last && months.length < 60; k = addMonth(k, 1)) months.push(k);
+    const byMonth = months.map((k) => {
+      const js = jobs.filter((j) => monthKey(j) === k);
+      const paid = sum(js, (j) => j.f.paid), unpaid = sum(js, (j) => j.f.invoiced - j.f.paid), quoted = sum(js.filter((j) => !(j.invoices || []).length), (j) => j.total);
+      return { k, segs: [['Paid', paid, 's1'], ['Unpaid', unpaid, 's2'], ['Quoted', quoted, 's3']], n: js.length };
+    });
+    const monthChart = stackedColumns(byMonth, 'Money by month');
+
+    // 2. Where each dollar goes (estimates).
+    const mix = [['Your labor', sum(jobs, (j) => j.labor), 's1'], ['Markup', sum(jobs, (j) => j.markup), 's2'], ['Groceries (estimate)', sum(jobs, (j) => j.groceries), 's3'], ['Materials & misc.', sum(jobs, (j) => j.extras), 's4']];
+    const mixChart = splitBar(mix);
+
+    // 3. Groceries: estimate vs spent, per job with spending.
+    const grocChart = withActual.length ? pairedBars(withActual.map((j) => ({ label: `${j.number} · ${j.client || 'No client'}`, a: j.groceries, b: j.f.spent }))) : '<p class="hint">Once you record what you spent on a job, it shows here next to the estimate.</p>';
+
+    // 4. Per hour: estimate vs with actuals, per job.
+    const rateJobs = jobs.filter((j) => j.hours > 0);
+    const rateChart = rateJobs.length ? dotPlot(rateJobs.map((j) => ({ label: `${j.number} · ${j.client || 'No client'}`, a: j.f.estRate, b: j.f.actualRate })), Number(settings.rate) || 0) : '<p class="hint">Add hours to your menu days to see what each job pays per hour.</p>';
+
+    // 5. Table of jobs (also the accessible view of every chart).
+    const table = `<div class="rep-table-wrap"><table class="rep-table"><thead><tr><th>Quote</th><th>Client</th><th>Starts</th><th class="n">Hours</th><th class="n">Quoted</th><th class="n">Invoiced</th><th class="n">Paid</th><th class="n">Groceries est.</th><th class="n">Spent</th><th class="n">Take-home est.</th><th class="n">Take-home actual</th><th class="n">Per hour</th></tr></thead><tbody>${jobs.map((j) => `<tr><td>${esc(j.number)}</td><td>${esc(j.client || '')}</td><td>${esc(j.start || j.date)}</td><td class="n">${+j.hours.toFixed(1)}</td><td class="n">${money(j.total)}</td><td class="n">${j.f.invoiced ? money(j.f.invoiced) : '—'}</td><td class="n">${j.f.paid ? money(j.f.paid) : '—'}</td><td class="n">${money(j.groceries)}</td><td class="n">${j.f.spent ? money(j.f.spent) : '—'}</td><td class="n">${money(j.f.estKeep)}</td><td class="n">${j.f.actualKeep != null ? money(j.f.actualKeep) : '—'}</td><td class="n">${j.hours ? money(j.f.actualRate != null ? j.f.actualRate : j.f.estRate) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+
+    $('#repBody').innerHTML = `${tileHtml}
+      <div class="rep-grid">
+        <div class="rep-card wide"><h3>Money by month</h3>${monthChart}</div>
+        <div class="rep-card"><h3>Where the money goes <span class="sub">estimates</span></h3>${mixChart}</div>
+        <div class="rep-card"><h3>Per hour, by job</h3>${rateChart}</div>
+        <div class="rep-card wide"><h3>Groceries: estimate vs spent</h3>${grocChart}</div>
+        <div class="rep-card wide"><h3>Jobs</h3>${table}${closed.length ? `<p class="hint">${plural(closed.length, 'closed quote')} left out (${money(sum(closed, (s) => s.total))}): ${closed.map((s) => esc(s.number + (s.closeReason ? ' – ' + s.closeReason : ''))).join(', ')}.</p>` : ''}</div>
+      </div>`;
+  }
+  const legend = (items) => `<div class="rep-legend">${items.map(([name, , cls]) => `<span><i class="sw ${cls}"></i>${esc(name)}</span>`).join('')}</div>`;
+  function stackedColumns(rows, title) {
+    const W = 1100, H = 280, L = 50, B = 28, T = 10;
+    const max = Math.max(1, ...rows.map((r) => r.segs.reduce((t, s) => t + s[1], 0)));
+    const step = niceStep(max); const top = Math.ceil(max / step) * step;
+    const bw = Math.min(44, ((W - L) / rows.length) * 0.62), gap = (W - L) / rows.length;
+    const y = (v) => T + (H - T - B) * (1 - v / top);
+    let g = '';
+    for (let v = 0; v <= top + 1e-9; v += step) g += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="ax" text-anchor="end">${kMoney(v)}</text>`;
+    rows.forEach((r, i) => {
+      const x = L + gap * i + (gap - bw) / 2; let base = 0;
+      const total = r.segs.reduce((t, s) => t + s[1], 0);
+      const segs = r.segs.filter((s) => s[1] > 0);
+      segs.forEach((s, si) => {
+        const y0 = y(base), y1 = y(base + s[1]); const h = Math.max(0, y0 - y1 - (si < segs.length - 1 ? 2 : 0));
+        const lastSeg = si === segs.length - 1;
+        g += lastSeg ? `<path class="${s[2]}" d="M${x},${y0} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z"/>` : `<rect class="${s[2]}" x="${x}" y="${y0 - h}" width="${bw}" height="${h}"/>`;
+        base += s[1];
+      });
+      g += `<rect class="hit" x="${L + gap * i}" y="${T}" width="${gap}" height="${H - T - B}" data-tt="${esc(`<b>${monthLabel(r.k)} ${r.k.slice(0, 4)}</b>${r.segs.map((s) => `<br><i class="sw ${s[2]}"></i>${s[0]}: ${money(s[1])}`).join('')}<br>Total: ${money(total)}${r.n ? ` · ${plural(r.n, 'job')}` : ''}`)}"/>`;
+      g += `<text x="${L + gap * i + gap / 2}" y="${H - 8}" class="ax" text-anchor="middle">${monthLabel(r.k)}</text>`;
+    });
+    return `${legend(rows[0] ? rows[0].segs : [])}<svg class="rep-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${g}</svg>`;
+  }
+  function niceStep(max) { const raw = max / 4; const p = Math.pow(10, Math.floor(Math.log10(raw))); const n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+  function splitBar(parts) {
+    const total = parts.reduce((t, p) => t + p[1], 0);
+    if (!total) return '<p class="hint">No amounts yet.</p>';
+    const segs = parts.filter((p) => p[1] > 0);
+    return `<div class="rep-split" role="img" aria-label="Where the money goes">${segs.map((p) => `<span class="seg-${p[2]}" style="flex:${p[1]}" data-tt="${esc(`<i class="sw ${p[2]}"></i>${p[0]}: ${money(p[1])} (${Math.round((p[1] / total) * 100)}%)`)}"></span>`).join('')}</div>
+      <ul class="rep-split-list">${parts.map((p) => `<li><i class="sw ${p[2]}"></i><span>${esc(p[0])}</span><b>${money(p[1])}</b><small>${total ? Math.round((p[1] / total) * 100) : 0}%</small></li>`).join('')}</ul>`;
+  }
+  function pairedBars(rows) {
+    const max = Math.max(1, ...rows.map((r) => Math.max(r.a, r.b)));
+    return `${legend([['Estimate', 0, 'est'], ['Spent', 0, 's1']])}<div class="rep-pairs">${rows.map((r) => {
+      const d = r.b - r.a; const pct = r.a ? Math.round((d / r.a) * 100) : 0;
+      return `<div class="pair" data-tt="${esc(`<b>${r.label}</b><br>Estimate: ${money(r.a)}<br>Spent: ${money(r.b)}<br>${d <= 0 ? 'Under' : 'Over'} by ${money(Math.abs(d))} (${Math.abs(pct)}%)`)}"><span class="pl">${esc(r.label)}</span><div class="bars"><i class="est" style="width:${(r.a / max) * 100}%"></i><i class="s1" style="width:${(r.b / max) * 100}%"></i></div><span class="pv ${d <= 0 ? 'good' : 'warn'}">${d <= 0 ? '−' : '+'}${money(Math.abs(d))}</span></div>`;
+    }).join('')}</div>`;
+  }
+  function dotPlot(rows, rate) {
+    // Zoom to the range the jobs fall in (with your rate), so differences between jobs are visible; the ends are labelled.
+    const vals = rows.flatMap((r) => [r.a, r.b]).filter((v) => v != null).concat(rate ? [rate] : []);
+    const lo = Math.max(0, Math.floor((Math.min(...vals) * 0.9) / 10) * 10), hi = Math.ceil((Math.max(...vals) * 1.05) / 10) * 10 || 10;
+    const pos = (v) => (v - lo) / (hi - lo || 1);
+    return `${legend([['Estimate', 0, 'est'], ['With actuals', 0, 's1']])}<div class="rep-dots">${rate ? `<div class="rate-line" style="left:calc(var(--lab) + 10px + (100% - var(--lab) - var(--val) - 20px) * ${pos(rate)})" title="Your hourly rate: ${money(rate)}"><span>your rate ${kMoney(rate)}</span></div>` : ''}${rows.map((r) => {
+      const xa = pos(r.a), xb = r.b != null ? pos(r.b) : null;
+      return `<div class="dot-row" data-tt="${esc(`<b>${r.label}</b><br>Estimate: ${money(r.a)}/hr${r.b != null ? `<br>With actuals: ${money(r.b)}/hr` : '<br>No spending recorded yet'}`)}"><span class="pl">${esc(r.label)}</span><div class="track">${xb != null ? `<i class="link" style="left:${Math.min(xa, xb) * 100}%;width:${Math.abs(xb - xa) * 100}%"></i>` : ''}<i class="dot est" style="left:${xa * 100}%"></i>${xb != null ? `<i class="dot s1" style="left:${xb * 100}%"></i>` : ''}</div><span class="pv">${money(r.b != null ? r.b : r.a)}</span></div>`;
+    }).join('')}<div class="dot-row ends"><span></span><div class="track-ends"><span>${kMoney(lo)}/hr</span><span>${kMoney(hi)}/hr</span></div><span></span></div></div>`;
+  }
+  // One tooltip for every chart: anything with data-tt.
+  (function () {
+    const tip = document.createElement('div'); tip.className = 'rep-tip'; tip.hidden = true; document.body.appendChild(tip);
+    document.addEventListener('mousemove', (e) => {
+      const el = e.target.closest && e.target.closest('#repBody [data-tt]');
+      if (!el) { tip.hidden = true; return; }
+      tip.innerHTML = el.dataset.tt; tip.hidden = false;
+      const r = tip.getBoundingClientRect(); let x = e.clientX + 14, y = e.clientY + 14;
+      if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+      if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+      tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    });
+  })();
 
   /* ---------- saved quotes: newest first; paid and closed ones tucked away; pipeline totals ---------- */
   let savedQuotes = null; // last list from the sheet (Reports reads it too)
