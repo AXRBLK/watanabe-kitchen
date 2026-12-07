@@ -2185,6 +2185,12 @@
   let subEdit = null; // id being edited, or 'new'
   const DAYS3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in weekly quotes
   const subTypes = () => splitList(settings.subTypes);
+  // A colour per type (shared setting, JSON: {"Postpartum":"magenta"}). Violet is the default; the others are picked to stay
+  // clear of the blue/orange/green the calendar uses for quote status. Every use also carries the type's name, so colour is never alone.
+  const TYPE_COLORS = [['violet', 'Violet'], ['magenta', 'Pink'], ['yellow', 'Gold'], ['graphite', 'Graphite']];
+  const typeColors = () => { try { return JSON.parse(settings.subTypeColors || '{}') || {}; } catch (e) { return {}; } };
+  const typeCls = (t) => { const c = typeColors()[t]; return 'tc-' + (TYPE_COLORS.some((x) => x[0] === c) ? c : 'violet'); };
+  function setTypeColor(t, c) { const m = typeColors(); m[t] = c; settings.subTypeColors = JSON.stringify(m); writeJSON(LS_SETTINGS, settings); renderReports(); if (settings.url) pushShared(['subTypeColors']).catch(() => {}); }
   const dietsOf = (s) => splitList(s.diet); // stored as "Vegetarian, Gluten-free"
   let typesOpen = false;
   // Length is set in weeks; the sheet keeps the end date (start + weeks, minus a day), so weeks are read back from it.
@@ -2218,19 +2224,22 @@
       <div class="sub-acts"><button type="button" class="pill sm" data-sub-save>Save</button><button type="button" class="mini" data-sub-cancel>Cancel</button>${s.id ? '<button type="button" class="mini danger" data-sub-del>Remove</button>' : ''}</div>
     </div>`;
     };
-    // Batch planning: per type, how many clients, on which days, and their dietary needs.
-    const groups = types.concat(active.some((s) => !s.type || types.indexOf(s.type) < 0) ? [''] : []).map((t) => {
-      const who = active.filter((s) => (t ? s.type === t : !s.type || types.indexOf(s.type) < 0)); if (!who.length) return '';
+    const item = (s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw ${typeCls(s.type)}"></span><b>${esc(s.name || 'Unnamed')}${s.address ? `<small>${esc(s.address)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? esc(dayDate(s.start)) : ''}${s.end ? ` – ${esc(dayDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`);
+    // Grouped by type. Each group's header is its batch plan: how many clients, on which days, and their dietary needs.
+    const known = (s) => s.type && types.indexOf(s.type) >= 0;
+    const groups = types.concat(list.some((s) => !known(s)) ? [''] : []).map((t) => {
+      const all = list.filter((s) => (t ? s.type === t : !known(s))); if (!all.length) return '';
+      const who = all.filter((s) => s.active !== false);
       const perDay = DAYS3.map((d, i) => [d, who.filter((s) => (s.days || []).indexOf(i) >= 0).length]).filter((x) => x[1]);
       const diet = {}; who.forEach((s) => dietsOf(s).forEach((d) => (diet[d] = (diet[d] || 0) + 1)));
-      return `<div class="sub-batch"><b>${esc(t || 'No type')}</b><span>${plural(who.length, 'client')}</span><span>${perDay.map(([d, n]) => `${d} ×${n}`).join(' · ') || 'no days set'}</span><span class="dim">${Object.entries(diet).map(([d, n]) => `${n} ${esc(d.toLowerCase())}`).join(', ') || 'no dietary needs'}</span></div>`;
+      const wk = who.reduce((x, s) => x + (Number(s.price) || 0), 0);
+      return `<div class="sub-group"><div class="sub-batch ${t ? typeCls(t) : 'tc-violet'}"><b><i class="sw ${t ? typeCls(t) : 'tc-violet'}"></i>${esc(t || 'No type')}</b><span>${plural(who.length, 'client')}${wk ? ` · ${money(wk)}/wk` : ''}</span><span>${perDay.map(([d, n]) => `${d} ×${n}`).join(' · ') || 'no days set'}</span><span class="dim">${Object.entries(diet).map(([d, n]) => `${n} ${esc(d.toLowerCase())}`).join(', ') || 'no dietary needs'}</span></div><div class="sub-list">${all.map(item).join('')}</div></div>`;
     }).join('');
     return `<div class="rep-card wide subs"><div class="cal-head"><h3>Meal subscriptions</h3><div class="sub-head-acts"><button type="button" class="mini" data-types-toggle>${typesOpen ? 'Done with types' : 'Meal subscription types'}</button>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add meal subscription</button>'}</div></div>
-      ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip on">${esc(t)} <button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
+      ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip type-chip ${typeCls(t)}">${esc(t)}<span class="tc-pick" role="group" aria-label="Colour for ${esc(t)}">${TYPE_COLORS.map(([c, n]) => `<button type="button" class="tc-dot tc-${c}${typeCls(t) === 'tc-' + c ? ' on' : ''}" data-type-color="${c}" data-type="${esc(t)}" title="${n}" aria-label="${n}" aria-pressed="${typeCls(t) === 'tc-' + c}"></button>`).join('')}</span><button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
       ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
-      ${groups ? `<div class="sub-batches">${groups}</div>` : ''}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
-      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}${s.address ? `<small>${esc(s.address)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? esc(dayDate(s.start)) : ''}${s.end ? ` – ${esc(dayDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
+      ${groups}
     </div>`;
   }
   $('#repBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newSubType') { e.preventDefault(); $('[data-type-add]').click(); } });
@@ -2246,6 +2255,7 @@
     if (t.closest('[data-sub-add]')) { subEdit = 'new'; renderReports(); return; }
     if (t.closest('[data-types-toggle]')) { typesOpen = !typesOpen; renderReports(); if (typesOpen) setTimeout(() => $('#newSubType') && $('#newSubType').focus(), 0); return; }
     if (t.closest('[data-type-add]')) { const v = ($('#newSubType').value || '').trim(); if (v && subTypes().map((x) => x.toLowerCase()).indexOf(v.toLowerCase()) < 0) saveTypes(subTypes().concat([v])); return; }
+    const tcb = t.closest('[data-type-color]'); if (tcb) { setTypeColor(tcb.dataset.type, tcb.dataset.typeColor); return; }
     const td = t.closest('[data-type-del]'); if (td) { saveTypes(subTypes().filter((x) => x !== td.dataset.typeDel)); return; }
     const dc = t.closest('[data-sdiet]'); if (dc) { dc.classList.toggle('on'); return; }
     const ed = t.closest('[data-sub-edit]'); if (ed) { subEdit = ed.dataset.subEdit; renderReports(); return; }
@@ -2312,8 +2322,8 @@
     const chip = (s) => {
       if (s.sub) {
         const m = s.members; const label = s.typeGroup ? `${s.typeGroup}${m.length > 1 ? ' ×' + m.length : ''}` : s.sub.name;
-        if (!week) return `<span class="cal-ev s4 sub" data-tt="${esc(subTip(s))}">${esc(label)}</span>`;
-        return `<div class="cal-card s4"><b>${esc(label)}</b>${m.map((x) => `<span class="cc-line">${s.typeGroup ? esc(x.name) : ''}${x.time ? `<em>${esc(x.time)}</em>` : ''}${x.diet ? `<small>${esc(x.diet)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</span>`).join('')}</div>`;
+        if (!week) return `<span class="cal-ev ${typeCls(s.typeGroup || s.sub.type)} sub" data-tt="${esc(subTip(s))}">${esc(label)}</span>`;
+        return `<div class="cal-card ${typeCls(s.typeGroup || s.sub.type)}"><b>${esc(label)}</b>${m.map((x) => `<span class="cc-line">${s.typeGroup ? esc(x.name) : ''}${x.time ? `<em>${esc(x.time)}</em>` : ''}${x.diet ? `<small>${esc(x.diet)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</span>`).join('')}</div>`;
       }
       const st = jobStatus(s);
       if (!week) return `<button type="button" class="cal-ev ${st.cls}" data-open="${esc(s.id)}" data-tt="${esc(jobTip(s, st))}">${esc(s.client || s.title || s.number)}</button>`;
@@ -2339,11 +2349,13 @@
         ${evs.length ? '' : '<p class="hint">Nothing scheduled.</p>'}
         ${(() => { const pins = dayPins(jobsOn, subsOn); dayMapPins = pins; return pins.length ? '<div class="day-map" id="dayMap" role="img" aria-label="Map of the client addresses for this day"></div><p class="map-note" id="dayMapNote"></p>' : (evs.length ? '<p class="map-note">Add addresses to see them on a map: client address on the quote, or Address on the meal subscription.</p>' : ''); })()}
         ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${st.cls}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small>${quoteAddr(s) ? `<small>${esc(quoteAddr(s))}</small>` : ''}</div><span class="cd-acts">${dirLink(quoteAddr(s))}<button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></span></div>`; }).join('')}` : ''}
-        ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw s4"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.address ? `<small>${esc(x.address)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div><span class="cd-acts">${dirLink(x.address)}</span></div>`).join('')}` : ''}
+        ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw ${typeCls(x.type)}"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.address ? `<small>${esc(x.address)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div><span class="cd-acts">${dirLink(x.address)}</span></div>`).join('')}` : ''}
       </div>`;
     }
     const range = week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
-    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3'], ['Meal subscription', 0, 's4']])}
+    const usedTypes = [...new Set(Object.values(byDay).flat().filter((s) => s.sub).map((s) => s.typeGroup || s.sub.type || ''))];
+    const subLegend = usedTypes.some(Boolean) ? usedTypes.map((t) => [t || 'Meal subscription', 0, typeCls(t)]) : [['Meal subscription', 0, 'tc-violet']];
+    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3']].concat(subLegend))}
       <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'meal subscription delivery', 'meal subscription deliveries')}` : ''} ${range}. Click a day to see everything on it.</p>
       <div class="cal${week ? ' week' : ''}"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>${detail}`;
   }
@@ -2370,7 +2382,7 @@
   function dayPins(jobsOn, subsOn) {
     const pins = [];
     jobsOn.forEach((s) => { const a = quoteAddr(s); if (a) pins.push({ addr: a, name: s.client || s.title || s.number, sub: s.title || '', cls: jobStatus(s).cls }); });
-    subsOn.forEach((x) => { if (x.address) pins.push({ addr: x.address, name: x.name, sub: [x.time, x.type].filter(Boolean).join(' · '), cls: 's4' }); });
+    subsOn.forEach((x) => { if (x.address) pins.push({ addr: x.address, name: x.name, sub: [x.time, x.type].filter(Boolean).join(' · '), cls: typeCls(x.type) }); });
     return pins;
   }
   // One tap to directions: Apple Maps on iPhone, iPad and Mac; Google Maps everywhere else.
@@ -2677,6 +2689,7 @@
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
     ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
     ['subTypes', 'Meal subscription types', 'Comma-separated; set in Reports > Meal subscriptions'],
+    ['subTypeColors', 'Meal subscription type colours', 'Set in Reports > Meal subscriptions'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],

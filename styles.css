@@ -985,7 +985,7 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .sub-types .chip .x { all: unset; cursor: pointer; margin-left: 4px; }
 .sub-types input { width: 220px; margin: 0; font-family: var(--sans); font-size: 12.5px; padding: 6px 10px; }
 .sub-batches { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
-.sub-batch { display: grid; grid-template-columns: minmax(120px, 0.9fr) 80px minmax(0, 1.4fr) minmax(0, 1.4fr); gap: 12px; font-family: var(--sans); font-size: 12.5px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--s4) 10%, transparent); }
+.sub-batch { display: grid; grid-template-columns: minmax(120px, 0.9fr) 150px minmax(0, 1.3fr) minmax(0, 1.3fr); gap: 12px; font-family: var(--sans); font-size: 12.5px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--s4) 10%, transparent); }
 .sub-batch .dim { color: var(--cream-dim); }
 .sub-item b small { display: block; font-weight: 400; font-size: 11px; color: var(--cream-dim); }
 .row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -1077,3 +1077,30 @@ a.dir-link { text-decoration: none; }
 .save-summary .ss-total { padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--olive) 18%, transparent); }
 .save-summary .ss-foot { font-size: 11.5px; opacity: 0.7; }
 @media print { .save-summary { display: none !important; } }
+
+/* Meal subscription type colours (validated alongside the calendar's status colours; every use is labelled) */
+:root { --tc-violet: var(--s4); --tc-magenta: #e24d8b; --tc-yellow: #d28e05; --tc-graphite: #a8a28c; --tc-ink-yellow: #1f1f1a; --tc-ink-graphite: #1f1f1a; }
+html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
+.sw.tc-violet, .map-pin.tc-violet i, .cal-ev.tc-violet, .cal-card.tc-violet, .tc-dot.tc-violet, .rep-legend .tc-violet { background: var(--tc-violet); }
+.sw.tc-magenta, .map-pin.tc-magenta i, .cal-ev.tc-magenta, .cal-card.tc-magenta, .tc-dot.tc-magenta { background: var(--tc-magenta); }
+.sw.tc-yellow, .map-pin.tc-yellow i, .cal-ev.tc-yellow, .cal-card.tc-yellow, .tc-dot.tc-yellow { background: var(--tc-yellow); }
+.sw.tc-graphite, .map-pin.tc-graphite i, .cal-ev.tc-graphite, .cal-card.tc-graphite, .tc-dot.tc-graphite { background: var(--tc-graphite); }
+.cal-ev.tc-yellow, .cal-card.tc-yellow { color: var(--tc-ink-yellow); }
+.cal-ev.tc-graphite, .cal-card.tc-graphite { color: var(--tc-ink-graphite); }
+.cal-card.tc-yellow .cc-line, .cal-card.tc-graphite .cc-line { border-top-color: color-mix(in srgb, currentColor 25%, transparent); }
+.cal-ev[class*='tc-'] { cursor: default; }
+.cal-card[class*='tc-'] { cursor: inherit; }
+.sub-batch b .sw { margin-right: 8px; }
+.type-chip { display: inline-flex; align-items: center; gap: 8px; }
+.tc-pick { display: inline-flex; gap: 5px; padding-left: 8px; border-left: 1px solid var(--line); }
+.tc-dot { all: unset; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; cursor: pointer; }
+.tc-dot.on { box-shadow: 0 0 0 2px var(--cream), 0 0 0 3.5px currentColor; }
+.tc-dot:focus-visible { outline: 2px solid var(--hi-ink); outline-offset: 2px; }
+/* Grouped by type: the batch row heads its clients */
+.sub-group { margin-bottom: 14px; }
+.sub-group .sub-batch { margin-bottom: 2px; }
+.sub-group .sub-list { padding-left: 12px; }
+
+.sub-batch.tc-magenta { background: color-mix(in srgb, var(--tc-magenta) 12%, transparent); }
+.sub-batch.tc-yellow { background: color-mix(in srgb, var(--tc-yellow) 14%, transparent); }
+.sub-batch.tc-graphite { background: color-mix(in srgb, var(--tc-graphite) 14%, transparent); }
