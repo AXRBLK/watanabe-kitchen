@@ -167,27 +167,49 @@
   }
 
   /* ---------- shopping list and actual spend ---------- */
-  function coverOptions() {
+  // Groceries can cover the whole job, a week or one menu day; materials & misc. spending goes against one of the quoted lines.
+  function groceryScopes() {
     const weeks = q.schedule.mode === 'weeks' ? Math.max(1, Math.floor(Number(q.schedule.weeks) || 1)) : 0;
     const opts = [{ v: 'job', label: 'Whole job' }];
     if (weeks > 1) for (let w = 1; w <= weeks; w++) opts.push({ v: 'week:' + w, label: 'Week ' + w });
     if (q.days.length > 1) q.days.forEach((d, i) => opts.push({ v: 'day:' + d.id, label: dayName(d, i) }));
-    // Materials & misc.: each quoted line, plus anything else that came up.
-    q.extras.filter((x) => (x.label || '').trim() || x.amount > 0).forEach((x) => opts.push({ v: 'extra:' + x.id, label: 'Materials: ' + ((x.label || '').trim() || 'unnamed line') }));
-    opts.push({ v: 'extra:other', label: 'Other materials & misc.' });
     return opts;
   }
+  function categoryOptions() {
+    return [{ v: 'groceries', label: 'Groceries' }]
+      .concat(q.extras.filter((x) => (x.label || '').trim() || x.amount > 0).map((x) => ({ v: 'extra:' + x.id, label: 'Materials: ' + ((x.label || '').trim() || 'unnamed line') })))
+      .concat([{ v: 'extra:other', label: 'Other materials & misc.' }]);
+  }
+  const kindOf = (a) => (String(a.covers || 'job').indexOf('extra:') === 0 ? a.covers : 'groceries');
+  // Every covers value with a readable label (Spending tab, row notes).
+  function coverOptions() {
+    const g = groceryScopes(); const many = g.length > 1;
+    return g.map((o) => ({ v: o.v, label: many ? 'Groceries: ' + o.label : 'Groceries' })).concat(categoryOptions().slice(1));
+  }
   function renderActuals() {
-    const opts = coverOptions();
-    $('#actuals').innerHTML = q.actuals.map((a) => `
+    const cats = categoryOptions(); const scopes = groceryScopes();
+    const opt = (list, cur) => list.map((o) => `<option value="${esc(o.v)}"${o.v === cur ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+    $('#actuals').innerHTML = q.actuals.map((a) => {
+      const kind = kindOf(a);
+      return `
       <div class="actual" data-actual="${esc(a.id)}">
         <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="amount" value="${a.amount || ''}" aria-label="Amount spent"></span>
-        <select data-f="covers" aria-label="What this covers">${opts.map((o) => `<option value="${esc(o.v)}"${o.v === (a.covers || 'job') ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
+        <select data-f="kind" aria-label="What this was for">${opt(cats, kind)}</select>
+        ${kind === 'groceries' && scopes.length > 1 ? `<select data-f="covers" aria-label="Which part of the job">${opt(scopes, a.covers || 'job')}</select>` : '<span></span>'}
         <input type="text" data-f="note" value="${esc(a.note)}" placeholder="Note: store, date, receipt" aria-label="Note">
         <button type="button" class="x" data-del title="Remove" aria-label="Remove">&times;</button>
         <small></small>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
+  // Switching between groceries and a materials line changes what the entry is compared with.
+  $('#actuals').addEventListener('change', (e) => {
+    if (e.target.dataset.f !== 'kind') return;
+    const row = e.target.closest('[data-actual]'); const a = q.actuals.find((o) => o.id === row.dataset.actual); if (!a) return;
+    delete a.kind;
+    a.covers = e.target.value === 'groceries' ? 'job' : e.target.value;
+    renderActuals(); refresh();
+  });
   /* "12% over" / "5% under" / "on estimate" for an actual-to-estimate ratio. */
   function ranText(ratio) {
     if (!ratio) return '';
@@ -213,7 +235,7 @@
   /* The options in these rows depend on dishes, days and weeks; rebuild them when those change, but never while she is typing in them. */
   let listSig = '';
   function syncGroceryRows() {
-    const sig = JSON.stringify([q.schedule, q.meals, q.menuMode, q.shopView, (lastCalc || { dayTotals: [] }).dayTotals.map((t) => t.uses), q.days.map((d) => [d.id, d.label, d.dishes.map((x) => [x.id, x.name, x.meal])])]);
+    const sig = JSON.stringify([q.schedule, q.meals, q.menuMode, q.shopView, (lastCalc || { dayTotals: [] }).dayTotals.map((t) => t.uses), q.days.map((d) => [d.id, d.label, d.dishes.map((x) => [x.id, x.name, x.meal])]), q.extras.map((x) => [x.id, x.label, !!x.amount])]);
     if (sig === listSig) return; listSig = sig;
     const active = document.activeElement;
     if (!$('#actuals').contains(active)) renderActuals();
@@ -1481,6 +1503,7 @@
     root.addEventListener('input', (e) => {
       const row = e.target.closest(`[data-${attr}]`); const f = e.target.dataset.f; if (!row || !f) return;
       const obj = q[key].find((o) => o.id === row.dataset[attr]); if (!obj) return;
+      if (f === 'kind') return; // handled on change, above
       obj[f] = readInput(e.target);
       if (f === 'got') row.classList.toggle('got', !!obj.got);
       refresh();

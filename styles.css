@@ -248,7 +248,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .views .wide { grid-column: 1 / -1; }
 .onquote { font-family: var(--sans); font-size: 13px; color: var(--hi-ink); margin: 4px 0 0; }
 .onquote b { font-weight: 600; }
-.actual { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1.2fr) 26px; }
+.actual { grid-template-columns: 110px minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1.2fr) 26px; }
 .shop input, .shop select, .shop .unit, .actual input, .actual select, .actual .unit { margin-top: 0; }
 .shop input, .shop select, .actual input, .actual select { padding: 7px 9px; font-size: 14px; }
 .shop input[type='checkbox'] { margin: 0; }
@@ -611,6 +611,7 @@ body.preview #doc {
   .shop select { grid-column: 3; }
   .shop { padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
   .actual { grid-template-columns: 1fr 1fr 26px; }
+  .actual > span:empty { display: none; }
   .actual [data-f='note'] { grid-column: 1 / 3; grid-row: 2; }
   .dish { grid-template-columns: 1fr 1fr 26px; }
   .dish [data-f='meal'], .dish [data-f='name'], .dish [data-f='desc'] { grid-column: 1 / 3; }

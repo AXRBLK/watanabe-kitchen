@@ -312,6 +312,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   payment" records more. More than the total counts as a tip (Tip column in the Invoices log,
   "Includes tip" on the invoice, a Tips box in Reports). Paid totals and Reports use the
   amount received.
-- What you actually spent can also cover a materials & misc. line ("Materials: Ice") or
-  "Other materials & misc.". Those are compared with what the line was quoted at, kept
+- Each "What you actually spent" entry has a category: Groceries (trued up against the
+  grocery budget; pick the whole job, a week or a menu day) or a materials & misc. line
+  ("Materials: Ice") or "Other materials & misc.". Those are compared with what the line was quoted at, kept
   apart from groceries, and count in You keep and Reports.
