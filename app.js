@@ -2894,7 +2894,8 @@
     fillSettings(); imgSay('');
     // Connection details stay folded once they're filled in; open when there's nothing yet.
     $('#connFold').open = !(settings.url && settings.key);
-    $('#connState').textContent = settings.url && settings.key ? 'Connected' : 'Not set up';
+    $('#connState').textContent = settings.url && settings.key ? `Sheet connected · Maps ${(settings.mapsKey || '').trim() ? 'on' : 'off'}` : 'Not set up';
+    $('#mapsState').textContent = (settings.mapsKey || '').trim() ? 'On' : 'Off (free map)';
     $('#settingsStatus').textContent = ''; renderImagePreviews(); $('#dlgSettings').showModal();
     // Show the latest from the sheet, in case it was edited there.
     if (settings.url && !sharedDirty && await loadShared()) fillSettings();

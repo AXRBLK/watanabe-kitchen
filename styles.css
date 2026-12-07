@@ -1217,3 +1217,5 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .mk-day { text-transform: none; letter-spacing: 0; font-size: 11px; margin-left: 6px; }
 .mk-row a { color: inherit; text-decoration: underline; text-decoration-color: var(--hi); text-underline-offset: 3px; }
 .g-attr { font-size: 11px; }
+.conf-h { display: flex; align-items: center; gap: 8px; margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.conf-h .conn-state { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; }
