@@ -1245,3 +1245,6 @@ html.locked body { overflow: hidden; }
 .lock-box .pill { align-self: center; }
 .lock-logo { align-self: center; }
 .lock-logo svg, .lock-logo img { width: 72px; height: 72px; }
+.lock-logo img { filter: brightness(0); } /* P-Chan in black on the password screen, either theme */
+html:not([data-ui='light']).locked .lock { background: #ebe6db; }
+html:not([data-ui='light']).locked .lock-box { color: #1f1f1a; }
