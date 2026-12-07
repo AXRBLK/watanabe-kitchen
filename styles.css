@@ -991,3 +991,7 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 @media (max-width: 760px) { .sub-batch { grid-template-columns: 1fr 1fr; } .row.three { grid-template-columns: 1fr; } }
 .sub-item span small { display: block; font-size: 11px; color: var(--cream-dim); }
+
+/* Brief highlight when jumping to the Meal subscriptions card from home */
+.rep-card.flash { animation: cardFlash 1.6s ease-out; }
+@keyframes cardFlash { 0%, 30% { box-shadow: 0 0 0 3px var(--hi); } 100% { box-shadow: 0 0 0 0 transparent; } }

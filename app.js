@@ -1837,6 +1837,18 @@
   $$('.tab').forEach((t) => (t.onclick = () => setView(t.dataset.view)));
   $$('.paper-dots [data-paper]').forEach((b) => (b.onclick = () => { q.theme = b.dataset.paper; refresh(); }));
   $('#btnReports').onclick = () => { closeSaved(); setView('reports'); };
+  // Home "+ Meal subscription": go to Reports and scroll to the Meal subscriptions card once it has rendered.
+  $('#btnNewSub').onclick = () => {
+    closeSaved(); setView('reports');
+    let tries = 0;
+    const t = setInterval(() => {
+      const card = $('.rep-card.subs');
+      if (card || ++tries > 60) {
+        clearInterval(t);
+        if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1600); }
+      }
+    }, 150);
+  };
   // Home: pick up the draft she was working on.
   function hasContent() { return !!(q.number || (q.client.name || '').trim() || (q.title || '').trim() || q.days.some((d) => d.dishes.some((x) => (x.name || '').trim()))); }
   function renderContinue() {
