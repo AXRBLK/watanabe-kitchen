@@ -100,7 +100,7 @@ body[class*='fx-'] .brand { animation: wk-pop 0.7s cubic-bezier(0.34, 1.5, 0.5, 
 }
 .tab.on { background: var(--hi); color: var(--on-hi); }
 .top-actions { grid-column: 3; display: flex; gap: 18px; justify-self: end; flex-wrap: wrap; justify-content: flex-end; } /* stays right even when Build | Preview is hidden */
-.top .tabs { grid-column: 2; }
+.top .mid { grid-column: 2; display: flex; align-items: center; gap: 14px; }
 @media (max-width: 900px) { .top { display: flex; flex-wrap: wrap; } }
 .link {
   background: none; border: 0; color: var(--cream); font-family: var(--serif); font-style: italic;
@@ -919,3 +919,9 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .job-row .job-type .hint { font-size: 13px; }
 .job-row .includes { margin: 0; }
 @media (max-width: 700px) { .job-row { grid-template-columns: 1fr; } }
+
+/* Quote paper: two coloured circles beside Build | Preview */
+.paper-dots { display: flex; gap: 8px; }
+.paper-dots .dot { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1px solid var(--line); box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.15s; }
+.paper-dots .dot.olive { background: #2f301f; } .paper-dots .dot.cream { background: #ece8df; }
+.paper-dots .dot.on { box-shadow: 0 0 0 2px var(--olive), 0 0 0 4px var(--hi); }

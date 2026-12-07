@@ -11,17 +11,24 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261210h">
+<link rel="stylesheet" href="styles.css?v=20261210i">
 </head>
 <body>
 
 <div class="app">
   <header class="top">
     <div class="brand" id="brand"></div>
-    <nav class="tabs" role="tablist" id="viewTabs">
-      <button class="tab on" data-view="build" role="tab">Build</button>
-      <button class="tab" data-view="preview" role="tab">Preview</button>
-    </nav>
+    <div class="mid" id="viewTabs">
+      <nav class="tabs" role="tablist">
+        <button class="tab on" data-view="build" role="tab">Build</button>
+        <button class="tab" data-view="preview" role="tab">Preview</button>
+      </nav>
+      <!-- The quote's paper: olive for screens and email, cream to save ink when printed. -->
+      <div class="paper-dots" role="group" aria-label="Quote paper">
+        <button type="button" class="dot olive" data-paper="dark" title="Olive paper (for screens and email)" aria-label="Olive paper"></button>
+        <button type="button" class="dot cream" data-paper="light" title="Cream paper (saves ink when printed)" aria-label="Cream paper"></button>
+      </div>
+    </div>
     <div class="top-actions">
       <button class="link" id="btnReports">Reports</button>
       <button class="link" id="btnSettings">Settings</button>
@@ -224,12 +231,6 @@
               <option value="meal">Per meal</option>
             </select>
           </label>
-          <label>Paper
-            <select data-k="theme">
-              <option value="dark">Olive (for screens and email)</option>
-              <option value="light">Cream (saves ink when printed)</option>
-            </select>
-          </label>
         </div>
         <div class="checks col">
           <label class="check"><input type="checkbox" data-k="showBreakdown"> Show the client the breakdown (service fee, groceries, materials &amp; misc.)</label>
@@ -400,7 +401,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261210h"></script>
-<script src="app.js?v=20261210h"></script>
+<script src="calc.js?v=20261210i"></script>
+<script src="app.js?v=20261210i"></script>
 </body>
 </html>

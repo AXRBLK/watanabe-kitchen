@@ -1032,6 +1032,7 @@
   function renderDoc(c) {
     const doc = $('#doc');
     doc.className = 'doc' + (q.theme === 'light' ? ' light' : '');
+    $$('.paper-dots [data-paper]').forEach((b) => { const on = (q.theme === 'light' ? 'light' : 'dark') === b.dataset.paper; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     document.documentElement.classList.toggle('paper-light', q.theme === 'light');
     document.body.classList.toggle('paper-light', q.theme === 'light');
     const shown = q.photos.filter((p) => p.dataUrl);
@@ -1780,6 +1781,7 @@
     window.scrollTo(0, 0);
   }
   $$('.tab').forEach((t) => (t.onclick = () => setView(t.dataset.view)));
+  $$('.paper-dots [data-paper]').forEach((b) => (b.onclick = () => { q.theme = b.dataset.paper; refresh(); }));
   $('#btnReports').onclick = () => { closeSaved(); setView('reports'); };
   // Home: pick up the draft she was working on.
   function hasContent() { return !!(q.number || (q.client.name || '').trim() || (q.title || '').trim() || q.days.some((d) => d.dishes.some((x) => (x.name || '').trim()))); }
