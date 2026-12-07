@@ -52,6 +52,7 @@
     portionSizes: '4 oz, 6 oz, 8 oz, 12 oz, 16 oz, 1 cup, 2 cups, 1 bowl, 1 plate, 1 piece, 2 pieces, 1 slice, 1 pint, 1 quart',
     containerFee: 2,
     depositPct: 50,
+    subTypes: '',
     changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     recurringNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup',
     payment: '',
@@ -1988,7 +1989,8 @@
     const all = (savedQuotes || []).filter(inPeriod);
     const closed = all.filter((s) => s.closed);
     const jobs = all.filter((s) => !s.closed).map((s) => Object.assign({ f: jobFigures(s) }, s));
-    if (!all.length) { $('#repBody').innerHTML = `<p class="hint">No saved quotes in this period yet.</p><div class="rep-grid">${subsCard()}</div>`; return; }
+    const calCard = () => `<div class="rep-card wide"><div class="cal-head"><h3>Upcoming</h3><div class="seg sm" role="group" aria-label="How far ahead" id="calRange">${[30, 60, 90].map((n) => `<button type="button" data-cal="${n}" class="${calDays === n ? 'on' : ''}">${n} days</button>`).join('')}</div></div>${calendarHtml(savedQuotes || [])}</div>`;
+    if (!all.length) { $('#repBody').innerHTML = `<p class="hint">No saved quotes in this period yet.</p><div class="rep-grid">${calCard()}${subsCard()}</div>`; return; }
     if (all.every((s) => s.service === undefined)) { $('#repBody').innerHTML = '<p class="hint warn">The sheet\'s script is out of date, so it doesn\'t send the numbers reports need. Redeploy Code.gs (see README), then press Refresh.</p>'; return; }
     const sum = (arr, fn) => arr.reduce((t, x) => t + (fn(x) || 0), 0);
     const pipe = pipeline(jobs);
@@ -2041,7 +2043,7 @@
 
     $('#repBody').innerHTML = `${tileHtml}
       <div class="rep-grid">
-        <div class="rep-card wide"><div class="cal-head"><h3>Upcoming</h3><div class="seg sm" role="group" aria-label="How far ahead" id="calRange">${[30, 60, 90].map((n) => `<button type="button" data-cal="${n}" class="${calDays === n ? 'on' : ''}">${n} days</button>`).join('')}</div></div>${calendarHtml(savedQuotes || [])}</div>
+        ${calCard()}
         ${subsCard()}
         <div class="rep-card"><h3>Where the money goes <span class="sub">estimates</span></h3>${mixChart}</div>
         <div class="rep-card"><h3>Per hour, by job</h3>${rateChart}</div>
@@ -2071,39 +2073,64 @@
     if (!settings.url) return;
     busy('Saving to the sheet…');
     try { if (removedId) await api('deleteSub', { id: removedId }); else if (changed) await api('saveSub', { sub: changed }); done(); }
-    catch (e) { done(); say(/Unknown action/.test(e.message) ? 'Saved in this browser. Redeploy Code.gs to keep subscriptions in the sheet.' : "Saved in this browser; couldn't reach the sheet.", true); }
+    catch (e) { done(); say(/Unknown action/.test(e.message) ? 'Saved in this browser. Redeploy Code.gs to keep meal subscriptions in the sheet.' : "Saved in this browser; couldn't reach the sheet.", true); }
   }
   let subEdit = null; // id being edited, or 'new'
   const DAYS3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in weekly quotes
+  const subTypes = () => splitList(settings.subTypes);
+  const dietsOf = (s) => splitList(s.diet); // stored as "Vegetarian, Gluten-free"
+  let typesOpen = false;
   function subsCard() {
-    const list = subs();
-    const perWeek = list.filter((s) => s.active !== false).reduce((t, s) => t + (Number(s.price) || 0), 0);
-    const form = (s) => `<div class="sub-form" data-sub-form="${esc(s.id || 'new')}">
+    const list = subs(); const types = subTypes(); const active = list.filter((s) => s.active !== false);
+    const perWeek = active.reduce((t, s) => t + (Number(s.price) || 0), 0);
+    const chips = (names, on, attr) => names.map((n) => `<button type="button" class="chip${on.map((x) => x.toLowerCase()).indexOf(n.toLowerCase()) >= 0 ? ' on' : ''}" ${attr}="${esc(n)}">${esc(n)}</button>`).join('');
+    const form = (s) => {
+      const diets = dietsOf(s); const extra = diets.filter((d) => dietPresets().map((p) => p.toLowerCase()).indexOf(d.toLowerCase()) < 0);
+      return `<div class="sub-form" data-sub-form="${esc(s.id || 'new')}">
       <div class="row two"><label>Name <input type="text" data-sf="name" value="${esc(s.name || '')}" placeholder="e.g. The Tanakas"></label>
-      <label>Price per week <span class="unit"><b>$</b><input type="number" min="0" step="1" data-sf="price" value="${s.price ?? ''}"></span></label></div>
-      <label>Dietary notes <input type="text" data-sf="diet" value="${esc(s.diet || '')}" placeholder="e.g. 1 vegetarian, no shellfish"></label>
+      <label>Type <select data-sf="type"><option value="">No type</option>${types.map((t) => `<option${t === s.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
+      <div class="sub-days"><span>Dietary needs</span>${chips(dietPresets().concat(extra), diets, 'data-sdiet')}</div>
       <div class="sub-days"><span>Delivery days</span>${DAYS3.map((d, i) => `<button type="button" class="chip${(s.days || []).indexOf(i) >= 0 ? ' on' : ''}" data-sd="${i}">${d}</button>`).join('')}</div>
-      <div class="row two"><label>Starts <input type="date" data-sf="start" value="${esc(s.start || today())}"></label><label>Ends (optional) <input type="date" data-sf="end" value="${esc(s.end || '')}"></label></div>
+      <div class="row two"><label>Requested delivery time <input type="text" data-sf="time" value="${esc(s.time || '')}" placeholder="e.g. 9–11am"></label>
+      <label>Delivery instructions <input type="text" data-sf="notes" value="${esc(s.notes || '')}" placeholder="e.g. side door, cooler on the porch, gate code 1234"></label></div>
+      <div class="row three"><label>Price per week <span class="unit"><b>$</b><input type="number" min="0" step="1" data-sf="price" value="${s.price ?? ''}"></span></label>
+      <label>Starts <input type="date" data-sf="start" value="${esc(s.start || today())}"></label><label>Ends (optional) <input type="date" data-sf="end" value="${esc(s.end || '')}"></label></div>
       <div class="sub-acts"><button type="button" class="pill sm" data-sub-save>Save</button><button type="button" class="mini" data-sub-cancel>Cancel</button>${s.id ? '<button type="button" class="mini danger" data-sub-del>Remove</button>' : ''}</div>
     </div>`;
-    return `<div class="rep-card wide subs"><div class="cal-head"><h3>Subscriptions</h3>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add subscription</button>'}</div>
-      ${list.length ? `<p class="cal-sum">${plural(list.filter((s) => s.active !== false).length, 'active subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
+    };
+    // Batch planning: per type, how many clients, on which days, and their dietary needs.
+    const groups = types.concat(active.some((s) => !s.type || types.indexOf(s.type) < 0) ? [''] : []).map((t) => {
+      const who = active.filter((s) => (t ? s.type === t : !s.type || types.indexOf(s.type) < 0)); if (!who.length) return '';
+      const perDay = DAYS3.map((d, i) => [d, who.filter((s) => (s.days || []).indexOf(i) >= 0).length]).filter((x) => x[1]);
+      const diet = {}; who.forEach((s) => dietsOf(s).forEach((d) => (diet[d] = (diet[d] || 0) + 1)));
+      return `<div class="sub-batch"><b>${esc(t || 'No type')}</b><span>${plural(who.length, 'client')}</span><span>${perDay.map(([d, n]) => `${d} ×${n}`).join(' · ') || 'no days set'}</span><span class="dim">${Object.entries(diet).map(([d, n]) => `${n} ${esc(d.toLowerCase())}`).join(', ') || 'no dietary needs'}</span></div>`;
+    }).join('');
+    return `<div class="rep-card wide subs"><div class="cal-head"><h3>Meal subscriptions</h3><div class="sub-head-acts"><button type="button" class="mini" data-types-toggle>${typesOpen ? 'Done with types' : 'Meal subscription types'}</button>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add meal subscription</button>'}</div></div>
+      ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip on">${esc(t)} <button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
+      ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
+      ${groups ? `<div class="sub-batches">${groups}</div>` : ''}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
-      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(s.diet || '')}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ' to ' + esc(niceDate(s.end)) : ''}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
+      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ' to ' + esc(niceDate(s.end)) : ''}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
     </div>`;
   }
+  $('#repBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newSubType') { e.preventDefault(); $('[data-type-add]').click(); } });
+  async function saveTypes(list) { settings.subTypes = list.join(', '); writeJSON(LS_SETTINGS, settings); renderReports(); if (settings.url) pushShared(['subTypes']).catch(() => {}); }
   $('#repBody').addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-sub-add]')) { subEdit = 'new'; renderReports(); return; }
+    if (t.closest('[data-types-toggle]')) { typesOpen = !typesOpen; renderReports(); if (typesOpen) setTimeout(() => $('#newSubType') && $('#newSubType').focus(), 0); return; }
+    if (t.closest('[data-type-add]')) { const v = ($('#newSubType').value || '').trim(); if (v && subTypes().map((x) => x.toLowerCase()).indexOf(v.toLowerCase()) < 0) saveTypes(subTypes().concat([v])); return; }
+    const td = t.closest('[data-type-del]'); if (td) { saveTypes(subTypes().filter((x) => x !== td.dataset.typeDel)); return; }
+    const dc = t.closest('[data-sdiet]'); if (dc) { dc.classList.toggle('on'); return; }
     const ed = t.closest('[data-sub-edit]'); if (ed) { subEdit = ed.dataset.subEdit; renderReports(); return; }
     const f = t.closest('[data-sub-form]'); if (!f) return;
     const sd = t.closest('[data-sd]'); if (sd) { sd.classList.toggle('on'); return; }
     if (t.closest('[data-sub-cancel]')) { subEdit = null; renderReports(); return; }
     const id = f.dataset.subForm; const list = subs();
-    if (t.closest('[data-sub-del]')) { if (confirm('Remove this subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id), null, id); } return; }
+    if (t.closest('[data-sub-del]')) { if (confirm('Remove this meal subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id), null, id); } return; }
     if (t.closest('[data-sub-save]')) {
       const v = (k) => f.querySelector(`[data-sf="${k}"]`).value.trim();
-      const rec = { id: id === 'new' ? uid() : id, name: v('name'), price: Number(v('price')) || 0, diet: v('diet'), start: v('start'), end: v('end'), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
+      const rec = { id: id === 'new' ? uid() : id, name: v('name'), type: v('type'), time: v('time'), notes: v('notes'), price: Number(v('price')) || 0, diet: $$('[data-sdiet].on', f).map((b) => b.dataset.sdiet).join(', '), start: v('start'), end: v('end'), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
       if (!rec.name) { f.querySelector('[data-sf="name"]').focus(); return; }
       subEdit = null; saveSubs(id === 'new' ? list.concat([rec]) : list.map((s) => (s.id === id ? Object.assign({}, s, rec) : s)), rec);
     }
@@ -2138,25 +2165,30 @@
       const d = new Date(from);
       for (let i = 0; i < calDays; i++, d.setDate(d.getDate() + 1)) {
         const iso = isoOf(d); if ((s.start && iso < s.start) || (s.end && iso > s.end)) continue;
-        if (s.days.indexOf((d.getDay() + 6) % 7) >= 0) (byDay[iso] = byDay[iso] || []).push({ sub: s });
+        if (s.days.indexOf((d.getDay() + 6) % 7) >= 0) {
+          // Same type, same day: one chip ("Postpartum box ×3") so batches are easy to plan.
+          const day = (byDay[iso] = byDay[iso] || []); const g = s.type && day.find((x) => x.sub && x.typeGroup === s.type);
+          if (g) g.members.push(s); else day.push({ sub: s, typeGroup: s.type || '', members: [s] });
+        }
       }
     });
     const n = Object.values(byDay).reduce((t, x) => t + x.filter((s) => !s.sub).length, 0);
     const jobs = new Set(Object.values(byDay).flat().filter((s) => !s.sub).map((s) => s.id)).size;
-    const subDays = Object.values(byDay).reduce((t, x) => t + x.filter((s) => s.sub).length, 0);
+    const subDays = Object.values(byDay).reduce((t, x) => t + x.filter((s) => s.sub).reduce((u, s) => u + s.members.length, 0), 0);
     // Whole weeks (Sunday first) from this week to the week of the last day.
     const first = new Date(from); first.setDate(first.getDate() - first.getDay());
     const cells = []; const d = new Date(first);
     while (d <= to || d.getDay() !== 0) {
       const iso = isoOf(d); const inRange = iso >= fromIso && iso <= toIso; const evs = inRange ? byDay[iso] || [] : [];
       const monthTag = d.getDate() === 1 || iso === fromIso ? `<span class="cal-mon">${d.toLocaleDateString('en-US', { month: 'short' })}</span>` : '';
-      cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === fromIso ? ' today' : ''}"><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map((s) => { if (s.sub) return `<span class="cal-ev s4 sub" data-tt="${esc(`<b>${s.sub.name}</b><br>Subscription${s.sub.price ? ' · ' + money(s.sub.price) + ' a week' : ''}${s.sub.diet ? '<br>' + s.sub.diet : ''}`)}">${esc(s.sub.name)}</span>`; const st = jobStatus(s);
+      cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === fromIso ? ' today' : ''}"><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map((s) => { if (s.sub) { const m = s.members; const label = s.typeGroup ? `${s.typeGroup}${m.length > 1 ? ' ×' + m.length : ''}` : s.sub.name;
+        return `<span class="cal-ev s4 sub" data-tt="${esc(`<b>${s.typeGroup || 'Meal subscription'}</b>${m.map((x) => `<br>${x.name}${x.time ? ' · ' + x.time : ''}${x.diet ? ' · ' + x.diet.toLowerCase() : ''}${x.notes ? '<br><small>' + x.notes + '</small>' : ''}`).join('')}`)}">${esc(label)}</span>`; } const st = jobStatus(s);
         return `<button type="button" class="cal-ev ${st.cls}" data-open="${esc(s.id)}" data-tt="${esc(`<b>${s.client || 'No client'}</b>${s.title ? '<br>' + s.title : ''}<br>${s.number} · ${money(s.total)}<br><i class="sw ${st.cls}"></i>${st.label}<br><small>Click to open</small>`)}">${esc(s.client || s.title || s.number)}</button>`; }).join('')}</div>`);
       d.setDate(d.getDate() + 1);
       if (cells.length > 7 * 16) break;
     }
-    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3'], ['Subscription', 0, 's4']])}
-      <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'subscription delivery', 'subscription deliveries')}` : ''} in the next ${calDays} days.</p>
+    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3'], ['Meal subscription', 0, 's4']])}
+      <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'meal subscription delivery', 'meal subscription deliveries')}` : ''} in the next ${calDays} days.</p>
       <div class="cal"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>`;
   }
   $('#repBody').addEventListener('click', (e) => {
@@ -2409,6 +2441,7 @@
     ['recurringNote', 'Note for recurring plans', 'Printed on recurring quotes; lines starting with • become a list'],
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
     ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
+    ['subTypes', 'Meal subscription types', 'Comma-separated; set in Reports > Meal subscriptions'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],

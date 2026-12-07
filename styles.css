@@ -977,3 +977,17 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .sub-acts { display: flex; gap: 14px; align-items: center; }
 .mini.danger { color: var(--bad-text); }
 @media (max-width: 760px) { .sub-item { grid-template-columns: 12px 1fr auto; } .sub-item > span:nth-child(n+4) { display: none; } }
+
+/* Subscription types and batch planning */
+.sub-head-acts { display: flex; align-items: center; gap: 14px; }
+.sub-types { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; font-family: var(--sans); font-size: 12px; }
+.sub-types > span:first-child { color: var(--cream-dim); margin-right: 6px; }
+.sub-types .chip .x { all: unset; cursor: pointer; margin-left: 4px; }
+.sub-types input { width: 220px; margin: 0; font-family: var(--sans); font-size: 12.5px; padding: 6px 10px; }
+.sub-batches { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
+.sub-batch { display: grid; grid-template-columns: minmax(120px, 0.9fr) 80px minmax(0, 1.4fr) minmax(0, 1.4fr); gap: 12px; font-family: var(--sans); font-size: 12.5px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--s4) 10%, transparent); }
+.sub-batch .dim { color: var(--cream-dim); }
+.sub-item b small { display: block; font-weight: 400; font-size: 11px; color: var(--cream-dim); }
+.row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 760px) { .sub-batch { grid-template-columns: 1fr 1fr; } .row.three { grid-template-columns: 1fr; } }
+.sub-item span small { display: block; font-size: 11px; color: var(--cream-dim); }

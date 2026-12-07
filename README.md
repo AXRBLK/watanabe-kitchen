@@ -361,9 +361,14 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   "Hours you actually worked" takes whole-job prep and cooking hours per menu day (one
   row for all cooking days when there's a single menu). Blank fields use the estimate.
   You keep then shows pay per hour on the hours she really worked, and Reports uses them.
-- Subscriptions (Reports): regular clients with no quote. Each has a name, dietary
+- Meal subscriptions (Reports): regular clients with no quote. Each has a name, dietary
   notes, delivery days, a weekly price and a start (and optional end) date. They show
   on the Upcoming calendar in purple on their delivery days, and the card totals the
-  weekly and monthly amount. Stored on the sheet's Subscriptions tab (one row each:
+  weekly and monthly amount. Stored on the sheet's Meal subscriptions tab (one row each:
   name, price per week, delivery days, dietary notes, starts, ends, active), so every
   device sees them. Edit them in Reports or straight in the tab.
+- Meal subscription types (e.g. Postpartum box, Family dinners) are named in Reports. Each
+  subscription can have a type, dietary needs (the same toggles as quotes), delivery days,
+  a requested delivery time and delivery instructions. A batch summary shows, per type,
+  how many clients on each day and their dietary needs; the calendar shows one chip per
+  type per day ("Postpartum box ×2").
