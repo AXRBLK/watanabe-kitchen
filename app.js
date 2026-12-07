@@ -517,9 +517,10 @@
   /* ---------- reuse from past quotes ---------- */
   /* Past quotes arrive newest first. A dish that appears more than once keeps its most recent version. */
   function buildLibrary(saved) {
-    const dishes = new Map(); const days = []; const clients = new Map();
+    const dishes = new Map(); const days = []; const clients = new Map(); const addrById = {};
     (saved || []).forEach((entry) => {
       const pq = migrate(entry.quote); const people = Number(pq.people) || 0;
+      if (pq.client && pq.client.address) addrById[pq.id] = pq.client.address;
       // Past clients, newest details first (the list arrives newest first).
       const cl = pq.client || {}; const ck = String(cl.name || '').trim().toLowerCase();
       if (ck && !clients.has(ck)) clients.set(ck, { name: cl.name.trim(), email: cl.email || '', phone: cl.phone || '', address: cl.address || '', from: pq.number || '', count: 0 });
@@ -539,7 +540,7 @@
         items.forEach((it) => { const k = it.name.toLowerCase(); if (!dishes.has(k)) dishes.set(k, Object.assign({ from }, it)); });
       });
     });
-    lib = { dishes: Array.from(dishes.values()).sort((a, b) => a.name.localeCompare(b.name)), days, clients: Array.from(clients.values()).sort((a, b) => a.name.localeCompare(b.name)) };
+    lib = { dishes: Array.from(dishes.values()).sort((a, b) => a.name.localeCompare(b.name)), days, clients: Array.from(clients.values()).sort((a, b) => a.name.localeCompare(b.name)), addrById };
     renderLibrary(); fillPhotoDishList(); renderClientPick();
   }
   /* Past clients: pick one to fill in name, email, phone and address. */
@@ -2164,6 +2165,7 @@
       <div class="sub-days"><span>Delivery days</span>${DAYS3.map((d, i) => `<button type="button" class="chip${(s.days || []).indexOf(i) >= 0 ? ' on' : ''}" data-sd="${i}">${d}</button>`).join('')}</div>
       <div class="row two"><label>Requested delivery time <input type="text" data-sf="time" value="${esc(s.time || '')}" placeholder="e.g. 9–11am"></label>
       <label>Delivery instructions <input type="text" data-sf="notes" value="${esc(s.notes || '')}" placeholder="e.g. side door, cooler on the porch, gate code 1234"></label></div>
+      <label class="sub-addr">Address <input type="text" data-sf="address" value="${esc(s.address || '')}" placeholder="Street, city (used for the map)" autocomplete="street-address"></label>
       <div class="row three"><label>Price per week <span class="unit"><b>$</b><input type="number" min="0" step="1" data-sf="price" value="${s.price ?? ''}"></span></label>
       <label>Starts <input type="date" data-sf="start" value="${esc(s.start || today())}"></label><label>Weeks <input type="number" min="1" step="1" data-sf="weeks" value="${subWeeks(s) || ''}" placeholder="blank = ongoing"></label></div>
       <p class="sub-calc" data-sub-calc>${subCalc(s.price, s.start || today(), subWeeks(s))}</p>
@@ -2182,7 +2184,7 @@
       ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
       ${groups ? `<div class="sub-batches">${groups}</div>` : ''}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
-      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ` to ${esc(niceDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
+      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}${s.address ? `<small>${esc(s.address)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ` to ${esc(niceDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
     </div>`;
   }
   $('#repBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newSubType') { e.preventDefault(); $('[data-type-add]').click(); } });
@@ -2208,7 +2210,7 @@
     if (t.closest('[data-sub-del]')) { if (confirm('Remove this meal subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id), null, id); } return; }
     if (t.closest('[data-sub-save]')) {
       const v = (k) => f.querySelector(`[data-sf="${k}"]`).value.trim();
-      const rec = { id: id === 'new' ? uid() : id, name: v('name'), type: v('type'), time: v('time'), notes: v('notes'), price: Number(v('price')) || 0, diet: $$('[data-sdiet].on', f).map((b) => b.dataset.sdiet).join(', '), start: v('start'), end: subEnd(v('start'), Math.round(Number(v('weeks')) || 0)), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
+      const rec = { id: id === 'new' ? uid() : id, name: v('name'), type: v('type'), time: v('time'), notes: v('notes'), address: v('address'), price: Number(v('price')) || 0, diet: $$('[data-sdiet].on', f).map((b) => b.dataset.sdiet).join(', '), start: v('start'), end: subEnd(v('start'), Math.round(Number(v('weeks')) || 0)), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
       if (!rec.name) { f.querySelector('[data-sf="name"]').focus(); return; }
       subEdit = null; saveSubs(id === 'new' ? list.concat([rec]) : list.map((s) => (s.id === id ? Object.assign({}, s, rec) : s)), rec);
     }
@@ -2289,8 +2291,9 @@
       const jobsOn = evs.filter((s) => !s.sub); const subsOn = evs.filter((s) => s.sub).flatMap((s) => s.members);
       detail = `<div class="cal-day" id="calDay"><div class="cal-day-head"><h4>${esc(dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</h4><button type="button" class="mini" data-day-close>Close</button></div>
         ${evs.length ? '' : '<p class="hint">Nothing scheduled.</p>'}
-        ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${st.cls}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small></div><button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></div>`; }).join('')}` : ''}
-        ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw s4"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div></div>`).join('')}` : ''}
+        ${(() => { const pins = dayPins(jobsOn, subsOn); dayMapPins = pins; return pins.length ? '<div class="day-map" id="dayMap" role="img" aria-label="Map of the client addresses for this day"></div><p class="map-note" id="dayMapNote"></p>' : (evs.length ? '<p class="map-note">Add addresses to see them on a map: client address on the quote, or Address on the meal subscription.</p>' : ''); })()}
+        ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${st.cls}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small>${quoteAddr(s) ? `<small>${esc(quoteAddr(s))}</small>` : ''}</div><button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></div>`; }).join('')}` : ''}
+        ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw s4"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.address ? `<small>${esc(x.address)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div></div>`).join('')}` : ''}
       </div>`;
     }
     const range = week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
@@ -2314,6 +2317,65 @@
     return (a + (mer === 'pm' ? 12 : 0)) * 60 + Number(m[2] || 0);
   }
 
+  /* ---------- Day map: a pin per client address (Leaflet + OpenStreetMap, loaded only when a day with addresses is opened) ---------- */
+  let dayMapPins = [];
+  // Quote addresses: from the saved list (newer Code.gs), else from past quotes already loaded for reuse.
+  const quoteAddr = (s) => s.address || (lib.addrById || {})[s.id] || '';
+  function dayPins(jobsOn, subsOn) {
+    const pins = [];
+    jobsOn.forEach((s) => { const a = quoteAddr(s); if (a) pins.push({ addr: a, name: s.client || s.title || s.number, sub: s.title || '', cls: jobStatus(s).cls }); });
+    subsOn.forEach((x) => { if (x.address) pins.push({ addr: x.address, name: x.name, sub: [x.time, x.type].filter(Boolean).join(' · '), cls: 's4' }); });
+    return pins;
+  }
+  const GEO_KEY = 'wk.geo.v1';
+  let leafletP = null;
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    return (leafletP = leafletP || new Promise((res, rej) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+      const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+      js.onload = () => res(window.L); js.onerror = () => { leafletP = null; rej(new Error('map library')); }; document.head.appendChild(js);
+    }));
+  }
+  // Addresses → coordinates with OpenStreetMap's free lookup. Each address is looked up once and kept in this browser;
+  // new ones go one at a time, a second apart, as the service asks.
+  let geoQueue = Promise.resolve();
+  function geocode(addr) {
+    const key = addr.trim().toLowerCase(); const cache = readJSON(GEO_KEY) || {};
+    if (key in cache) return Promise.resolve(cache[key]);
+    geoQueue = geoQueue.then(() => new Promise((r) => setTimeout(r, 1100))).then(async () => {
+      const c2 = readJSON(GEO_KEY) || {}; if (key in c2) return c2[key];
+      let hit = null;
+      try { const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(addr)); const j = await res.json(); if (j && j[0]) hit = [Number(j[0].lat), Number(j[0].lon)]; } catch (e) { return undefined; } // offline: try again next time
+      c2[key] = hit; writeJSON(GEO_KEY, c2); return hit;
+    });
+    return geoQueue;
+  }
+  let dayMap = null;
+  async function drawDayMap() {
+    const el = $('#dayMap'); if (!el) return; const note = $('#dayMapNote');
+    const pins = dayMapPins.slice(); const home = (settings.address || '').trim();
+    if (home) pins.push({ addr: home, name: settings.business || 'Your kitchen', sub: 'Home base', cls: 'home' });
+    let L; try { L = await loadLeaflet(); } catch (e) { el.remove(); if (note) note.textContent = "Couldn't load the map right now."; return; }
+    if (!document.body.contains(el)) return;
+    if (dayMap) { try { dayMap.remove(); } catch (e) {} }
+    dayMap = L.map(el, { scrollWheelZoom: false, zoomControl: true });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(dayMap);
+    dayMap.setView([34.05, -118.25], 9);
+    const pts = []; const missing = [];
+    if (note) note.textContent = 'Finding addresses…';
+    for (const p of pins) {
+      const ll = await geocode(p.addr); if (!document.body.contains(el)) return;
+      if (!ll) { if (p.cls !== 'home') missing.push(p.name); continue; }
+      const icon = L.divIcon({ className: 'map-pin ' + p.cls, html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] });
+      L.marker(ll, { icon, title: p.name }).addTo(dayMap).bindPopup(`<b>${esc(p.name)}</b>${p.sub ? '<br>' + esc(p.sub) : ''}<br><small>${esc(p.addr)}</small>`);
+      pts.push(ll);
+    }
+    if (pts.length === 1) dayMap.setView(pts[0], 13); else if (pts.length) dayMap.fitBounds(pts, { padding: [28, 28], maxZoom: 14 });
+    if (note) note.textContent = missing.length ? `Couldn't find on the map: ${missing.join(', ')}. Check those addresses.` : '';
+  }
+  // Whenever Reports re-renders with a day open, draw its map into the fresh container.
+  new MutationObserver(() => { const el = $('#dayMap'); if (el && !el.dataset.drawn) { el.dataset.drawn = '1'; drawDayMap(); } }).observe($('#repBody'), { childList: true, subtree: true });
   function openDay(iso) { calSel = calSel === iso ? '' : iso; renderReports(); const p = $('#calDay'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   const legend = (items) => `<div class="rep-legend">${items.map(([name, , cls]) => `<span><i class="sw ${cls}"></i>${esc(name)}</span>`).join('')}</div>`;
   function stackedColumns(rows, title) {

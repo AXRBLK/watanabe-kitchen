@@ -33,9 +33,19 @@ const SUBS_TAB = 'Meal subscriptions';
 function subsTab_(ss) {
   const old = ss.getSheetByName('Subscriptions');
   if (old && !ss.getSheetByName(SUBS_TAB)) old.setName(SUBS_TAB);
-  return tab_(ss, SUBS_TAB, SUBS_HEADERS);
+  const sh = tab_(ss, SUBS_TAB, SUBS_HEADERS);
+  // Columns added since the tab was made get their headers; text columns stay plain text, "Last saved" stays a date.
+  const head = sh.getRange(1, 1, 1, SUBS_HEADERS.length).getValues()[0];
+  if (head.join('|') !== SUBS_HEADERS.join('|')) {
+    sh.getRange(1, 1, 1, SUBS_HEADERS.length).setValues([SUBS_HEADERS]).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+    const rows = Math.max(1, sh.getMaxRows() - 1);
+    sh.getRange(2, 8, rows, 1).setNumberFormat('@');
+    sh.getRange(2, 9, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+    sh.getRange(2, 10, rows, SUBS_HEADERS.length - 9).setNumberFormat('@');
+  }
+  return sh;
 }
-const SUBS_HEADERS = ['ID', 'Name', 'Price per week', 'Delivery days', 'Dietary needs', 'Starts', 'Ends', 'Active', 'Last saved', 'Type', 'Delivery time', 'Delivery instructions'];
+const SUBS_HEADERS = ['ID', 'Name', 'Price per week', 'Delivery days', 'Dietary needs', 'Starts', 'Ends', 'Active', 'Last saved', 'Type', 'Delivery time', 'Delivery instructions', 'Address'];
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in the app
 const SPENDING_HEADERS = ['Quote #', 'Client', 'Covers', 'Spent', 'Estimate for this', 'Difference', 'Note', 'Last saved', 'Quote ID', 'Entry ID'];
 /* Older sheets: add any newer columns (spending, closed) just before the hidden data column, so every other column stays put. */
@@ -170,6 +180,7 @@ const ACTIONS = {
         // For Reports
         // For the Reports calendar: when the job runs.
         start: ((dataOf_(r) || {}).start) || '', end: ((dataOf_(r) || {}).end) || '',
+        address: (((dataOf_(r) || {}).client) || {}).address || '', // for the day map
         hoursActual: hoursActualOf_(dataOf_(r)),
         sched: (function (d) { const s = (d && d.schedule) || {}; return { mode: s.mode || 'days', weekdays: s.weekdays || [] }; })(dataOf_(r)), hours: Number(r[qc_('Hours')]) || 0, labor: Number(r[qc_('Labor')]) || 0,
         markup: Number(r[qc_('Markup $')]) || 0, service: Number(r[qc_('Service fee')]) || 0, groceries: Number(r[qc_('Groceries (estimate)')]) || 0,
@@ -257,7 +268,7 @@ const ACTIONS = {
     const subs = sh.getRange(2, 1, last - 1, SUBS_HEADERS.length).getValues().filter(function (r) { return String(r[0]); }).map(function (r) {
       return { id: String(r[0]), name: String(r[1]), price: Number(r[2]) || 0,
         days: String(r[3]).split(/[,\s]+/).map(function (d) { return DAY_NAMES.indexOf(d.slice(0, 3)); }).filter(function (i) { return i >= 0; }),
-        diet: String(r[4]), start: dateStr_(r[5]), end: dateStr_(r[6]), active: String(r[7]).toLowerCase() !== 'no', type: String(r[9] || ''), time: String(r[10] || ''), notes: String(r[11] || '') };
+        diet: String(r[4]), start: dateStr_(r[5]), end: dateStr_(r[6]), active: String(r[7]).toLowerCase() !== 'no', type: String(r[9] || ''), time: String(r[10] || ''), notes: String(r[11] || ''), address: String(r[12] || '') };
     });
     return { subs: subs };
   },
@@ -269,7 +280,7 @@ const ACTIONS = {
       const row = findRow_(sh, 1, s.id) || sh.getLastRow() + 1;
       const days = (s.days || []).slice().sort().map(function (i) { return DAY_NAMES[i]; }).filter(String).join(', ');
       sh.getRange(row, 1, 1, SUBS_HEADERS.length).setValues([[txt_(s.id), txt_(s.name || ''), n_(s.price), days, txt_(s.diet || ''),
-        /^\d{4}-\d{2}-\d{2}$/.test(s.start || '') ? isoToDate_(s.start) : '', /^\d{4}-\d{2}-\d{2}$/.test(s.end || '') ? isoToDate_(s.end) : '', s.active === false ? 'No' : 'Yes', new Date(), txt_(s.type || ''), txt_(s.time || ''), txt_(s.notes || '')]]);
+        /^\d{4}-\d{2}-\d{2}$/.test(s.start || '') ? isoToDate_(s.start) : '', /^\d{4}-\d{2}-\d{2}$/.test(s.end || '') ? isoToDate_(s.end) : '', s.active === false ? 'No' : 'Yes', new Date(), txt_(s.type || ''), txt_(s.time || ''), txt_(s.notes || ''), txt_(s.address || '')]]);
       sh.getRange(row, 3).setNumberFormat('$#,##0.00'); sh.getRange(row, 6, 1, 2).setNumberFormat('yyyy-mm-dd');
       return { id: s.id };
     } finally { lock.releaseLock(); }
