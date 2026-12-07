@@ -515,7 +515,8 @@
       const pq = migrate(entry.quote); const people = Number(pq.people) || 0;
       // Past clients, newest details first (the list arrives newest first).
       const cl = pq.client || {}; const ck = String(cl.name || '').trim().toLowerCase();
-      if (ck && !clients.has(ck)) clients.set(ck, { name: cl.name.trim(), email: cl.email || '', phone: cl.phone || '', address: cl.address || '', from: pq.number || '' });
+      if (ck && !clients.has(ck)) clients.set(ck, { name: cl.name.trim(), email: cl.email || '', phone: cl.phone || '', address: cl.address || '', from: pq.number || '', count: 0 });
+      if (ck) clients.get(ck).count++; // every saved quote for this client
       const ran = ranText(WKCalc.calc(pq).actual.ratio);
       const from = [pq.number, pq.client && pq.client.name, ran && 'groceries ran ' + ran].filter(Boolean).join(' · ');
       pq.days.forEach((d, i) => {
@@ -538,7 +539,7 @@
   function renderClientPick() {
     const list = lib.clients || [];
     const sel = $('#clientPick'); sel.hidden = !list.length;
-    sel.innerHTML = `<option value="">Past client…</option>${list.map((c, i) => `<option value="${i}">${esc(c.name)}${c.from ? ' · ' + esc(c.from) : ''}</option>`).join('')}`;
+    sel.innerHTML = `<option value="">Past client…</option>${list.map((c, i) => `<option value="${i}">${esc(c.name)} · ${plural(c.count || 1, 'quote')}</option>`).join('')}`;
   }
   $('#clientPick').addEventListener('change', (e) => {
     const c = (lib.clients || [])[Number(e.target.value)]; e.target.value = '';
