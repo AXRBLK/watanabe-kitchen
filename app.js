@@ -237,7 +237,8 @@
     const ha = hoursActual(c);
     $('#groceriesNote').textContent = [lines ? plural(lines, 'item') + ' on the list' : '', c.actual.total > 0 ? money(c.actual.total) + ' spent' : '', ha ? hrs(ha.act) + ' worked' : ''].filter(Boolean).join(' · ') || 'Optional: a quick shopping list, what you actually spent, and the hours you actually worked';
     // Rows follow the menu days; rebuild them only when the days or estimates change (not while she's typing in one).
-    const ahSig = JSON.stringify(q.days.map((d, i) => [d.id, d.label, d.prep, d.cook, (c.dayTotals[i] || {}).uses]));
+    const ahSig = JSON.stringify([q.days.map((d, i) => [d.id, d.label, d.prep, d.cook, (c.dayTotals[i] || {}).uses]), byCookDay(), c.serviceDays, q.start, q.schedule]);
+    $('#hoursByDayWrap').hidden = c.serviceDays < 2; $('#hoursByDay').checked = byCookDay();
     if (ahSig !== renderActualHours.sig && !$('#actualHours').contains(document.activeElement)) { renderActualHours.sig = ahSig; renderActualHours(); }
     $('#hoursSum').textContent = ha ? `Worked ${hrs(ha.act)} against ${hrs(ha.est)} estimated (${ha.act > ha.est ? hrs(ha.act - ha.est) + ' over' : ha.act < ha.est ? hrs(ha.est - ha.act) + ' under' : 'right on'}).` : '';
     $$('#actuals .actual').forEach((row) => {
@@ -771,7 +772,32 @@
 
   /* What she keeps: labor plus markup, plus (or minus) the difference between grocery estimate and actual spend. */
   /* Hours she actually worked: whole-job totals per menu day (prep and cooking). Blank fields fall back to the estimate. */
+  // Or, with "Break out by cooking day" on: one prep/cooking pair per cooking day (its own data, separate from the menu days).
+  const byCookDay = () => !!(q.hoursByDay && q.hoursByDay.on) && (lastCalc || WKCalc.calc(q)).serviceDays > 1;
+  const blankNum = (v) => (v === '' || v == null ? null : Number(v));
+  // The cooking days of this job: real dates when it repeats weekly from a start date, otherwise Day 1, Day 2, …
+  function cookDays(c) {
+    const n = Math.min(c.serviceDays || 0, 200); const out = [];
+    const s = q.schedule;
+    if (s.mode === 'weeks' && /^\d{4}-\d{2}-\d{2}$/.test(q.start || '') && (s.weekdays || []).length) {
+      const [y, m, d] = q.start.split('-').map(Number); const t = new Date(y, m - 1, d); let wk = 0, lastMon = null;
+      for (let i = 0; out.length < n && i < 800; i++, t.setDate(t.getDate() + 1)) {
+        const wd = (t.getDay() + 6) % 7; const mon = new Date(t); mon.setDate(t.getDate() - wd); const mk = mon.toDateString();
+        if (s.weekdays.indexOf(wd) < 0) continue;
+        if (mk !== lastMon) { wk++; lastMon = mk; }
+        out.push({ key: String(out.length + 1), label: t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), week: wk });
+      }
+    }
+    for (let i = out.length; i < n; i++) out.push({ key: String(i + 1), label: 'Day ' + (i + 1), week: 0 });
+    return out;
+  }
   function hoursActual(c) {
+    if (byCookDay()) {
+      const rows = (q.hoursByDay && q.hoursByDay.days) || {}; const days = cookDays(c); const N = days.length || 1;
+      const ep = (c.prepHours || 0) / N, ec = (c.cookHours || 0) / N; let any = false, act = 0;
+      days.forEach((x) => { const e = rows[x.key] || {}; const p = blankNum(e.prep), k = blankNum(e.cook); if (p != null || k != null) any = true; act += (p != null ? p : ep) + (k != null ? k : ec); });
+      return any ? { est: (c.prepHours || 0) + (c.cookHours || 0), act } : null;
+    }
     const ah = q.actualHours || {}; let any = false, est = 0, act = 0;
     q.days.forEach((d, i) => {
       const t = c.dayTotals[i] || {}; const uses = t.uses || 0; if (!uses) return;
@@ -784,6 +810,19 @@
   }
   function renderActualHours() {
     const c = lastCalc || WKCalc.calc(q); const ah = q.actualHours || {};
+    if (byCookDay()) {
+      const rows = q.hoursByDay.days || {}; const days = cookDays(c); const N = days.length || 1;
+      const ep = (c.prepHours || 0) / N, ec = (c.cookHours || 0) / N; const multiWeek = days.some((x) => x.week > 1);
+      $('#actualHours').innerHTML = days.map((x, i) => {
+        const e = rows[x.key] || {};
+        return `${multiWeek && (i === 0 || days[i - 1].week !== x.week) ? `<p class="ah-week">Week ${x.week}</p>` : ''}<div class="ah-row bd${i === 0 ? ' first' : ''}" data-ahd="${x.key}">
+        <span class="ah-name">${esc(x.label)}${i === 0 ? `<small>estimated ${hrs(ep)} prep, ${hrs(ec)} cooking a day</small>` : ''}</span>
+        <label><span class="ah-l">Prep</span> <span class="unit"><input type="number" min="0" step="0.25" data-ah-f="prep" value="${e.prep ?? ''}" placeholder="${+ep.toFixed(2)}"><i>hrs</i></span></label>
+        <label><span class="ah-l">Cooking</span> <span class="unit"><input type="number" min="0" step="0.25" data-ah-f="cook" value="${e.cook ?? ''}" placeholder="${+ec.toFixed(2)}"><i>hrs</i></span></label>
+      </div>`;
+      }).join('');
+      return;
+    }
     const days = q.days.map((d, i) => ({ d, i, uses: (c.dayTotals[i] || {}).uses || 0 })).filter((x) => x.uses);
     const one = days.length === 1;
     $('#actualHours').innerHTML = days.map(({ d, i, uses }) => {
@@ -797,10 +836,15 @@
   }
   $('#actualHours').addEventListener('input', (e) => {
     const f = e.target.dataset.ahF; if (!f) return;
+    const val = e.target.value === '' ? '' : Number(e.target.value);
+    const dayRow = e.target.closest('[data-ahd]');
+    if (dayRow) { const k = dayRow.dataset.ahd; q.hoursByDay.days = q.hoursByDay.days || {}; q.hoursByDay.days[k] = Object.assign({}, q.hoursByDay.days[k], { [f]: val }); refresh(); return; }
     const id = e.target.closest('[data-ah]').dataset.ah;
     q.actualHours = q.actualHours || {}; q.actualHours[id] = Object.assign({}, q.actualHours[id], { [f]: e.target.value === '' ? '' : Number(e.target.value) });
     refresh();
   });
+  // The switch keeps both sets of numbers; it only picks which one counts.
+  $('#hoursByDay').addEventListener('change', (e) => { q.hoursByDay = Object.assign({ days: {} }, q.hoursByDay, { on: e.target.checked }); renderActualHours.sig = null; refresh(); });
   function takeHome(c) {
     const C = WKCalc.cents;
     const savings = c.actual.total > 0 ? C(c.actual.estimate - c.actual.total) : 0;

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261210z">
+<link rel="stylesheet" href="styles.css?v=20261211a">
 </head>
 <body>
 
@@ -161,7 +161,12 @@
           <div id="actuals"></div>
           <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
           <p class="hint" id="actualSum"></p>
-          <h3>Hours you actually worked <span class="info" tabindex="0" role="img" aria-label="Total prep and cooking hours for the whole job, by menu day when there's more than one. Leave blank to use the estimate. Used for what you keep per hour, here and in Reports." data-tip="Total prep and cooking hours for the whole job, by menu day when there's more than one. Leave blank to use the estimate.&#10;&#10;Used for what you keep per hour, here and in Reports.">i</span></h3>
+          <h3>Hours you actually worked <span class="info" tabindex="0" role="img" aria-label="Total prep and cooking hours for the whole job, by menu day when there's more than one. Turn on “Break out by cooking day” to enter each cooking day on its own instead. Leave blank to use the estimate. Used for what you keep per hour, here and in Reports." data-tip="Total prep and cooking hours for the whole job, by menu day when there's more than one. Turn on “Break out by cooking day” to enter each cooking day on its own instead. Leave blank to use the estimate.&#10;&#10;Used for what you keep per hour, here and in Reports.">i</span></h3>
+          <label class="switch ah-switch" id="hoursByDayWrap" hidden>
+            <input type="checkbox" id="hoursByDay" role="switch">
+            <span class="track" aria-hidden="true"><span class="knob"></span></span>
+            <span class="switch-text">Break out by cooking day</span>
+          </label>
           <div id="actualHours" class="actual-hours"></div>
           <p class="hint" id="hoursSum"></p>
         </details>
@@ -406,7 +411,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261210z"></script>
-<script src="app.js?v=20261210z"></script>
+<script src="calc.js?v=20261211a"></script>
+<script src="app.js?v=20261211a"></script>
 </body>
 </html>

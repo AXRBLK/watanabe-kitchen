@@ -375,3 +375,4 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   type per day ("Postpartum box ×2").
 - Reports calendar: "This week" (the default) shows details in each day: client, quote and status for jobs; name, delivery time, dietary needs and instructions for meal subscriptions. 30 / 60 / 90 days can look ahead (Upcoming) or back (Past). Click any day to see everything on it, with deliveries sorted by time.
 - Reports table headers have info icons saying where each number comes from and how to fill it in.
+- Hours you actually worked: "Break out by cooking day" switches from per-menu-day totals to one prep/cooking pair per cooking day (real dates for weekly jobs with a start date, otherwise Day 1, Day 2, …). Both sets are kept; the switch picks which one counts. Blank days use the estimate (total estimated hours ÷ cooking days).

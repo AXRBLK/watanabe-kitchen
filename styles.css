@@ -1031,3 +1031,13 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 /* Info icons that use the shared report tooltip (so a scrolling table can't clip them) */
 .info.tt::after { display: none; }
 .rep-table th .info { margin-left: 4px; }
+
+.ah-switch { margin: 2px 0 8px; }
+.ah-week { margin: 8px 0 0; font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); }
+
+/* By cooking day: one compact row per day; column labels only on the first row */
+.ah-row.bd { padding: 4px 0; align-items: center; }
+.ah-row.bd:not(.first) .ah-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ah-row.bd .ah-name { font-size: 14px; }
+.ah-row.bd input { margin-top: 0; padding-top: 6px; padding-bottom: 6px; }
+.ah-row.bd.first { align-items: end; }
