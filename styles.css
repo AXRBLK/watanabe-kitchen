@@ -824,3 +824,5 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .client-name label { margin-bottom: 0; }
 .client-name select { width: auto; max-width: 260px; font-family: var(--sans); font-size: 13px; padding: 9px 10px; }
 .client-name:has(select[hidden]) { grid-template-columns: 1fr; }
+.lines .sub2 .gm-row { display: flex; justify-content: space-between; padding: 0; border: 0; }
+.lines .sub2 .gm-row small { font-size: 10px; opacity: 0.8; margin-left: 4px; }

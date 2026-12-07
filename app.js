@@ -723,6 +723,19 @@
 
   const hrs = (n) => `${+Number(n).toFixed(2)} hr${Number(n) === 1 ? '' : 's'}`;
   /* "2 hrs prep × 3 days = 6 hrs", per menu day: for her eyes only. */
+  /* Grocery estimate split by meal, across every cooking day: for her eyes only. */
+  function groceriesByMeal(c) {
+    if (c.seasonal || !c.groceries) return '';
+    const by = new Map();
+    q.days.forEach((d, i) => {
+      const uses = (c.dayTotals[i] || {}).uses || 0; if (!uses) return;
+      d.dishes.forEach((x) => { const g = Number(x.groceries) || 0; if (!g) return; const m = mealInList(x.meal) || 'No meal'; by.set(m, (by.get(m) || 0) + g * uses); });
+    });
+    if (by.size < 2) return ''; // one meal: nothing to split
+    const order = q.meals.concat(['No meal']);
+    const rows = Array.from(by.entries()).sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]));
+    return `<div class="sub2 by-meal">${rows.map(([m, v]) => `<div class="gm-row"><span>${esc(m)}</span><span>${money(v)} <small>${Math.round((v / c.groceries) * 100)}%</small></span></div>`).join('')}</div>`;
+  }
   function hoursBreakdown(c) {
     const many = c.dayTotals.filter((d) => d.uses > 0).length > 1;
     const groups = [];
@@ -779,6 +792,7 @@
         <div class="sub"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>${money(cents2(c.markup - c.markupParts.rounding))}</span></div>
         ${c.markupParts.rounding ? `<div class="sub"><span>Rounded ${c.roundMode === 'nearest' ? 'to the nearest' : c.roundMode + ' to'} $5${c.roundedBeforeTax ? ' (before tax)' : ''}</span><span>${c.markupParts.rounding > 0 ? '+' : '−'}${money(Math.abs(c.markupParts.rounding))}</span></div>` : ''}
         <div><span>Groceries (estimate)</span><b>${money(c.groceries)}</b></div>
+        ${groceriesByMeal(c)}
         ${c.shopEstimate > 0 ? `<div class="sub"><span>Shopping list so far</span><span>${money(c.shopEstimate)}</span></div>` : ''}
         ${c.actual.total > 0 ? `<div class="sub"><span>Actually spent${c.actual.ratio ? ' (' + ranText(c.actual.ratio) + ')' : ''}</span><span>${money(c.actual.total)}</span></div>` : ''}
         <div><span>Materials &amp; misc.</span><b>${money(c.extras)}</b></div>
