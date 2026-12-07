@@ -198,7 +198,7 @@ const ACTIONS = {
         ['Invoice date', issued],
         ['Payment due', due],
         ['Quote reference', txt_(q.number)],
-        ['', ''],
+        [s.dates ? 'Service dates' : '', txt_(s.dates || '')],
         ['Bill to', ''],
         [txt_(client.name), ''],
         [txt_(client.email), ''],
@@ -223,7 +223,7 @@ const ACTIONS = {
       sh.getRange(2, 1, 1, 2).merge().setBackground(OLIVE).setFontColor(CREAM);
       sh.setRowHeight(1, 54);
       sh.getRange(4, 1, 1, 2).setFontSize(16).setFontWeight('bold');
-      sh.getRange(4, 2, 4, 1).setHorizontalAlignment('right');
+      sh.getRange(4, 2, 5, 1).setHorizontalAlignment('right');
       sh.getRange(5, 2, 2, 1).setNumberFormat('mmmm d, yyyy');
       sh.getRange(9, 1).setFontWeight('bold');
       sh.getRange(14, 1, 1, 2).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);

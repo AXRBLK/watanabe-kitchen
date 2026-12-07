@@ -40,8 +40,13 @@
         <label>What you're quoting <input type="text" data-k="title" placeholder="Postpartum meals, two weeks"></label>
         <div class="row two">
           <label>Quote date <input type="date" data-k="date"></label>
-          <label>Quote is good for <span class="unit"><input type="number" min="0" step="1" data-k="validDays"><i>days</i></span></label>
+          <span></span>
         </div>
+        <div class="row two">
+          <label>Start date <input type="date" data-k="start"></label>
+          <label id="endWrap">End date <input type="date" data-k="end"></label>
+        </div>
+        <p class="hint" id="dateHint"></p>
         <label>A note to the client <textarea rows="3" data-k="intro" placeholder="Shown under the title on the PDF"></textarea></label>
       </section>
 
@@ -200,6 +205,7 @@
         <option value="none">None</option>
       </select>
     </label>
+    <label>Note printed on every quote <textarea rows="3" data-s="changeNote"></textarea></label>
     <label>Payment instructions (printed on invoices) <textarea rows="2" data-s="payment"></textarea></label>
     <h3>Google Sheet connection</h3>
     <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>

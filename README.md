@@ -26,6 +26,15 @@ creates invoices there.
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
 - Per meal / person / day / week figures divide the pre-tax subtotal.
 
+## Dates
+
+- Start and end dates are a topline range for setting expectations; they don't
+  change any counts or prices. The end date only appears when the job has more
+  than one cooking day.
+- The range prints at the top of the quote PDF and the invoice tab.
+- Every quote ends with a note (editable in Settings) that a change to the
+  arrangement means the price and terms will be renegotiated.
+
 ## Schedule
 
 - "Repeat the menu for X days": the job has X cooking days. The menu days she

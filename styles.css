@@ -13,6 +13,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { background: var(--olive); }
 body {
   margin: 0;
@@ -299,6 +300,7 @@ body.preview #doc {
 .d-day h4 { font-family: var(--sans); font-weight: 500; font-size: 8.5pt; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); margin: 0 0 0.07in; break-after: avoid; }
 .d-meal { font-style: italic; font-size: 12pt; color: var(--soft); margin: 0.1in 0 0.04in; break-after: avoid; }
 .d-tags { font-family: var(--sans); font-style: normal !important; font-size: 7.5pt; letter-spacing: 0.12em; text-transform: uppercase; }
+.d-dates { font-style: italic; font-size: 17pt; margin: -0.08in 0 0.16in; }
 .d-diet { font-family: var(--sans); font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin: -0.18in 0 0.3in; }
 .d-repeat { font-style: italic; color: var(--soft); margin: 0; }
 .d-item { display: flex; justify-content: space-between; gap: 0.3in; padding: 0.13in 0; border-top: 1px solid var(--rule); break-inside: avoid; }

@@ -33,6 +33,7 @@
     rate: 75,
     markupPct: 20,
     fx: 'shimmer-spin',
+    changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     payment: '',
     url: '',
     key: '',
@@ -50,7 +51,7 @@
   function blankDay(n) { return { id: uid(), label: 'Day ' + n, prep: 0, cook: 0, dishes: [blankDish()] }; }
   function blankQuote() {
     return {
-      id: uid(), number: '', date: today(), validDays: 14,
+      id: uid(), number: '', date: today(), start: '', end: '',
       client: { name: '', email: '' }, title: '', intro: '',
       people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'],
       schedule: { mode: 'days', count: 1, weeks: 2, weekdays: [] },
@@ -540,7 +541,7 @@
     const k = q.headline;
     const kk = k === 'week' && c.mode !== 'weeks' ? 'total' : k; // a job counted in days has no per-week price
     const meta = [q.client.name && 'Prepared for ' + q.client.name, niceDate(q.date), q.number && 'Quote ' + q.number].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
-    const valid = q.validDays > 0 ? `This quote is good for ${plural(q.validDays, 'day')}.` : '';
+    const range = dateRange(c);
     const extrasLines = q.extras.filter((x) => x.amount > 0).map((x) => `<div><span>${esc(x.label || 'Materials & rentals')}</span><span>${money(x.amount)}</span></div>`).join('');
     const breakdown = q.showBreakdown ? `
         <div><span>Chef service: menu planning, shopping, prep and cooking</span><span>${money(c.service)}</span></div>
@@ -575,6 +576,7 @@
       <tbody><tr><td>
         <div class="d-head"><img class="${settings.logo ? 'custom' : 'mono'}" src="${esc(logoSrc())}" alt="${esc(settings.business)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'wordmark',textContent:this.alt}))"></div>
         <h1 class="d-title">${esc(q.title || 'Your menu')}</h1>
+        ${range ? `<p class="d-dates">${esc(range)}</p>` : ''}
         ${meta ? `<p class="d-meta">${meta}</p>` : ''}
         ${dietLine ? `<p class="d-diet">${esc(dietLine)}</p>` : ''}
         ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
@@ -589,7 +591,7 @@
           </div>
           ${lines}
         </section>
-        ${q.notes || valid ? `<section class="d-sec"><h2>the details</h2><p class="d-notes">${esc([q.notes, valid].filter(Boolean).join('\n\n'))}</p></section>` : ''}
+        ${q.notes || settings.changeNote ? `<section class="d-sec"><h2>the details</h2><p class="d-notes">${esc([q.notes, settings.changeNote].filter(Boolean).join('\n\n'))}</p></section>` : ''}
         <div class="d-foot">
           <p class="jp">いただきます!</p>
           ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
@@ -597,6 +599,20 @@
         </div>
       </td></tr></tbody>
     </table>`;
+  }
+
+  /* Topline dates. One cooking day: just the start date. More than one: start to end. */
+  const longDate = (iso, weekday) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-US', Object.assign({ month: 'long', day: 'numeric', year: 'numeric' }, weekday ? { weekday: 'long' } : {})); };
+  const multiDay = (c) => c.serviceDays > 1;
+  function dateRange(c) {
+    const s = q.start, e = multiDay(c) ? q.end : '';
+    if (!s) return '';
+    if (!e || e === s || e < s) return longDate(s, !multiDay(c));
+    const [sy, sm] = s.split('-'); const [ey, em] = e.split('-');
+    const start = longDate(s).replace(/, \d{4}$/, '');
+    if (sy === ey && sm === em) return `${start} – ${Number(e.split('-')[2])}, ${ey}`;
+    if (sy === ey) return `${start} – ${longDate(e)}`;
+    return `${longDate(s)} – ${longDate(e)}`;
   }
 
   function renderBrand() {
@@ -612,6 +628,11 @@
   let lastCalc = null;
   function refresh() {
     const c = (lastCalc = WKCalc.calc(q));
+    $('#endWrap').hidden = !multiDay(c);
+    const dh = $('#dateHint');
+    dh.className = 'hint' + (multiDay(c) && q.start && q.end && q.end < q.start ? ' warn' : '');
+    dh.textContent = !q.start ? '' : dh.className.indexOf('warn') >= 0 ? 'The end date is before the start date.'
+      : multiDay(c) && !q.end ? 'Add an end date; the job has more than one cooking day.' : `Shown at the top of the quote and invoice: ${dateRange(c)}.`;
     const rh = $('#rotationHint');
     rh.className = 'hint' + (c.unserved ? ' warn' : '');
     rh.textContent = c.unserved
@@ -654,6 +675,7 @@
       subtotal: c.subtotal, taxPct: c.taxPct, tax: c.tax, total: c.total,
       perMeal: c.views.meal, perPerson: c.views.person, perDay: c.views.day, perWeek: c.views.week,
       menu: q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
+      dates: dateRange(c),
       extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & rentals', amount: WKCalc.cents(x.amount) })),
     };
   }
@@ -932,7 +954,7 @@
       q = migrate(r.quote);
       if (b.hasAttribute('data-copy')) {
         // Same menu, costs and photos; a fresh quote for a new client.
-        Object.assign(q, { id: uid(), number: '', date: today(), client: { name: '', email: '' }, invoices: [], actuals: [] });
+        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', client: { name: '', email: '' }, invoices: [], actuals: [] });
         q.shop.forEach((x) => (x.got = false));
       }
       $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
