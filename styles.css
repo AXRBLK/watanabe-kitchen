@@ -1231,3 +1231,17 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .map-tip { pointer-events: none; z-index: 1000; transition: none; }
 .map-tip .mt-kind { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 6px; border-radius: 3px; background: var(--k); color: #fff; font: 700 9px/1 var(--sans); vertical-align: 1px; }
 .leaflet-tooltip { transition: none !important; }
+.sub-rec.flash, .sub-item.flash { animation: cardFlash 1.6s ease-out; border-radius: 10px; }
+
+/* Password lock */
+.lock { display: none; }
+html.locked .lock { display: grid; position: fixed; inset: 0; z-index: 10000; place-items: center; background: var(--olive, #2f301f); }
+html[data-ui='light'].locked .lock { background: #ebe6db; }
+html.locked body > :not(.lock) { visibility: hidden; }
+html.locked body { overflow: hidden; }
+.lock-box { display: flex; flex-direction: column; gap: 14px; width: min(320px, 86vw); text-align: center; }
+.lock-box h1 { margin: 0 0 4px; font-family: 'Shrikhand', serif; font-weight: 400; font-size: 30px; }
+.lock-box label { text-align: left; }
+.lock-box .pill { align-self: center; }
+.lock-logo { align-self: center; }
+.lock-logo svg, .lock-logo img { width: 72px; height: 72px; }

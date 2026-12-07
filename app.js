@@ -1584,7 +1584,7 @@
     }
     say('Saving quote…'); busyText('Saving the quote…');
     const r = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
-    q.number = r.number;
+    q.number = r.number; if (curView === 'build' || curView === 'preview') setRoute(quoteRoute(curView), true);
     if (r.invoices) setInvoices(r.invoices); // the sheet's record wins over anything remembered here
     loadLibrary(); markSaved();
     return r;
@@ -1936,7 +1936,67 @@
     $('#reportView').hidden = view !== 'reports';
     if (view === 'reports') showReports();
     if (home) renderHomeWeek(); else $('#homeWeek').hidden = true;
+    curView = view; setRoute(view === 'home' ? '' : view === 'reports' ? 'reports' : quoteRoute(view));
     window.scrollTo(0, 0);
+  }
+  /* ---------- Links: every screen has its own address, so it can be shared or bookmarked ----------
+       #/                          home
+       #/new                       a new quote
+       #/quote/Q-0012              that quote (Build)      #/quote/Q-0012/preview   its client view
+       #/quote/draft               the quote being worked on that isn't saved yet
+       #/reports                   Reports
+       #/calendar/week | 30 | 60 | 90 | past-30 | past-60 | past-90     the calendar, in that range
+       #/calendar/2026-12-09       that day opened (map, deliveries, markets)
+       #/subscriptions             meal subscriptions      #/subscriptions/<id>   one of them, highlighted
+       #/settings                  Settings
+     Links use the quote number, which is what's on the PDF and in the sheet. */
+  let curView = 'home'; let routing = false; let settingsBack = '';
+  const quoteRoute = (view) => `quote/${encodeURIComponent(q.number || 'draft')}${view === 'preview' ? '/preview' : ''}`;
+  const calRoute = () => (calSel ? `calendar/${calSel}` : `calendar/${calDays === 'week' ? 'week' : (calDir === 'past' ? 'past-' : '') + calDays}`);
+  function setRoute(path, replace) {
+    if (routing) return;
+    const h = '#/' + path; if (location.hash === h || (!path && (location.hash === '' || location.hash === '#/'))) return;
+    history[replace ? 'replaceState' : 'pushState'](null, '', h);
+  }
+  // Wait for an element that Reports draws after loading, then bring it into view.
+  function whenShown(sel, fn) { let n = 0; const t = setInterval(() => { const el = $(sel); if (el || ++n > 80) { clearInterval(t); if (el) fn(el); } }, 120); }
+  async function route() {
+    const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+    const [a, b, c] = parts;
+    routing = true;
+    try {
+      if (a === 'settings') { if (!$('#dlgSettings').open) { routing = false; await $('#btnSettings').onclick(); } return; }
+      if ($('#dlgSettings').open) $('#dlgSettings').close();
+      if (!a) { setView('home'); return; }
+      if (a === 'new') { history.replaceState(null, '', '#/'); routing = false; $('#btnNew').click(); return; }
+      if (a === 'quote') {
+        const view = c === 'preview' ? 'preview' : 'build';
+        if (!b || b === 'draft' || b === q.number) { setView(view); return; }
+        // Another saved quote: find its id by number in the sheet's list, then open it.
+        if (!settings.url) { setView('home'); say('Connect the Google Sheet in Settings to open saved quotes from a link.', true); return; }
+        if (!savedQuotes) { busy('Finding ' + b + '…'); try { await loadSaved(); } catch (e) { done(); say("Couldn't reach the sheet to open " + esc(b) + '.', true); setView('home'); return; } done(); }
+        const hit = (savedQuotes || []).find((s) => String(s.number).toLowerCase() === b.toLowerCase());
+        if (!hit) { setView('home'); say(`There's no quote ${esc(b)} in the sheet.`, true); return; }
+        routing = false; await openSavedById(hit.id); if (view === 'preview' && q.number === hit.number) setView('preview');
+        return;
+      }
+      if (a === 'reports') { setView('reports'); return; }
+      if (a === 'calendar') {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(b || '')) { calDays = 'week'; calSel = b; }
+        else { calSel = ''; const m = /^(past-)?(\d+|week)$/.exec(b || 'week') || []; calDays = m[2] && m[2] !== 'week' ? Number(m[2]) : 'week'; calDir = m[1] ? 'past' : 'ahead'; }
+        // A day outside this week: show the 30 days around it instead, so it's in range.
+        if (calSel) { const now = new Date(); now.setHours(0, 0, 0, 0); const sun = new Date(now); sun.setDate(now.getDate() - now.getDay()); const sel = dateOf(calSel); if (sel < sun || sel > new Date(sun.getTime() + 6 * 864e5)) { calDays = 30; calDir = sel < now ? 'past' : 'ahead'; } }
+        setView('reports');
+        whenShown(calSel ? '#calDay' : '#repBody .cal', (el) => el.closest('.rep-card').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+        return;
+      }
+      if (a === 'subscriptions') {
+        setView('reports');
+        whenShown(b ? `[data-sub-edit="${CSS.escape(b)}"]` : '.rep-card.subs', (el) => { const box = b ? el.closest('.sub-rec') || el.closest('.sub-item') : el; box.scrollIntoView({ behavior: 'smooth', block: b ? 'center' : 'start' }); box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 1600); });
+        return;
+      }
+      setView('home');
+    } finally { routing = false; }
   }
   /* Home: this week's calendar under the buttons, loaded after the page is up. Clicking a day opens it in Reports. */
   let homeWeekBusy = false;
@@ -1962,7 +2022,7 @@
     const day = t.closest('[data-day]');
     if (day || t.closest('[data-hw-full]')) {
       calDays = day ? 'week' : 30; calSel = day ? day.dataset.day : ''; // a day opens in its week; the button opens the next 30 days
-      setView('reports');
+      setView('reports'); setRoute(calRoute(), true);
       // Bring the calendar (and the day she clicked) into view once Reports has drawn it.
       let n = 0; const tm = setInterval(() => { const target = $(calSel ? '#calDay' : '#repBody .cal'); if (target || ++n > 60) { clearInterval(tm); if (target) target.closest('.rep-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 120);
     }
@@ -1972,7 +2032,7 @@
   $('#btnReports').onclick = () => { closeSaved(); setView('reports'); };
   // Home "+ Meal subscription": go to Reports and scroll to the Meal subscriptions card once it has rendered.
   $('#btnNewSub').onclick = () => {
-    closeSaved(); setView('reports');
+    closeSaved(); setView('reports'); setRoute('subscriptions', true);
     let tries = 0;
     const t = setInterval(() => {
       const card = $('.rep-card.subs');
@@ -2459,10 +2519,10 @@
       <div class="cal${week ? ' week' : ''}"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>${detail}`;
   }
   $('#repBody').addEventListener('click', (e) => {
-    const r = e.target.closest('[data-cal]'); if (r) { calDays = r.dataset.cal === 'week' ? 'week' : Number(r.dataset.cal); renderReports(); return; }
-    const dr = e.target.closest('[data-caldir]'); if (dr) { calDir = dr.dataset.caldir; renderReports(); return; }
+    const r = e.target.closest('[data-cal]'); if (r) { calDays = r.dataset.cal === 'week' ? 'week' : Number(r.dataset.cal); renderReports(); setRoute(calRoute()); return; }
+    const dr = e.target.closest('[data-caldir]'); if (dr) { calDir = dr.dataset.caldir; renderReports(); setRoute(calRoute()); return; }
     const ev = e.target.closest('[data-open]'); if (ev) { openSavedById(ev.dataset.open); return; }
-    if (e.target.closest('[data-day-close]')) { calSel = ''; renderReports(); return; }
+    if (e.target.closest('[data-day-close]')) { calSel = ''; renderReports(); setRoute(calRoute()); return; }
     const day = e.target.closest('[data-day]'); if (day) openDay(day.dataset.day);
   });
   $('#repBody').addEventListener('keydown', (e) => { const day = e.target.closest('[data-day]'); if (day && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDay(day.dataset.day); } });
@@ -2729,7 +2789,7 @@
   }
   // Whenever Reports re-renders with a day open, draw its map into the fresh container.
   new MutationObserver(() => { const el = $('#dayMap'); if (el && !el.dataset.drawn) { el.dataset.drawn = '1'; drawDayMap(); } }).observe($('#repBody'), { childList: true, subtree: true });
-  function openDay(iso) { calSel = calSel === iso ? '' : iso; renderReports(); const p = $('#calDay'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  function openDay(iso) { calSel = calSel === iso ? '' : iso; renderReports(); setRoute(calRoute()); const p = $('#calDay'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   const legend = (items) => `<div class="rep-legend">${items.map(([name, , cls]) => `<span><i class="sw ${cls}"></i>${esc(name)}</span>`).join('')}</div>`;
   function stackedColumns(rows, title) {
     const W = 1100, H = 280, L = 50, B = 28, T = 10;
@@ -2936,6 +2996,7 @@
     $('#connState').textContent = settings.url && settings.key ? `Sheet connected · Maps ${(settings.mapsKey || '').trim() ? 'on' : 'off'}` : 'Not set up';
     $('#mapsState').textContent = (settings.mapsKey || '').trim() ? 'On' : 'Off (free map)';
     $('#settingsStatus').textContent = ''; renderImagePreviews(); $('#dlgSettings').showModal();
+    if (!/^#\/settings/.test(location.hash)) { settingsBack = location.hash.replace(/^#\/?/, ''); setRoute('settings', true); }
     // Show the latest from the sheet, in case it was edited there.
     if (settings.url && !sharedDirty && await loadShared()) fillSettings();
   };
@@ -2966,6 +3027,7 @@
     ['email', 'Contact email', 'PDF footer and invoices'],
     ['instagram', 'Instagram', 'PDF footer'],
     ['address', 'Business address', 'Printed on invoices under the business name'],
+    ['passHash', 'App password (hashed)', 'Change it in Settings › Configuration; this is a one-way hash, not the password'],
     ['mapsKey', 'Google Maps API key', 'Restricted to the app\'s website in Google Cloud; empty = free OpenStreetMap map'],
     ['rate', 'Default hourly rate ($)', 'Starting rate for new quotes'],
     ['markupPct', 'Default markup (%)', 'Starting markup for new quotes'],
@@ -3004,6 +3066,7 @@
     const localIds = {}; Object.values(IMG_ID).forEach((idk) => (localIds[idk] = settings[idk] || ''));
     let changed = false;
     SHARED.forEach(([k]) => { if (k in r.values) { const v = coerce(k, r.values[k]); if (String(v) !== String(settings[k] == null ? '' : settings[k])) { settings[k] = v; changed = true; } } });
+    if (!isUnlocked()) relock(); // the password was changed on another device
     for (const [imgKey, idk] of Object.entries(IMG_ID)) {
       const sheetId = settings[idk] || '';
       if (sheetId && sheetId !== localIds[idk]) {
@@ -3039,7 +3102,7 @@
     done(); btn.disabled = false; renderImagePreviews();
   }
   $('#btnSaveImages').onclick = saveShared;
-  $('#dlgSettings').addEventListener('close', () => { if (sharedDirty) saveShared(); });
+  $('#dlgSettings').addEventListener('close', () => { if (sharedDirty) saveShared(); if (/^#\/settings/.test(location.hash)) setRoute(settingsBack, true); });
   $$('[data-img-setting]').forEach((input) => (input.onchange = async (e) => {
     const k = input.dataset.imgSetting; const f = e.target.files[0]; if (!f) return;
     try {
@@ -3082,7 +3145,31 @@
   if (savedSig === null) { if (q.number || !hadDraft) markSaved(); else savedSig = ''; }
   renderSaveFab(); buildLibrary(readJSON(LS_LIBRARY)); loadShared(); syncStatus();
   whenIdle(() => loadLibrary()); // past dishes, days and clients: cached copy now, fresh copy from the sheet once the page has settled
-  setView('home'); // start by asking what she wants to do
+  /* ---------- Password lock ----------
+     The password itself is never stored: only a SHA-256 hash (shared via the Settings tab, so every device asks for
+     the same one). This browser remembers that hash once unlocked. Default password: niki. */
+  const DEFAULT_PASS_HASH = 'ad3aa75e336455b60f1a2bc390bf22367e52b2cde5b70a353697e8ad6ffff09a';
+  const passHash = async (pw) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('wk:' + pw)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const wantHash = () => settings.passHash || DEFAULT_PASS_HASH;
+  const isUnlocked = () => { try { return localStorage.getItem('wk.unlock') === wantHash(); } catch (e) { return false; } };
+  function relock() { if (!isUnlocked()) { document.documentElement.classList.add('locked'); setTimeout(() => $('#lockPass').focus(), 50); } }
+  $('#lockForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const pw = $('#lockPass').value;
+    if (await passHash(pw) === wantHash()) { try { localStorage.setItem('wk.unlock', wantHash()); } catch (err) {} document.documentElement.classList.remove('locked'); $('#lockPass').value = ''; $('#lockMsg').textContent = ''; }
+    else { $('#lockMsg').textContent = 'That password isn\'t right.'; $('#lockMsg').className = 'status err'; $('#lockPass').select(); }
+  });
+  $('#btnSetPass').addEventListener('click', async () => {
+    const a1 = $('#newPass').value, a2 = $('#newPass2').value; const st = $('#passStatus');
+    if (a1.length < 4) { st.textContent = 'Use at least 4 characters.'; st.className = 'status err'; return; }
+    if (a1 !== a2) { st.textContent = "The two don't match."; st.className = 'status err'; return; }
+    settings.passHash = await passHash(a1); writeJSON(LS_SETTINGS, settings); try { localStorage.setItem('wk.unlock', settings.passHash); } catch (err) {}
+    if (settings.url) { try { await pushShared(['passHash']); } catch (err) { st.textContent = "Changed here; couldn't reach the sheet, so other devices keep the old one for now."; st.className = 'status err'; return; } }
+    $('#newPass').value = ''; $('#newPass2').value = ''; st.textContent = 'Password changed. Other devices will ask for it next time.'; st.className = 'status ok';
+  });
+  { const lg = $('#brand svg, #brand img'); if (lg) $('#lockLogo').appendChild(lg.cloneNode(true)); }
+  if (document.documentElement.classList.contains('locked')) setTimeout(() => $('#lockPass').focus(), 50);
+  route(); // open whatever the link points at (home if nothing)
+  window.addEventListener('popstate', () => route());
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncStatus(); });
   // Photos come from Drive one by one, so they wait until a quote is actually on screen (see setView).

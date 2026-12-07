@@ -11,9 +11,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261212a">
+<!-- Password lock: the page stays covered until this browser has been unlocked with the current password.
+     A light lock for a static site; the sheet's own access key is what protects the data. -->
+<script>try { var s = JSON.parse(localStorage.getItem('wk.settings.v1') || '{}'); var want = s.passHash || 'ad3aa75e336455b60f1a2bc390bf22367e52b2cde5b70a353697e8ad6ffff09a'; if (localStorage.getItem('wk.unlock') !== want) document.documentElement.classList.add('locked'); } catch (e) { document.documentElement.classList.add('locked'); }</script>
+<link rel="stylesheet" href="styles.css?v=20261212c">
 </head>
 <body>
+<div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <form class="lock-box" id="lockForm" autocomplete="off">
+    <span class="lock-logo" id="lockLogo" aria-hidden="true"></span>
+    <h1 id="lockTitle">Watanabe Kitchen</h1>
+    <label>Password <input type="password" id="lockPass" autocomplete="current-password" autofocus></label>
+    <button class="pill" type="submit">Open</button>
+    <p class="status" id="lockMsg" aria-live="polite"></p>
+  </form>
+</div>
 
 <div class="app">
   <header class="top">
@@ -360,6 +372,9 @@
       <h4 class="conf-h">Google Maps <span class="info" tabindex="0" role="img" aria-label="Turns on Google Maps for the calendar day map: Google's addresses, and nearby specialty Asian markets, organic grocers and farmers markets with that day's hours. Saved to the sheet so every device gets it; leave empty to use the free OpenStreetMap map." data-tip="Turns on Google Maps for the calendar day map: Google's addresses, and nearby specialty Asian markets, organic grocers and farmers markets with that day's hours.&#10;&#10;Saved to the sheet so every device gets it. Leave empty to use the free OpenStreetMap map.">i</span><span class="conn-state" id="mapsState"></span></h4>
       <label>API key <input type="text" data-s="mapsKey" placeholder="AIza…" autocomplete="off" spellcheck="false"></label>
       <div class="maps-test"><button type="button" class="ghost" id="btnTestMaps">Test Google Maps</button><span class="status" id="mapsTestStatus" aria-live="polite"></span></div>
+      <h4 class="conf-h">App password <span class="info" tabindex="0" role="img" aria-label="Asked once on each device before the app opens. Default: niki. Changing it here locks every other device until the new password is entered there." data-tip="Asked once on each device before the app opens. Default: niki.&#10;&#10;Changing it here locks every other device until the new password is entered there.">i</span></h4>
+      <div class="row two"><label>New password <input type="password" id="newPass" autocomplete="new-password"></label><label>Again <input type="password" id="newPass2" autocomplete="new-password"></label></div>
+      <div class="maps-test"><button type="button" class="ghost" id="btnSetPass">Change password</button><span class="status" id="passStatus" aria-live="polite"></span></div>
     </details>
     <p class="status" id="settingsStatus"></p>
     <div class="dlg-actions">
@@ -417,7 +432,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261212a"></script>
-<script src="app.js?v=20261212a"></script>
+<script src="calc.js?v=20261212c"></script>
+<script src="app.js?v=20261212c"></script>
 </body>
 </html>
