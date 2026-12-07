@@ -54,7 +54,6 @@
     depositPct: 50,
     changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     recurringNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup',
-    oneOffNote: '',
     payment: '',
     url: '',
     key: '',
@@ -929,7 +928,7 @@
   /* One-off or recurring: picked at the top of the quote, or worked out from the schedule (more than one cooking day = recurring). */
   const jobType = (c) => q.jobType || ((c || lastCalc || WKCalc.calc(q)).serviceDays > 1 ? 'recurring' : 'one-off');
   // What prints in "the details": the note for this kind of job, the quote's own terms, then the note on every quote.
-  const quoteNotes = () => [jobType() === 'recurring' ? settings.recurringNote : settings.oneOffNote, q.notes, settings.changeNote].filter((x) => String(x || '').trim()).join('\n\n');
+  const quoteNotes = () => [jobType() === 'recurring' ? settings.recurringNote : q.oneOffNote, q.notes, settings.changeNote].filter((x) => String(x || '').trim()).join('\n\n');
   // Notes: lines starting with • or - become a list; everything else stays as paragraphs.
   function notesHtml(text) {
     const out = []; let list = [];
@@ -1292,6 +1291,7 @@
     $('#containerNote').textContent = q.containers === 'chef' ? (c.containerLine ? `${money(c.containerLine.amount)} for ${plural(c.servings, 'meal')}, added to materials & misc.` : 'Set a charge per meal.') : q.containers === 'client' ? 'The quote asks the client to have glass containers ready.' : 'Not stated on the quote yet.';
     const jt = $('[data-k="jobType"]'); if (jt && document.activeElement !== jt) jt.value = jobType(c);
     $('#jobTypeHint').textContent = q.jobType ? '' : 'Set from the schedule. Pick one to override.';
+    $('#oneOffWrap').hidden = jobType(c) !== 'one-off';
     const single = c.serviceDays <= 1;
     $$('#days [data-dup]').forEach((b) => (b.hidden = single));
     // One cooking day: no extra days to add; a past day fills this one instead.
@@ -2180,7 +2180,6 @@
     ['seasonalNote', 'Simple menu note', 'Starting note for Simple menu quotes'],
     ['changeNote', 'Note printed on every quote', 'Ends every quote PDF'],
     ['recurringNote', 'Note for recurring plans', 'Printed on recurring quotes; lines starting with • become a list'],
-    ['oneOffNote', 'Note for one-off jobs', 'Printed on one-off quotes; lines starting with • become a list'],
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
     ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
