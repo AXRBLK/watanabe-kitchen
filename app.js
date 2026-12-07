@@ -811,6 +811,7 @@
       ${takeHome(c)}
       <div class="actions">
         <button type="button" class="pill" id="btnPdf">Export PDF</button>
+        <button type="button" class="ghost" id="btnReceipt">Quick quote (receipt)</button>
         <button type="button" class="ghost" id="btnPrep">Chef prep sheet</button>
         <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
       </div>
@@ -940,6 +941,60 @@
     const notes = [q.notes, settings.changeNote].filter(Boolean).join('\n\n');
     if (!rows.length && !notes) return '';
     return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${notes ? notesHtml(notes) : ''}</section>`;
+  }
+  /* ---------- quick quote: a short receipt-style page for the client, same visibility choices as the full PDF ---------- */
+  function renderReceipt(c) {
+    const k = q.headline; const kk = k === 'week' && c.mode !== 'weeks' ? 'total' : k;
+    const range = dateRange(c);
+    const row = (l, v, cls) => `<div class="r-row${cls ? ' ' + cls : ''}"><span>${l}</span><span>${v}</span></div>`;
+    const sched = c.mode === 'weeks' ? `${plural(c.daysPerWeek, 'day')} a week · ${plural(c.weeks, 'week')}` : plural(c.serviceDays, 'cooking day');
+    const cl = q.client || {};
+    const items = q.showBreakdown !== false
+      ? [row('Chef service', money(c.service))].concat(c.groceries > 0 ? [row('Groceries (estimate)', money(c.groceries))] : [], c.extraItems.map((x) => row(esc(x.label || 'Materials & misc.'), money(x.amount))))
+      : [row('Chef service, groceries &amp; materials', money(c.subtotal))];
+    const containers = q.containers === 'chef' ? 'Glass containers provided' : q.containers === 'client' ? 'Please have your own glass containers ready' : '';
+    $('#receipt').innerHTML = `<div class="r-paper">
+      <div class="r-head"><img src="${esc(logoSrc())}" alt="" class="${settings.logo ? 'custom' : 'mono'}"><b>${esc(settings.business || 'Watanabe Kitchen')}</b><small>${esc([settings.email, settings.instagram].filter(Boolean).join(' · '))}</small></div>
+      <div class="r-rule"></div>
+      <div class="r-title">QUOTE${q.number ? ' ' + esc(q.number) : ''}</div>
+      ${row('Date', esc(niceDate(q.date)))}
+      ${cl.name ? row('For', esc(cl.name)) : ''}
+      ${cl.email ? row('Email', esc(cl.email)) : ''}${cl.phone ? row('Phone', esc(cl.phone)) : ''}
+      ${q.title ? row('Job', esc(q.title)) : ''}
+      ${range ? row('Dates', esc(range)) : ''}
+      <div class="r-rule dash"></div>
+      ${row('People', c.people + (c.diet.groups.length ? ` <small>(${c.diet.groups.map((g) => `${g.count} ${esc(g.name.toLowerCase())}`).join(', ')})</small>` : ''))}
+      ${row('Meals each day', `${c.mealsPerDay}${q.meals.length ? ` <small>(${esc(q.meals.join(', '))})</small>` : ''}`)}
+      ${row('Schedule', esc(sched))}
+      ${row('Meals in all', c.servings)}
+      ${containers ? row('Containers', esc(containers)) : ''}
+      <div class="r-rule dash"></div>
+      ${items.join('')}
+      ${c.tax > 0 ? row('Subtotal', money(c.subtotal)) + row(`Sales tax ${c.taxPct}%`, money(c.tax)) : ''}
+      <div class="r-rule"></div>
+      ${row('Total', money(c.total), 'total')}
+      ${kk !== 'total' ? row(esc(PER[kk].replace(/^per /, 'Per ')), money(c.views[kk]) + (c.tax > 0 ? ' <small>before tax</small>' : ''), 'strong') : ''}
+      ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? row('Per meal', money(c.views.meal) + (c.tax > 0 ? ' <small>before tax</small>' : '')) : ''}
+      <div class="r-rule dash"></div>
+      <p class="r-thanks">いただきます!</p>
+      ${settings.tagline ? `<p class="r-tag">${esc(settings.tagline)}</p>` : ''}
+    </div>`;
+  }
+  function printReceipt() {
+    renderReceipt(lastCalc);
+    const el = $('#receipt');
+    document.documentElement.classList.add('print-receipt'); document.body.classList.add('print-receipt');
+    // A receipt-sized page: 4.25 in wide, as tall as the receipt.
+    el.style.cssText = 'display:block;position:absolute;left:-9999px;top:0'; // measure it off screen
+    const h = Math.ceil((el.querySelector('.r-paper').getBoundingClientRect().height / 96) * 100 + 10) / 100;
+    el.style.cssText = '';
+    const st = document.createElement('style'); st.id = 'receiptPage'; st.textContent = `@page { size: 4.25in ${Math.max(4, h)}in; margin: 0; }`; document.head.appendChild(st);
+    const old = document.title;
+    document.title = ['Quote', q.client.name || q.title, q.number].filter(Boolean).join(' - ');
+    const restore = () => { document.documentElement.classList.remove('print-receipt'); document.body.classList.remove('print-receipt'); st.remove(); document.title = old; window.removeEventListener('afterprint', restore); };
+    window.addEventListener('afterprint', restore);
+    window.print();
+    setTimeout(restore, 1000);
   }
   function renderDoc(c) {
     const doc = $('#doc');
@@ -1691,6 +1746,8 @@
       window.addEventListener('afterprint', restore);
       window.print();
       setTimeout(restore, 1000); // browsers that don't fire afterprint
+    } else if (id === 'btnReceipt') {
+      printReceipt();
     } else if (id === 'btnPdf') {
       const old = document.title;
       document.title = [settings.business, q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');

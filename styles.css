@@ -587,6 +587,9 @@ body.preview #doc {
   html.print-prep, body.print-prep { background: #fff !important; }
   body.print-prep #doc, body.print-prep.preview #doc { display: none !important; }
   body.print-prep #prep { display: block !important; }
+  html.print-receipt, body.print-receipt { background: #fff !important; }
+  body.print-receipt #doc, body.print-receipt.preview #doc { display: none !important; }
+  body.print-receipt #receipt { display: block !important; }
   html.print-invoice, body.print-invoice { background: #fff !important; }
   body.print-invoice #doc, body.print-invoice.preview #doc { display: none !important; }
   body.print-invoice #invoiceDoc { display: block !important; }
@@ -836,3 +839,25 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 /* Notes printed as a list on the quote */
 .d-list { margin: 0 0 0.12in; padding-left: 0.22in; font-style: italic; }
 .d-list li { margin: 0.03in 0; }
+
+/* ---------- quick quote (receipt) ---------- */
+#receipt { display: none; }
+.receipt { --ink: #2f301f; --soft: #77786a; background: #fff; color: var(--ink); }
+.r-paper { width: 4.25in; box-sizing: border-box; padding: 0.35in 0.32in 0.4in; font-family: 'Poppins', sans-serif; font-size: 8.5pt; line-height: 1.45; }
+.r-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+.r-head img { height: 0.75in; width: auto; margin-bottom: 4px; }
+.r-head img.mono { filter: brightness(0) invert(0.17); }
+.r-head img.custom { background: #2f301f; padding: 6px 12px; border-radius: 10px; height: 0.6in; }
+.r-head b { font-family: 'Shrikhand', Georgia, serif; font-weight: 400; font-size: 15pt; }
+.r-head small { color: var(--soft); font-size: 7pt; letter-spacing: 0.06em; }
+.r-title { text-align: center; font-weight: 600; letter-spacing: 0.2em; font-size: 9pt; margin: 4px 0 6px; }
+.r-row { display: flex; justify-content: space-between; gap: 12px; padding: 1.5px 0; }
+.r-row > span:first-child { color: var(--soft); flex-shrink: 0; }
+.r-row > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.r-row small { color: var(--soft); font-size: 7pt; }
+.r-row.total { font-weight: 600; font-size: 12pt; padding: 3px 0; } .r-row.total > span:first-child { color: var(--ink); }
+.r-row.strong > span { color: var(--ink); font-weight: 500; }
+.r-rule { border-top: 1.5px solid var(--ink); margin: 8px 0; }
+.r-rule.dash { border-top: 1px dashed #b8b6aa; }
+.r-thanks { text-align: center; font-family: 'Potta One', sans-serif; font-size: 16pt; margin: 6px 0 0; }
+.r-tag { text-align: center; font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: 10pt; color: var(--soft); margin: 2px 0 0; }

@@ -324,3 +324,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   on the quote.
 - The note printed on every quote can include a list: lines starting with • print as
   bullets.
+- Quick quote (receipt): a button under the quote. Prints a short receipt-sized page
+  (4.25 in wide) with P-Chan, the client, dates, people and meals, and the cost lines.
+  It follows the full PDF's choices: breakdown on or off, the price shown on the quote,
+  and price per meal.
