@@ -204,7 +204,11 @@ version. The URL stays the same.
 
 - `Quotes`: one row per quote, updated in place each time it is saved.
 - `Invoices`: one row per invoice with a Status column (Unpaid / Paid / Void).
-- `INV-0001`, `INV-0002`, ...: one printable tab per invoice.
+- `INV-0001`, `INV-0002`, ...: one printable tab per invoice, laid out like a
+  classic invoice (issued-to and invoice details, description / rate / qty /
+  total, subtotal, tax, total, payment info). The chef service line shows an
+  hourly rate that already includes any markup. To send one as a PDF: open the
+  tab, File → Download → PDF, and choose "Current sheet" and "Fit to width".
 - Photos go to a private Drive folder named "Watanabe Kitchen quote photos".
 
 ## PDF

@@ -245,59 +245,87 @@ const ACTIONS = {
       const due = new Date(issued.getTime());
       due.setDate(due.getDate() + (parseInt(req.termsDays, 10) || 0));
 
-      const lines = [['Chef service: menu planning, shopping, prep and cooking', n_(s.service)]];
-      if (n_(s.groceries) > 0) lines.push(['Groceries, at cost', n_(s.groceries)]);
-      (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label) + ', at cost', n_(x.amount)]); });
+      // Line items: description, rate, quantity, total. The chef service shows an hourly rate that
+      // already includes any markup, so the client never sees the markup itself.
+      const hours = n_(s.hours);
+      const lines = [];
+      if (hours > 0) lines.push(['Chef service: menu planning, shopping, prep and cooking', Math.round((n_(s.service) / hours) * 100) / 100, hours, n_(s.service)]);
+      else lines.push(['Chef service: menu planning, shopping, prep and cooking', n_(s.service), 1, n_(s.service)]);
+      if (n_(s.groceries) > 0) lines.push(['Groceries, billed at cost', n_(s.groceries), 1, n_(s.groceries)]);
+      (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label), n_(x.amount), 1, n_(x.amount)]); });
 
+      const INK = '#2b2b2b', SOFT = '#6b6b6b', RULE = '#cfcfcf', FONT = 'Montserrat';
       const sh = ss.insertSheet(number, ss.getNumSheets());
       sh.setHiddenGridlines(true);
-      sh.setColumnWidth(1, 460);
-      sh.setColumnWidth(2, 160);
-      const rows = [
-        [txt_(biz.name || 'Watanabe Kitchen'), ''],
-        [txt_(biz.email), ''],
-        ['', ''],
-        ['INVOICE', number],
-        ['Invoice date', issued],
-        ['Payment due', due],
-        ['Quote reference', txt_(q.number)],
-        [s.dates ? 'Service dates' : '', txt_(s.dates || '')],
-        ['Bill to', ''],
-        [txt_(client.name), ''],
-        [txt_(client.address || ''), ''],
-        [txt_(client.email), ''],
-        [txt_(q.title), ''],
-        ['', ''],
-        ['Description', 'Amount'],
-      ];
-      const headRow = rows.length; // the Description / Amount header
-      const firstLine = rows.length + 1;
-      lines.forEach(function (l) { rows.push(l); });
-      const lastLine = rows.length;
-      rows.push(['Subtotal', '=SUM(B' + firstLine + ':B' + lastLine + ')']);
-      const subRow = rows.length;
-      rows.push(['Sales tax' + (n_(s.taxPct) ? ' (' + n_(s.taxPct) + '%)' : ''), n_(s.tax)]);
-      rows.push(['Total due', '=B' + subRow + '+B' + (subRow + 1)]);
-      const totalRow = rows.length;
-      rows.push(['', '']);
-      if (biz.payment) rows.push([txt_(biz.payment), '']);
-      rows.push(['Thank you. いただきます!', '']);
+      [330, 95, 70, 115].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
 
-      sh.getRange(1, 1, rows.length, 2).setValues(rows).setFontFamily('Georgia').setFontSize(11).setVerticalAlignment('middle').setWrap(true);
-      sh.getRange(1, 1, 1, 2).merge().setFontSize(22).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
-      sh.getRange(2, 1, 1, 2).merge().setBackground(OLIVE).setFontColor(CREAM);
-      sh.setRowHeight(1, 54);
-      sh.getRange(4, 1, 1, 2).setFontSize(16).setFontWeight('bold');
-      sh.getRange(4, 2, 5, 1).setHorizontalAlignment('right');
-      sh.getRange(5, 2, 2, 1).setNumberFormat('mmmm d, yyyy');
-      sh.getRange(9, 1).setFontWeight('bold');
-      sh.getRange(headRow, 1, 1, 2).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
-      sh.getRange(headRow, 2, totalRow - headRow + 1, 1).setHorizontalAlignment('right');
-      sh.getRange(firstLine, 2, totalRow - firstLine + 1, 1).setNumberFormat('$#,##0.00');
-      sh.getRange(firstLine, 1, lastLine - firstLine + 1, 2).setBorder(null, null, true, null, null, true, '#b9b6a8', SpreadsheetApp.BorderStyle.SOLID);
-      sh.getRange(totalRow, 1, 1, 2).setFontSize(14).setFontWeight('bold').setBorder(true, null, true, null, null, null, OLIVE, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
-      sh.getRange(totalRow + 1, 1, rows.length - totalRow, 1).setFontStyle('italic');
-      if (sh.getMaxColumns() > 2) sh.deleteColumns(3, sh.getMaxColumns() - 2);
+      const rows = [];
+      const add = function (r) { rows.push(r.concat(['', '', '', '']).slice(0, 4)); return rows.length; };
+      const rTitle = add(['I N V O I C E', '', '', txt_(biz.name || 'Watanabe Kitchen')]);
+      const rTag = add(['', '', '', txt_(biz.email || '')]);
+      add([]); add([]);
+      const rInfo = add(['ISSUED TO:', '', 'INVOICE NO:', number]);
+      add([txt_(client.name || ''), '', 'DATE:', issued]);
+      add([txt_(client.address || ''), '', 'DUE DATE:', due]);
+      add([txt_(client.email || ''), '', q.number ? 'QUOTE:' : '', txt_(q.number || '')]);
+      const rInfoEnd = add([txt_(q.title || ''), '', s.dates ? 'SERVICE DATES:' : '', txt_(s.dates || '')]);
+      add([]); add([]);
+      const headRow = add(['DESCRIPTION', 'RATE', 'QTY', 'TOTAL']);
+      const firstLine = rows.length + 1;
+      lines.forEach(function (l) { add(l); });
+      const lastLine = rows.length;
+      add([]);
+      const subRow = add(['SUBTOTAL', '', '', '=SUM(D' + firstLine + ':D' + lastLine + ')']);
+      const taxRow = add(['', '', n_(s.taxPct) ? 'Tax ' + n_(s.taxPct) + '%' : 'Tax', n_(s.tax)]);
+      const totalRow = add(['', '', 'TOTAL', '=D' + subRow + '+D' + taxRow]);
+      add([]); add([]);
+      const payRow = add(['PAYMENT INFO:', '', '', '']);
+      const payLines = String(biz.payment || '').split('\n').map(function (x) { return x.trim(); }).filter(String);
+      (payLines.length ? payLines : ['Payment details to follow.']).forEach(function (l) { add([txt_(l), '', '', '']); });
+      add([]);
+      const thanksRow = add(['Thank you. いただきます!', '', '', '']);
+
+      const all = sh.getRange(1, 1, rows.length, 4);
+      all.setValues(rows).setFontFamily(FONT).setFontSize(10).setFontColor(INK).setVerticalAlignment('middle').setWrap(true);
+      sh.getRange(1, 1, rows.length, 1).setHorizontalAlignment('left');
+      sh.getRange(1, 2, rows.length, 3).setHorizontalAlignment('right');
+
+      // Title and business name
+      sh.getRange(rTitle, 1, 1, 2).merge().setFontSize(28).setFontWeight('bold').setFontColor('#444444').setWrap(false);
+      sh.getRange(rTitle, 3, 1, 2).merge().setFontSize(13).setFontWeight('bold').setHorizontalAlignment('right');
+      sh.getRange(rTag, 3, 1, 2).merge().setFontSize(9).setFontColor(SOFT).setHorizontalAlignment('right');
+      sh.setRowHeight(rTitle, 56);
+
+      // Issued to (left) and invoice details (right)
+      sh.getRange(rInfo, 1).setFontWeight('bold').setFontSize(9);
+      sh.getRange(rInfo, 3, rInfoEnd - rInfo + 1, 1).setFontWeight('bold').setFontSize(9).setFontColor(SOFT);
+      sh.getRange(rInfo, 4).setFontWeight('bold');
+      sh.getRange(rInfo + 1, 4, 2, 1).setNumberFormat('mm.dd.yyyy');
+      for (let r = rInfo + 1; r <= rInfoEnd; r++) sh.getRange(r, 1, 1, 2).merge();
+      sh.getRange(rInfo + 1, 1, rInfoEnd - rInfo, 1).setFontColor('#444444');
+
+      // Line items
+      sh.getRange(headRow, 1, 1, 4).setFontWeight('bold').setFontSize(9)
+        .setBorder(true, null, true, null, null, null, INK, SpreadsheetApp.BorderStyle.SOLID);
+      sh.setRowHeight(headRow, 30);
+      sh.getRange(firstLine, 1, lastLine - firstLine + 1, 4).setFontColor('#444444')
+        .setBorder(null, null, true, null, null, true, RULE, SpreadsheetApp.BorderStyle.SOLID);
+      for (let r = firstLine; r <= lastLine; r++) sh.setRowHeight(r, 28);
+      sh.getRange(firstLine, 2, lastLine - firstLine + 1, 1).setNumberFormat('$#,##0.00');
+      sh.getRange(firstLine, 3, lastLine - firstLine + 1, 1).setNumberFormat('0.##');
+      sh.getRange(firstLine, 4, totalRow - firstLine + 1, 1).setNumberFormat('$#,##0.00');
+
+      // Totals
+      sh.getRange(subRow, 1, 1, 4).setFontWeight('bold').setBorder(true, null, null, null, null, null, INK, SpreadsheetApp.BorderStyle.SOLID);
+      sh.getRange(taxRow, 3, 1, 2).setFontColor(SOFT);
+      sh.getRange(totalRow, 3, 1, 2).setFontWeight('bold').setFontSize(11);
+
+      // Payment info and thanks
+      sh.getRange(payRow, 1).setFontWeight('bold').setFontSize(9);
+      sh.getRange(payRow + 1, 1, thanksRow - payRow - 1, 1).setFontColor('#444444');
+      sh.getRange(thanksRow, 1).setFontStyle('italic').setFontColor(SOFT);
+
+      if (sh.getMaxColumns() > 4) sh.deleteColumns(5, sh.getMaxColumns() - 4);
       if (sh.getMaxRows() > rows.length + 3) sh.deleteRows(rows.length + 4, sh.getMaxRows() - rows.length - 3);
 
       const url = ss.getUrl() + '#gid=' + sh.getSheetId();
