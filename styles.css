@@ -515,9 +515,10 @@ body.preview #doc {
 /* ---------- invoice (printed only) ---------- */
 #invoiceDoc { display: none; }
 .invdoc { --ink: #2b2b2b; --soft: #6b6b6b; --rule: #d6d6d6; background: #fff; color: var(--ink); font-family: 'Poppins', system-ui, sans-serif; font-size: 10pt; padding: 0.75in 0.8in; }
-.inv-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.6in; }
+.inv-top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 0.6in; }
 .inv-top h1 { font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 30pt; letter-spacing: 0.32em; color: #444; margin: 0; }
 .inv-biz { text-align: right; }
+.inv-logo { display: block; height: 0.95in; width: auto; margin: 0 0 8px auto; }
 .inv-biz b { display: block; font-size: 13pt; font-weight: 600; }
 .inv-biz span { color: var(--soft); font-size: 9pt; }
 .inv-meta { display: flex; justify-content: space-between; gap: 0.4in; margin-bottom: 0.45in; }

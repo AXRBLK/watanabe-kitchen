@@ -267,6 +267,8 @@ const ACTIONS = {
 
       const rows = [];
       const add = function (r) { rows.push(r.concat(['', '', '', '']).slice(0, 4)); return rows.length; };
+      const LOGO = /^https:\/\/[^"]+$/.test(biz.logo || '') ? biz.logo : 'https://axrblk.github.io/watanabe-kitchen/invoice-logo.png';
+      const rLogo = add(['', '', '', '=IMAGE("' + LOGO + '", 4, 80, 36)']);
       const rTitle = add(['I N V O I C E', '', '', txt_(biz.name || 'Watanabe Kitchen')]);
       const rTag = add(['', '', '', txt_(biz.email || '')]);
       add([]); add([]);
@@ -301,6 +303,8 @@ const ACTIONS = {
       sh.getRange(rTitle, 3, 1, 2).merge().setFontSize(13).setFontWeight('bold').setHorizontalAlignment('right');
       sh.getRange(rTag, 3, 1, 2).merge().setFontSize(9).setFontColor(SOFT).setHorizontalAlignment('right');
       sh.setRowHeight(rTitle, 56);
+      sh.setRowHeight(rLogo, 90);
+      sh.getRange(rLogo, 4).setHorizontalAlignment('right').setVerticalAlignment('bottom');
 
       // Issued to (left) and invoice details (right)
       sh.getRange(rInfo, 1).setFontWeight('bold').setFontSize(9);

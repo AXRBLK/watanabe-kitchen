@@ -863,7 +863,7 @@
     const lines = doc.lines.map((l) => `<tr><td>${esc(l[0])}</td><td>${money(l[1])}</td><td>${+Number(l[2]).toFixed(2)}</td><td>${money(l[3])}</td></tr>`).join('');
     const client = doc.client || {};
     $('#invoiceDoc').innerHTML = `
-      <div class="inv-top"><h1>INVOICE</h1><div class="inv-biz"><b>${esc(settings.business)}</b><span>${esc(settings.email || '')}</span></div></div>
+      <div class="inv-top"><h1>INVOICE</h1><div class="inv-biz"><img class="inv-logo" src="invoice-logo.png" alt=""><b>${esc(settings.business)}</b><span>${esc(settings.email || '')}</span></div></div>
       <div class="inv-meta">
         <div><h3>Issued to:</h3><p>${esc([client.name, client.address, client.email].filter(Boolean).join('\n') || '—')}</p></div>
         <dl>
@@ -1460,7 +1460,7 @@
       const billed = pick === 'estimate' ? lastCalc : WKCalc.reprice(lastCalc, lastCalc.actual.total, pick === 'keep');
       const sum = summaryForSheet(billed); const breakdown = q.showBreakdown !== false;
       const invDate = $('#invDate').value || today(); const terms = parseInt($('#invTerms').value, 10) || 0;
-      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, payment: settings.payment } });
+      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, payment: settings.payment, logo: /^https?:/.test(location.href) ? new URL('invoice-logo.png', location.href).href : '' } });
       // A snapshot of exactly what was invoiced, so its PDF can be made again later even if the quote changes.
       q.invoiceDocs = Object.assign({}, q.invoiceDocs, { [r.number]: { number: r.number, date: invDate, due: addDays(invDate, terms), quote: q.number, dates: sum.dates, client: Object.assign({}, q.client), lines: invoiceLines(sum, breakdown), subtotal: sum.subtotal, taxPct: sum.taxPct, tax: sum.tax, total: sum.total, url: r.url } });
       const saved = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
