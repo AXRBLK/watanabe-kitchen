@@ -1055,7 +1055,25 @@
     b.title = dirty ? 'You have changes that aren\'t in the Google Sheet yet' : 'Everything is saved to the Google Sheet';
   }
   window.addEventListener('beforeunload', (e) => { if (settings.url && isDirty()) { e.preventDefault(); e.returnValue = ''; } });
-  const okToLeave = (what) => !settings.url || !isDirty() || confirm(`This quote has changes that aren't saved to the Google Sheet. ${what} anyway?`);
+  /* Unsaved changes: save them to the sheet first, clear them, or stay. Resolves true when it's fine to carry on. */
+  function okToLeave(what) {
+    if (!settings.url || !isDirty()) return Promise.resolve(true);
+    const dlg = $('#dlgUnsaved');
+    $('#unsavedWhat').textContent = `${q.number ? q.number : 'This quote'}${q.client.name ? ' for ' + q.client.name : ''} has changes that aren't in the Google Sheet yet. Save them before you ${what}?`;
+    $('#unsavedStatus').textContent = ''; $('#unsavedStatus').className = 'status';
+    dlg.showModal();
+    return new Promise((resolve) => {
+      const finish = (ok) => { dlg.removeEventListener('close', onClose); $('#unsavedSave').onclick = $('#unsavedDiscard').onclick = null; if (dlg.open) dlg.close('done'); resolve(ok); };
+      const onClose = () => { if (dlg.returnValue !== 'done') finish(false); };
+      dlg.returnValue = ''; dlg.addEventListener('close', onClose);
+      $('#unsavedDiscard').onclick = () => finish(true);
+      $('#unsavedSave').onclick = async () => {
+        const btn = $('#unsavedSave'); btn.disabled = true; busy('Saving to the Google Sheet…');
+        try { const r = await saveToSheet(); done(); refresh(); say(`Saved as ${esc(r.number)}.`, false, true); btn.disabled = false; finish(true); }
+        catch (err) { done(); btn.disabled = false; $('#unsavedStatus').className = 'status err'; $('#unsavedStatus').textContent = err.message; }
+      };
+    });
+  }
 
   function saveDraft() {
     if (!writeJSON(LS_DRAFT, q)) {
@@ -1558,8 +1576,8 @@
     renderSaveFab();
   };
 
-  $('#btnNew').onclick = () => {
-    if (settings.url && isDirty() ? !okToLeave('Start a new quote') : !confirm('Start a new quote? This clears the form.')) return;
+  $('#btnNew').onclick = async () => {
+    if (settings.url && isDirty() ? !(await okToLeave('start a new quote')) : !confirm('Start a new quote? This clears the form.')) return;
     q = blankQuote(); fillForm(); markSaved();
   };
 
@@ -1576,7 +1594,7 @@
     const b = e.target.closest('[data-id]'); if (!b) return;
     const row = b.closest('.saved-row').querySelector('.rowbtn');
     const copying = b.hasAttribute('data-copy');
-    if (!okToLeave(copying ? 'Copy that quote' : 'Open that quote')) return;
+    if (!(await okToLeave(copying ? 'copy that quote' : 'open that quote'))) return;
     const spending = b.hasAttribute('data-spend');
     $$('#savedList .rowbtn').forEach((x) => x.classList.add('loading'));
     row.querySelector('small').insertAdjacentHTML('beforeend', `<br><span class="opening"><span class="busy-ico"></span>${copying ? 'Copying…' : 'Opening…'}</span>`);

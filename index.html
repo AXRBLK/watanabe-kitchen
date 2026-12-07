@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261207r">
+<link rel="stylesheet" href="styles.css?v=20261207s">
 </head>
 <body>
 
@@ -309,6 +309,19 @@
   </form>
 </dialog>
 
+<dialog id="dlgUnsaved">
+  <form method="dialog" class="dlg">
+    <h2>unsaved changes</h2>
+    <p id="unsavedWhat"></p>
+    <p class="status" id="unsavedStatus"></p>
+    <div class="dlg-actions">
+      <button class="ghost" value="cancel">Keep editing</button>
+      <button type="button" class="ghost" id="unsavedDiscard">Clear changes</button>
+      <button type="button" class="pill" id="unsavedSave">Save to Google Sheet</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgDays">
   <form method="dialog" class="dlg">
     <h2>days from past quotes</h2>
@@ -345,7 +358,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261207r"></script>
-<script src="app.js?v=20261207r"></script>
+<script src="calc.js?v=20261207s"></script>
+<script src="app.js?v=20261207s"></script>
 </body>
 </html>
