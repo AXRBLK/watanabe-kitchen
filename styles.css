@@ -672,3 +672,24 @@ html[data-ui='light'] .fx-steam-bob .puff { border-color: var(--cream); }
 
 /* Saved quotes: a green check once spending has been recorded for that quote. */
 .mini.has-spend::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; background: var(--ico-ok) center / contain no-repeat; }
+
+/* Saved quotes: filter switch, paid/closed tags, the close form and pipeline totals. */
+.saved-bar { display: flex; justify-content: flex-end; margin: -6px 0 6px; }
+.saved-bar:not(:has(> :not([hidden]))) { display: none; }
+.saved-list .saved-row.done .rowbtn { opacity: 0.6; }
+.saved-list .tag-paid { font-family: var(--sans); font-size: 11px; color: var(--good); }
+.saved-list .tag-closed { font-family: var(--sans); font-size: 11px; color: var(--cream-dim); font-style: italic; }
+.switch.sm { gap: 8px; margin: 0; }
+.switch.sm .track { width: 32px; height: 18px; }
+.switch.sm .knob { width: 12px; height: 12px; top: 2px; left: 2px; }
+.switch.sm input:checked + .track .knob { transform: translateX(14px); }
+.switch.sm .switch-text { font-size: 11px; }
+.close-form { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 0 12px 12px; }
+.close-form input { margin: 0; flex: 1; font-family: var(--sans); font-size: 13px; padding: 7px 10px; }
+.pill.sm { padding: 7px 14px; font-size: 11px; }
+.saved-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.saved-totals .tot { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.saved-totals .tot span { font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); }
+.saved-totals .tot b { font-family: var(--sans); font-weight: 600; font-size: 18px; }
+.saved-totals .tot small { font-family: var(--sans); font-size: 11px; color: var(--cream-dim); }
+.saved-totals .tot-paid { border-color: var(--good); }

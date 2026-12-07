@@ -1580,16 +1580,93 @@
     q = blankQuote(); fillForm(); markSaved();
   };
 
+  /* ---------- saved quotes: newest first; paid and closed ones tucked away; pipeline totals ---------- */
+  let savedQuotes = null; // last list from the sheet (Reports reads it too)
+  let showDone = false;
+  const isPaidInv = (i) => /^paid$/i.test(String(i.status || ''));
+  const quotePaid = (s) => (s.invoices || []).length > 0 && s.invoices.every(isPaidInv);
+  const quoteDone = (s) => quotePaid(s) || !!s.closed;
+  function pipeline(list) {
+    const t = { quoted: 0, unpaid: 0, paid: 0, nQuoted: 0, nUnpaid: 0, nPaid: 0 };
+    list.forEach((s) => {
+      const invs = s.invoices || [];
+      if (!s.closed && !invs.length) { t.quoted += s.total; t.nQuoted++; }
+      invs.forEach((i) => { if (isPaidInv(i)) { t.paid += i.total; t.nPaid++; } else { t.unpaid += i.total; t.nUnpaid++; } });
+    });
+    return t;
+  }
+  function savedRow(s) {
+    const invs = s.invoices || [];
+    const tags = [
+      invs.length ? `<span class="inv">${esc(invs.map((i) => i.number + ' ' + i.status.toLowerCase()).join(', '))}</span>` : '',
+      quotePaid(s) ? '<span class="tag-paid">Paid</span>' : '',
+      s.closed ? `<span class="tag-closed">Closed${s.closeReason ? ': ' + esc(s.closeReason) : ''}</span>` : '',
+      `<small>${esc(s.date)}</small>`,
+    ].filter(Boolean).join(' · ');
+    return `<div class="saved-row${quoteDone(s) ? ' done' : ''}" data-row="${esc(s.id)}">
+      <button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br>${tags}</span><b>${money(s.total)}</b></button>
+      <div class="saved-acts">
+        <button type="button" class="mini${s.spent > 0 ? ' has-spend' : ''}" data-id="${esc(s.id)}" data-spend${s.spent > 0 ? ` title="${esc(money(s.spent))} recorded"` : ''}>Record spending</button>
+        <button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button>
+        <label class="switch sm"><input type="checkbox" role="switch" data-close="${esc(s.id)}"${s.closed ? ' checked' : ''}><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Closed</span></label>
+      </div>
+      <div class="close-form" data-close-form="${esc(s.id)}" hidden>
+        <input type="text" placeholder="Reason (optional), e.g. went with another chef" aria-label="Why this quote is closed" maxlength="200">
+        <button type="button" class="pill sm" data-close-go="${esc(s.id)}">Close quote</button>
+        <button type="button" class="mini" data-close-cancel="${esc(s.id)}">Cancel</button>
+      </div>
+    </div>`;
+  }
+  function renderSavedList() {
+    const list = $('#savedList'); const all = savedQuotes || [];
+    const hiddenN = all.filter(quoteDone).length;
+    $('#showDoneWrap').hidden = !hiddenN;
+    $('#showDoneN').textContent = hiddenN ? ` (${hiddenN})` : '';
+    $('#showDone').checked = showDone;
+    const shown = showDone ? all : all.filter((s) => !quoteDone(s));
+    list.innerHTML = shown.length ? shown.map(savedRow).join('')
+      : all.length ? '<p class="hint">Every quote is paid or closed. Turn on "Show paid &amp; closed" to see them.</p>' : '<p class="hint">Nothing saved yet.</p>';
+    const t = pipeline(all);
+    $('#savedTotals').hidden = !all.length;
+    $('#savedTotals').innerHTML = [['Quoted', t.quoted, t.nQuoted, 'quote'], ['Unpaid', t.unpaid, t.nUnpaid, 'invoice'], ['Paid', t.paid, t.nPaid, 'invoice']]
+      .map(([k, v, n, w]) => `<div class="tot tot-${k.toLowerCase()}"><span>${k}</span><b>${money(v)}</b><small>${plural(n, w)}</small></div>`).join('');
+  }
+  async function loadSaved() {
+    const r = await api('listQuotes');
+    savedQuotes = (r.quotes || []).map((s) => Object.assign({ invoices: [], closed: '', closeReason: '', spent: 0 }, s));
+    savedQuotes.sort((x, y) => (x.date === y.date ? (y.saved || 0) - (x.saved || 0) : x.date < y.date ? 1 : -1)); // newest quote date first
+    return savedQuotes;
+  }
   $('#btnSaved').onclick = async () => {
     const list = $('#savedList'); $('#dlgSaved').showModal();
+    $('#savedTotals').hidden = true; $('#showDoneWrap').hidden = true;
     if (!settings.url) { list.innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see saved quotes.</p>'; return; }
     list.innerHTML = LOADER('Loading saved quotes from the sheet…');
-    try {
-      const r = await api('listQuotes');
-      list.innerHTML = r.quotes.length ? r.quotes.map((s) => `<div class="saved-row"><button type="button" class="rowbtn" data-id="${esc(s.id)}"><small>${esc(s.number)}</small><span>${esc(s.client || 'No client')}${s.title ? ' · ' + esc(s.title) : ''}<br><small>${esc(s.date)}</small></span><b>${money(s.total)}</b></button><div class="saved-acts"><button type="button" class="mini${s.spent > 0 ? ' has-spend' : ''}" data-id="${esc(s.id)}" data-spend${s.spent > 0 ? ` title="${esc(money(s.spent))} recorded"` : ''}>Record spending</button><button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button></div></div>`.replace('<br><small>', `<br>${(s.invoices || []).length ? `<span class="inv">${esc(s.invoices.map((i) => i.number + ' ' + i.status.toLowerCase()).join(', '))}</span> · ` : ''}<small>`)).join('') : '<p class="hint">Nothing saved yet.</p>';
-    } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
+    try { await loadSaved(); renderSavedList(); } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
   };
+  $('#showDone').addEventListener('change', (e) => { showDone = e.target.checked; renderSavedList(); });
+  // Closed switch: on asks for a reason first; off reopens straight away.
+  $('#savedList').addEventListener('change', async (e) => {
+    const id = e.target.dataset.close; if (!id) return;
+    const form = $(`[data-close-form="${CSS.escape(id)}"]`);
+    if (e.target.checked) { form.hidden = false; form.querySelector('input').focus(); return; }
+    await setClosed(id, false, '');
+  });
+  async function setClosed(id, closed, reason) {
+    busy(closed ? 'Closing the quote…' : 'Reopening the quote…');
+    try {
+      const r = await api('closeQuote', { id, closed, reason });
+      const s = savedQuotes.find((x) => x.id === id); if (s) Object.assign(s, { closed: r.closed, closeReason: r.closeReason });
+      if (q.id === id) q.closed = r.closed ? { on: r.closed, reason: r.closeReason } : null;
+      done(); renderSavedList();
+    } catch (err) { done(); renderSavedList(); $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`); }
+  }
+  $('#savedList').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('.close-form')) { e.preventDefault(); e.target.closest('.close-form').querySelector('[data-close-go]').click(); } });
   $('#savedList').addEventListener('click', async (e) => {
+    const go = e.target.closest('[data-close-go]');
+    if (go) { const f = go.closest('.close-form'); return setClosed(go.dataset.closeGo, true, f.querySelector('input').value.trim()); }
+    const cancel = e.target.closest('[data-close-cancel]');
+    if (cancel) { const id = cancel.dataset.closeCancel; $(`[data-close-form="${CSS.escape(id)}"]`).hidden = true; $(`[data-close="${CSS.escape(id)}"]`).checked = false; return; }
     const b = e.target.closest('[data-id]'); if (!b) return;
     const row = b.closest('.saved-row').querySelector('.rowbtn');
     const copying = b.hasAttribute('data-copy');
@@ -1604,7 +1681,7 @@
       if (r.invoices) setInvoices(r.invoices);
       if (b.hasAttribute('data-copy')) {
         // Same client, menu, costs and photos; a fresh quote with its own number, dates, invoices and spending.
-        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, invoices: [], invoiceInfo: [], invoiceDocs: {}, actuals: [] });
+        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, invoices: [], invoiceInfo: [], invoiceDocs: {}, actuals: [], closed: null });
         q.shop.forEach((x) => (x.got = false));
       }
       const spend = spending;

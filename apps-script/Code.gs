@@ -22,22 +22,31 @@ const QUOTE_HEADERS = [
   'Hours', 'Hourly rate', 'Labor', 'Markup %', 'Markup $', 'Service fee',
   'Groceries (estimate)', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
   'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices',
-  'Groceries spent', 'Spent vs estimate', 'Data (do not edit)',
+  'Groceries spent', 'Spent vs estimate', 'Closed', 'Close reason', 'Data (do not edit)',
 ];
+/* 0-based position of a Quotes column by its header. */
+function qc_(name) { const i = QUOTE_HEADERS.indexOf(name); if (i < 0) throw new Error('No Quotes column ' + name); return i; }
 const SPENDING_TAB = 'Spending';
 const SPENDING_HEADERS = ['Quote #', 'Client', 'Covers', 'Spent', 'Estimate for this', 'Difference', 'Note', 'Last saved', 'Quote ID', 'Entry ID'];
-/* Sheets made before the spending columns: add them just before the hidden data column, so every other column stays put. */
+/* Older sheets: add any newer columns (spending, closed) just before the hidden data column, so every other column stays put. */
 function upgradeQuotesTab_(sh) {
   const width = sh.getLastColumn();
   if (width >= QUOTE_HEADERS.length) return;
   const head = sh.getRange(1, 1, 1, width).getValues()[0];
   const dataCol = head.indexOf('Data (do not edit)') + 1;
-  if (!dataCol || head.indexOf('Groceries spent') >= 0) return;
-  sh.insertColumnsBefore(dataCol, 2);
-  sh.showColumns(dataCol, 2); sh.hideColumns(dataCol + 2);
-  sh.getRange(1, dataCol, 1, 2).setValues([['Groceries spent', 'Spent vs estimate']]).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
-  sh.getRange(2, dataCol, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00');
-  sh.getRange(2, dataCol + 1, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
+  if (!dataCol) return;
+  const extra = QUOTE_HEADERS.slice(qc_('Invoices') + 1, qc_('Data (do not edit)'));
+  const missing = extra.filter(function (h) { return head.indexOf(h) < 0; });
+  if (!missing.length) return;
+  sh.insertColumnsBefore(dataCol, missing.length);
+  sh.showColumns(dataCol, missing.length); sh.hideColumns(dataCol + missing.length);
+  sh.getRange(1, dataCol, 1, missing.length).setValues([missing]).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+  missing.forEach(function (h, i) {
+    const r = sh.getRange(2, dataCol + i, sh.getMaxRows() - 1, 1);
+    if (h === 'Groceries spent') r.setNumberFormat('$#,##0.00');
+    if (h === 'Spent vs estimate') r.setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
+    if (h === 'Closed') r.setNumberFormat('yyyy-mm-dd');
+  });
 }
 
 const INVOICE_HEADERS = [
@@ -109,6 +118,9 @@ const ACTIONS = {
       const invs = invoicesFor_(ss, q.id);
       q.invoices = invs.map(function (i) { return i.number; });
       const client = q.client || {};
+      // Closing is done from Saved quotes (closeQuote); a save from the form keeps whatever the sheet says.
+      const keep = row <= sh.getLastRow() ? sh.getRange(row, qc_('Closed') + 1, 1, 2).getValues()[0] : ['', ''];
+      q.closed = keep[0] ? { on: dateStr_(keep[0]), reason: String(keep[1] || '') } : null;
       sh.getRange(row, 1, 1, QUOTE_HEADERS.length).setValues([[
         q.id, q.number, new Date(), txt_(q.date), txt_(client.name), txt_(client.email), txt_(q.title),
         n_(q.people), n_(q.mealsPerDay), n_(q.daysPerWeek), n_(q.weeks), n_(s.servings),
@@ -117,6 +129,7 @@ const ACTIONS = {
         n_(s.perMeal), n_(s.perPerson), n_(s.perDay), n_(s.perWeek), txt_(s.menu),
         txt_((q.invoices || []).join(', ')),
         n_(s.spent) ? n_(s.spent) : '', n_(s.spent) ? Math.round((n_(s.spent) - n_(s.spentEstimate)) * 100) / 100 : '',
+        keep[0], keep[1],
         "'" + JSON.stringify(q),
       ]]);
       writeSpending_(ss, sh, row, q, s);
@@ -139,11 +152,16 @@ const ACTIONS = {
         id: String(r[0]), number: String(r[1]),
         saved: r[2] instanceof Date ? r[2].getTime() : 0,
         date: r[3] instanceof Date ? Utilities.formatDate(r[3], tz, 'yyyy-MM-dd') : String(r[3]),
-        client: String(r[4]), title: String(r[6]), total: Number(r[22]) || 0,
+        client: String(r[4]), title: String(r[6]), total: Number(r[qc_('Total')]) || 0,
         spent: spentOf_(r),
+        closed: r[qc_('Closed')] ? dateStr_(r[qc_('Closed')]) : '', closeReason: String(r[qc_('Close reason')] || ''),
+        // For Reports
+        start: ((dataOf_(r) || {}).start) || '', hours: Number(r[qc_('Hours')]) || 0, labor: Number(r[qc_('Labor')]) || 0,
+        markup: Number(r[qc_('Markup $')]) || 0, service: Number(r[qc_('Service fee')]) || 0, groceries: Number(r[qc_('Groceries (estimate)')]) || 0,
+        extras: Number(r[qc_('Materials & misc.')]) || 0, tax: Number(r[qc_('Tax')]) || 0, people: Number(r[qc_('People')]) || 0, meals: Number(r[qc_('Total meals')]) || 0,
       };
     });
-    quotes.sort(function (a, b) { return b.saved - a.saved; });
+    quotes.sort(function (a, b) { return a.date === b.date ? b.saved - a.saved : (a.date < b.date ? 1 : -1); }); // newest quote date first
     return { quotes: quotes };
   },
 
@@ -166,12 +184,30 @@ const ACTIONS = {
     return { quotes: quotes.slice(0, 200) };
   },
 
+  /** Close a quote (with an optional reason) or reopen it. Closed quotes are hidden in Saved quotes unless she shows them. */
+  closeQuote: function (req) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
+      const row = findRow_(sh, 1, req.id);
+      if (!row) throw new Error('That quote is no longer in the sheet.');
+      const on = req.closed ? Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
+      sh.getRange(row, qc_('Closed') + 1, 1, 2).setValues([[on, req.closed ? txt_(req.reason || '') : '']]);
+      return { closed: on, closeReason: req.closed ? String(req.reason || '') : '' };
+    } finally {
+      lock.releaseLock();
+    }
+  },
+
   getQuote: function (req) {
     const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
     const row = findRow_(sh, 1, req.id);
     if (!row) throw new Error('That quote is no longer in the sheet.');
     const quote = JSON.parse(String(sh.getRange(row, QUOTE_HEADERS.length).getValue()));
     quote.number = String(sh.getRange(row, 2).getValue());
+    const cl = sh.getRange(row, qc_('Closed') + 1, 1, 2).getValues()[0];
+    quote.closed = cl[0] ? { on: dateStr_(cl[0]), reason: String(cl[1] || '') } : null;
     // Edits made straight in the sheet's visible columns win over the saved data copy.
     const vis = sh.getRange(row, 4, 1, 4).getValues()[0]; // Quote date, Client, Client email, Title
     const d = vis[0] instanceof Date ? Utilities.formatDate(vis[0], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(vis[0] || '').trim();
@@ -410,13 +446,13 @@ function writeSpending_(ss, quotesSh, quoteRow, q, s) {
 }
 
 /* What she has recorded as spent for a quote row: the Groceries spent column, or (saved before that column existed) the entries in the data copy. */
+function dataOf_(r) { try { return JSON.parse(String(r[qc_('Data (do not edit)')])); } catch (e) { return null; } }
+function dateStr_(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || ''); }
 function spentOf_(r) {
-  const col = Number(r[QUOTE_HEADERS.length - 3]);
+  const col = Number(r[qc_('Groceries spent')]);
   if (col > 0) return col;
-  try {
-    const q = JSON.parse(String(r[QUOTE_HEADERS.length - 1]));
-    return (q.actuals || []).reduce(function (t, a) { return t + (Number(a.amount) || 0); }, 0);
-  } catch (e) { return 0; }
+  const q = dataOf_(r);
+  return ((q && q.actuals) || []).reduce(function (t, a) { return t + (Number(a.amount) || 0); }, 0);
 }
 
 function tab_(ss, name, headers) {
@@ -430,8 +466,9 @@ function tab_(ss, name, headers) {
     if (name === QUOTES_TAB) sh.hideColumns(headers.length);
     if (name === INVOICES_TAB) sh.getRange(2, 2, sh.getMaxRows() - 1, 2).setNumberFormat('yyyy-mm-dd');
     if (name === QUOTES_TAB) {
-      sh.getRange(2, QUOTE_HEADERS.length - 2, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00');
-      sh.getRange(2, QUOTE_HEADERS.length - 1, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
+      sh.getRange(2, qc_('Groceries spent') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00');
+      sh.getRange(2, qc_('Spent vs estimate') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
+      sh.getRange(2, qc_('Closed') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('yyyy-mm-dd');
     }
     if (name === SPENDING_TAB) {
       sh.getRange(2, 4, sh.getMaxRows() - 1, 2).setNumberFormat('$#,##0.00');
@@ -456,10 +493,10 @@ function invoicesByQuote_(ss) {
   const log = ss.getSheetByName(INVOICES_TAB);
   const out = {};
   if (!log || log.getLastRow() < 2) return out;
-  log.getRange(2, 1, log.getLastRow() - 1, 14).getValues().forEach(function (r) {
+  log.getRange(2, 1, log.getLastRow() - 1, 15).getValues().forEach(function (r) {
     const number = String(r[0]); const quoteId = String(r[6]); const status = String(r[13] || 'Unpaid');
     if (!number || !quoteId || status === 'Void' || !ss.getSheetByName(number)) return;
-    (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0 });
+    (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0, date: dateStr_(r[1]), service: Number(r[7]) || 0, groceries: Number(r[8]) || 0, extras: Number(r[9]) || 0, tax: Number(r[11]) || 0, paidOn: dateStr_(r[14]) });
   });
   return out;
 }

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261208c">
+<link rel="stylesheet" href="styles.css?v=20261208d">
 </head>
 <body>
 
@@ -294,7 +294,11 @@
   <form method="dialog" class="dlg">
     <h2 id="savedTitle">saved quotes</h2>
     <p class="hint" id="savedHint" hidden></p>
+    <div class="saved-bar">
+      <label class="switch" id="showDoneWrap" hidden><input type="checkbox" role="switch" id="showDone"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Show paid &amp; closed<span id="showDoneN"></span></span></label>
+    </div>
     <div id="savedList" class="saved-list"></div>
+    <div class="saved-totals" id="savedTotals" hidden></div>
     <div class="dlg-actions"><button class="pill" value="close">Close</button></div>
   </form>
 </dialog>
@@ -347,7 +351,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261208c"></script>
-<script src="app.js?v=20261208c"></script>
+<script src="calc.js?v=20261208d"></script>
+<script src="app.js?v=20261208d"></script>
 </body>
 </html>
