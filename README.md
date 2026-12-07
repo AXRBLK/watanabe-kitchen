@@ -150,8 +150,9 @@ Business details, defaults and images are kept in the sheet's **Settings** tab
   spent: for the whole job, a week or a menu day, each compared with the
   estimate for what it covers.
 - When creating an invoice with actual spend entered, she chooses whether to
-  bill groceries at the estimate, at what was spent keeping the quoted grocery
-  markup in dollars, or at what was spent with the markup recalculated on it.
+  bill groceries at the estimate or at what was spent. When the markup applies
+  to groceries, each choice shows the markup it adds (it goes in the chef
+  service line).
 - Photos: under each photo, "What's cooking?" suggests this menu's dishes and
   dishes from saved quotes, or she can type anything. It captions the photo.
 - Menu days: with more than one day, one table shows at a time; pick the day

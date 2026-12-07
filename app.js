@@ -1439,13 +1439,10 @@
       $('#invGroceries').hidden = !hasActual;
       $('input[name="invG"][value="estimate"]').checked = true;
       if (hasActual) {
-        $('#invGEst').textContent = `the estimate, ${money(lastCalc.groceries)} (invoice total ${money(lastCalc.total)})`;
-        const act = lastCalc.actual.total; const mq = lastCalc.markupParts.groceries || 0;
-        const onActual = WKCalc.reprice(lastCalc, act); const keep = WKCalc.reprice(lastCalc, act, true);
-        const showKeep = mq > 0 && keep.total !== onActual.total;
-        $('#invGKeepWrap').hidden = !showKeep;
-        $('#invGKeep').textContent = `what was actually spent, ${money(act)}, keeping the quoted ${money(mq)} grocery markup (invoice total ${money(keep.total)})`;
-        $('#invGAct').textContent = `what was actually spent, ${money(act)}${showKeep ? `, markup on the actual (${money(onActual.markupParts.groceries)})` : ''} (invoice total ${money(onActual.total)})`;
+        const act = lastCalc.actual.total; const onActual = WKCalc.reprice(lastCalc, act);
+        const mk = (c) => (lastCalc.markupOn.groceries && c.markupParts.groceries > 0 ? ` + ${+lastCalc.markupPct}% markup (${money(c.markupParts.groceries)}, in the chef service line)` : '');
+        $('#invGEst').textContent = `the estimate, ${money(lastCalc.groceries)}${mk(lastCalc)} (invoice total ${money(lastCalc.total)})`;
+        $('#invGAct').textContent = `what was actually spent, ${money(act)}${mk(onActual)} (invoice total ${money(onActual.total)})`;
       }
       $('#dlgInvoice').showModal();
     }
@@ -1457,7 +1454,7 @@
       await saveToSheet();
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
       const pick = lastCalc.actual.total > 0 ? $('input[name="invG"]:checked').value : 'estimate';
-      const billed = pick === 'estimate' ? lastCalc : WKCalc.reprice(lastCalc, lastCalc.actual.total, pick === 'keep');
+      const billed = pick === 'estimate' ? lastCalc : WKCalc.reprice(lastCalc, lastCalc.actual.total);
       const sum = summaryForSheet(billed); const breakdown = q.showBreakdown !== false;
       const invDate = $('#invDate').value || today(); const terms = parseInt($('#invTerms').value, 10) || 0;
       const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, payment: settings.payment, logo: /^https?:/.test(location.href) ? new URL('invoice-logo.png', location.href).href : '' } });
