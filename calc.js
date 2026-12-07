@@ -16,7 +16,18 @@
  *  - Dietary groups are non-overlapping subsets of the headcount; everyone
  *    else has no restrictions and can eat any dish. A dish lists the groups
  *    it is safe for; people in a group can only be fed from those dishes.
- *  - "weeks" repeats the built days: 5 days x 2 weeks = 10 service days.
+ *  - The shopping list is a planning aid: its total is reported next to the
+ *    dish estimates but never changes a price.
+ *  - Actual grocery spend is entered as amounts, each covering the whole
+ *    job, one week, or one cooking day. Each amount is compared with the
+ *    estimate for what it covers, so a part-finished job is judged only on
+ *    the part that has been bought. Actuals change the price only if she
+ *    chooses to bill them (see reprice).
+ *  - Schedule. "Repeat for X days": the job has X cooking days. "Repeat for
+ *    N weeks" on chosen weekdays: N x weekdays cooking days. The built menu
+ *    days rotate through the cooking days in order (Day 1, Day 2, Day 1...),
+ *    and each is priced every time it is served. Quotes with no schedule
+ *    repeat every built day once a week for q.weeks weeks.
  *  - One hourly rate covers prep and cooking hours.
  *  - Markup is "on cost": service fee = labor x (1 + markup%).
  *  - Markup applies to labor only. Groceries, materials and rentals pass
@@ -103,19 +114,24 @@
     const people = num(q.people);
     const mealList = Array.isArray(q.meals) ? q.meals.map((m) => String(m || '').trim()).filter(Boolean) : null;
     const mealsPerDay = mealList ? mealList.length : num(q.mealsPerDay);
-    const weeks = num(q.weeks) || 1;
     const days = Array.isArray(q.days) ? q.days : [];
-    const daysPerWeek = days.length;
-    const serviceDays = daysPerWeek * weeks;
+    const built = days.length;
+    const s = q.schedule || { mode: 'weeks', weeks: q.weeks, weekdays: days.map((_, i) => i) };
+    const mode = s.mode === 'weeks' ? 'weeks' : 'days';
+    const weeks = mode === 'weeks' ? Math.floor(num(s.weeks)) || 1 : 0;
+    const daysPerWeek = mode === 'weeks' ? (Array.isArray(s.weekdays) ? s.weekdays.length : 0) : 0;
+    const serviceDays = mode === 'weeks' ? weeks * daysPerWeek : Math.floor(num(s.count));
     const servings = people * mealsPerDay * serviceDays;
+    // How many times each built day is served when they rotate through the cooking days.
+    const uses = days.map((_, i) => (built ? Math.floor(serviceDays / built) + (i < serviceDays % built ? 1 : 0) : 0));
 
     const rate = num(q.rate);
     const markupPct = num(q.markupPct);
     const k = 1 + markupPct / 100;
     const diet = dietGroups(q, people);
 
-    // One entry per built day (a single occurrence, before repeating for weeks).
-    const dayTotals = days.map((d) => {
+    // One entry per built day: a single occurrence, plus how often it is served.
+    const dayTotals = days.map((d, di) => {
       const dishes = (Array.isArray(d.dishes) ? d.dishes : []).map((x) => {
         const g = num(x.groceries);
         const portions = num(x.portions) || people;
@@ -125,13 +141,13 @@
       const prep = num(d.prep);
       const cook = num(d.cook);
       const hours = prep + cook;
-      return { id: d.id, label: d.label || '', dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k), coverage: coverage(d, people, mealsPerDay, diet, mealList) };
+      return { id: d.id, label: d.label || '', uses: uses[di], dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k), coverage: coverage(d, people, mealsPerDay, diet, mealList) };
     });
 
-    const prepHours = cents(dayTotals.reduce((s, d) => s + d.prep, 0) * weeks);
-    const cookHours = cents(dayTotals.reduce((s, d) => s + d.cook, 0) * weeks);
+    const prepHours = cents(dayTotals.reduce((t, d) => t + d.prep * d.uses, 0));
+    const cookHours = cents(dayTotals.reduce((t, d) => t + d.cook * d.uses, 0));
     const hours = cents(prepHours + cookHours);
-    const groceries = cents(dayTotals.reduce((s, d) => s + d.groceries, 0) * weeks);
+    const groceries = cents(dayTotals.reduce((t, d) => t + d.groceries * d.uses, 0));
     const labor = cents(hours * rate);
     const markup = cents((labor * markupPct) / 100);
     const service = cents(labor + markup);
@@ -149,8 +165,20 @@
 
     const div = (a, b) => (b > 0 ? cents(a / b) : 0);
 
+    const shopEstimate = cents((Array.isArray(q.shop) ? q.shop : []).reduce((s, x) => s + num(x.est), 0));
+    const actualLines = (Array.isArray(q.actuals) ? q.actuals : []).filter((a) => num(a.amount) > 0).map((a) => {
+      const covers = String(a.covers || 'job');
+      let estimate = groceries;
+      if (covers.indexOf('week:') === 0) estimate = weeks ? cents(groceries / weeks) : 0;
+      else if (covers.indexOf('day:') === 0) estimate = (dayTotals.find((d) => 'day:' + d.id === covers) || { groceries: 0 }).groceries;
+      return { id: a.id, amount: cents(num(a.amount)), estimate };
+    });
+    const actualTotal = cents(actualLines.reduce((s, a) => s + a.amount, 0));
+    const actualEstimate = cents(actualLines.reduce((s, a) => s + a.estimate, 0));
+
     return {
-      people, mealsPerDay, daysPerWeek, weeks, serviceDays, servings,
+      people, mealsPerDay, mode, built, daysPerWeek, weeks, serviceDays, servings,
+      unserved: dayTotals.filter((d) => d.uses === 0).length,
       prepHours, cookHours, hours, rate, markupPct,
       groceries, labor, markup, service, extras, subtotal,
       taxPct, taxable: cents(taxable), tax, total,
@@ -164,10 +192,23 @@
       effectiveHourly: div(service, hours),
       dayTotals,
       diet,
+      shopEstimate,
+      // ratio 1.15 = groceries ran 15% over the estimate for what was bought
+      actual: { lines: actualLines, total: actualTotal, estimate: actualEstimate, ratio: actualEstimate > 0 && actualTotal > 0 ? actualTotal / actualEstimate : 0 },
+      taxOn: { service: !!on.service, groceries: !!on.groceries, extras: !!on.extras },
     };
   }
 
-  const api = { calc, cents };
+  /* The same quote with a different grocery amount billed (e.g. actual spend instead of the estimate). */
+  function reprice(c, groceries) {
+    const g = cents(num(groceries));
+    const subtotal = cents(c.service + g + c.extras);
+    const taxable = (c.taxOn.service ? c.service : 0) + (c.taxOn.groceries ? g : 0) + (c.taxOn.extras ? c.extras : 0);
+    const tax = cents((taxable * c.taxPct) / 100);
+    return Object.assign({}, c, { groceries: g, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
+  }
+
+  const api = { calc, cents, reprice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WKCalc = api;
 })(typeof self !== 'undefined' ? self : this);

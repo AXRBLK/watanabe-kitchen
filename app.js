@@ -20,6 +20,9 @@
   const logoSrc = () => settings.logo || DEFAULT_LOGO;
 
   const MEAL_PRESETS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+  const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const isDefaultLabel = (l) => !String(l || '').trim() || /^Day \d+$/.test(String(l).trim()) || WEEKDAYS.indexOf(String(l).trim()) >= 0;
 
   const defaultSettings = {
     business: 'Watanabe Kitchen',
@@ -29,6 +32,7 @@
     logo: '',
     rate: 75,
     markupPct: 20,
+    fx: 'shimmer-spin',
     payment: '',
     url: '',
     key: '',
@@ -48,7 +52,8 @@
     return {
       id: uid(), number: '', date: today(), validDays: 14,
       client: { name: '', email: '' }, title: '', intro: '',
-      people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'], weeks: 1,
+      people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'],
+      schedule: { mode: 'days', count: 1, weeks: 2, weekdays: [] },
       groups: [],
       days: [blankDay(1)],
       rate: settings ? settings.rate : 75,
@@ -56,6 +61,7 @@
       markupPct: settings ? settings.markupPct : 20,
       taxPct: 0, taxOn: { service: true, groceries: false, extras: false },
       headline: 'total', theme: 'dark', showBreakdown: true,
+      shop: [], actuals: [],
       photos: [], notes: '', invoices: [],
     };
   }
@@ -69,6 +75,15 @@
       }];
     }
     if (!out.days.length) out.days = [blankDay(1)];
+    if (saved && !saved.schedule) {
+      // Older quotes repeated every built day once a week for "weeks" weeks.
+      const weeks = Math.floor(Number(saved.weeks)) || 1;
+      if (weeks > 1) {
+        out.days.forEach((d, i) => { if (i < 7) { d.weekday = i; if (isDefaultLabel(d.label)) d.label = WEEKDAYS[i]; } });
+        out.schedule = { mode: 'weeks', count: out.days.length * weeks, weeks, weekdays: out.days.slice(0, 7).map((_, i) => i) };
+      } else out.schedule = { mode: 'days', count: out.days.length, weeks: 2, weekdays: [] };
+    }
+    delete out.weeks;
     out.groups = Array.isArray(out.groups) ? out.groups : [];
     if (saved && !Array.isArray(saved.meals)) {
       // Older quotes had a number of meals and free-typed labels: keep the labels, then top up to the number.
@@ -83,6 +98,8 @@
     });
     out.photos = (out.photos || []).map((p) => Object.assign({ dataUrl: '' }, p));
     out.invoices = out.invoices || [];
+    out.shop = Array.isArray(out.shop) ? out.shop : [];
+    out.actuals = Array.isArray(out.actuals) ? out.actuals : [];
     return out;
   }
 
@@ -101,7 +118,139 @@
   }
   function fillForm() {
     $$('#form [data-k]').forEach((el) => fillInput(el, getPath(q, el.dataset.k)));
-    renderMeals(); renderGroups(); renderDays(); renderExtras(); renderThumbs(); refresh();
+    renderSchedule(); renderMeals(); renderGroups(); renderDays(); renderShop(); renderActuals(); renderExtras(); renderThumbs(); refresh();
+  }
+
+  /* ---------- shopping list and actual spend ---------- */
+  const allDishes = () => q.days.flatMap((d, i) => d.dishes.filter((x) => (x.name || '').trim()).map((x) => ({ id: x.id, label: (q.days.length > 1 ? dayName(d, i) + ': ' : '') + x.name.trim() })));
+  function renderShop() {
+    const dishes = allDishes();
+    $('#shop').innerHTML = q.shop.map((x) => `
+      <div class="shop${x.got ? ' got' : ''}" data-shop="${esc(x.id)}">
+        <input type="checkbox" data-f="got" ${x.got ? 'checked' : ''} aria-label="Bought" title="Bought">
+        <input type="text" data-f="item" value="${esc(x.item)}" placeholder="Item" aria-label="Item">
+        <input type="text" data-f="qty" value="${esc(x.qty)}" placeholder="Qty" aria-label="Quantity">
+        <input type="text" data-f="store" value="${esc(x.store)}" placeholder="Store" aria-label="Store">
+        <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="est" value="${x.est || ''}" aria-label="Estimated cost"></span>
+        <select data-f="dishId" aria-label="Dish this is for"><option value="">Any dish</option>${dishes.map((d) => `<option value="${esc(d.id)}"${d.id === x.dishId ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}</select>
+        <button type="button" class="x" data-del title="Remove item" aria-label="Remove item">&times;</button>
+      </div>`).join('');
+  }
+  function coverOptions() {
+    const weeks = q.schedule.mode === 'weeks' ? Math.max(1, Math.floor(Number(q.schedule.weeks) || 1)) : 0;
+    const opts = [{ v: 'job', label: 'Whole job' }];
+    if (weeks > 1) for (let w = 1; w <= weeks; w++) opts.push({ v: 'week:' + w, label: 'Week ' + w });
+    if (q.days.length > 1) q.days.forEach((d, i) => opts.push({ v: 'day:' + d.id, label: dayName(d, i) }));
+    return opts;
+  }
+  function renderActuals() {
+    const opts = coverOptions();
+    $('#actuals').innerHTML = q.actuals.map((a) => `
+      <div class="actual" data-actual="${esc(a.id)}">
+        <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="amount" value="${a.amount || ''}" aria-label="Amount spent"></span>
+        <select data-f="covers" aria-label="What this covers">${opts.map((o) => `<option value="${esc(o.v)}"${o.v === (a.covers || 'job') ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
+        <input type="text" data-f="note" value="${esc(a.note)}" placeholder="Note: store, date, receipt" aria-label="Note">
+        <button type="button" class="x" data-del title="Remove" aria-label="Remove">&times;</button>
+        <small></small>
+      </div>`).join('');
+  }
+  /* "12% over" / "5% under" / "on estimate" for an actual-to-estimate ratio. */
+  function ranText(ratio) {
+    if (!ratio) return '';
+    const pct = Math.round((ratio - 1) * 100);
+    return pct === 0 ? 'on estimate' : `${Math.abs(pct)}% ${pct > 0 ? 'over' : 'under'}`;
+  }
+  function renderGroceryFigures(c) {
+    $('#shopSum').textContent = q.shop.length
+      ? `List so far: ${money(c.shopEstimate)} · dish estimates for the job: ${money(c.groceries)}` + (c.groceries > 0 && c.shopEstimate > 0 ? ` (list is ${ranText(c.shopEstimate / c.groceries)})` : '') + ` · ${q.shop.filter((x) => x.got).length} of ${q.shop.length} bought`
+      : '';
+    $$('#actuals .actual').forEach((row) => {
+      const a = c.actual.lines.find((l) => l.id === row.dataset.actual);
+      $('small', row).textContent = a ? (a.estimate > 0 ? `Estimated ${money(a.estimate)} for this: ${ranText(a.amount / a.estimate)}` : 'No estimate to compare with yet') : '';
+    });
+    $('#actualSum').textContent = c.actual.total > 0
+      ? `Spent ${money(c.actual.total)} against ${money(c.actual.estimate)} estimated for the same shopping` + (c.actual.ratio ? `: ${ranText(c.actual.ratio)}.` : '.')
+      : '';
+  }
+  /* The options in these rows depend on dishes, days and weeks; rebuild them when those change, but never while she is typing in them. */
+  let listSig = '';
+  function syncGroceryRows() {
+    const sig = JSON.stringify([q.schedule, q.days.map((d) => [d.id, d.label, d.dishes.map((x) => [x.id, x.name])])]);
+    if (sig === listSig) return; listSig = sig;
+    const active = document.activeElement;
+    if (!$('#shop').contains(active)) renderShop();
+    if (!$('#actuals').contains(active)) renderActuals();
+  }
+
+  /* ---------- schedule: X days, or N weeks on chosen weekdays ---------- */
+  function renderSchedule() {
+    const s = q.schedule; const weeks = s.mode === 'weeks';
+    $$('.seg [data-mode]').forEach((b) => { b.classList.toggle('on', b.dataset.mode === s.mode); b.setAttribute('aria-pressed', b.dataset.mode === s.mode); });
+    const n = $('#repeatN'); if (document.activeElement !== n) n.value = (weeks ? s.weeks : s.count) || '';
+    $('#weekdayWrap').hidden = !weeks;
+    $('#weekdays').innerHTML = WEEKDAY_SHORT.map((w, i) => { const on = s.weekdays.indexOf(i) >= 0; return `<button type="button" class="chip${on ? ' on' : ''}" data-wd="${i}" aria-pressed="${on}" title="${WEEKDAYS[i]}">${w}</button>`; }).join('');
+    $('#addDay').textContent = weeks ? '+ Add a serving day' : '+ Add a menu day';
+  }
+  /* In weeks mode each built day belongs to a weekday; keep the list, the order and the default names in step. */
+  function syncWeekdays() {
+    if (q.schedule.mode !== 'weeks') return;
+    q.days.sort((a, b) => (a.weekday == null ? 9 : a.weekday) - (b.weekday == null ? 9 : b.weekday));
+    q.schedule.weekdays = q.days.map((d) => d.weekday).filter((w) => w != null);
+    q.days.forEach((d) => { if (d.weekday != null && isDefaultLabel(d.label)) d.label = WEEKDAYS[d.weekday]; });
+  }
+  /* The next weekday not yet served, after a given one; -1 when all seven are taken. */
+  function freeWeekday(after) {
+    const taken = q.days.map((d) => d.weekday);
+    for (let k = 1; k <= 7; k++) { const w = ((after == null ? -1 : after) + k) % 7; if (taken.indexOf(w) < 0) return w; }
+    return -1;
+  }
+  /* Add a built day. In weeks mode it takes the next free weekday; returns false if none is left. */
+  function placeDay(day, after) {
+    if (q.schedule.mode === 'weeks') {
+      const w = freeWeekday(after == null ? (q.days.length ? q.days[q.days.length - 1].weekday : -1) : after);
+      if (w < 0) { say('All seven days of the week are already served.', true); return false; }
+      day.weekday = w; if (isDefaultLabel(day.label)) day.label = WEEKDAYS[w];
+    } else {
+      delete day.weekday;
+      if (!String(day.label || '').trim() || /^Day \d+$/.test(String(day.label).trim())) day.label = 'Day ' + (q.days.length + 1);
+    }
+    q.days.push(day); syncWeekdays();
+    if (q.schedule.mode === 'days' && (Number(q.schedule.count) || 0) < q.days.length) q.schedule.count = q.days.length;
+    return true;
+  }
+  function setMode(mode) {
+    const s = q.schedule; if (s.mode === mode) return;
+    if (mode === 'weeks') {
+      // Give the built days weekdays, Monday onwards, keeping any they already had.
+      const used = [];
+      q.days.forEach((d) => { if (d.weekday != null && d.weekday < 7 && used.indexOf(d.weekday) < 0) used.push(d.weekday); else d.weekday = null; });
+      q.days.forEach((d) => { if (d.weekday == null) for (let w = 0; w < 7; w++) if (used.indexOf(w) < 0) { d.weekday = w; used.push(w); break; } });
+      s.weeks = s.weeks || 2; s.mode = 'weeks'; syncWeekdays();
+    } else {
+      s.count = (lastCalc && lastCalc.serviceDays) || q.days.length;
+      s.mode = 'days';
+      q.days.forEach((d, i) => { if (isDefaultLabel(d.label)) d.label = 'Day ' + (i + 1); });
+    }
+    renderSchedule(); renderDays(); refresh();
+  }
+  function toggleWeekday(w) {
+    const day = q.days.find((d) => d.weekday === w);
+    if (!day) placeDay(blankDay(q.days.length + 1), w - 1);
+    else {
+      if (q.days.length === 1) return say('A job needs at least one serving day.', true);
+      const filled = day.dishes.some((x) => x.name || x.groceries) || day.prep || day.cook;
+      if (filled && !confirm(`Stop serving on ${WEEKDAYS[w]}? Its dishes will be removed.`)) return;
+      q.days = q.days.filter((d) => d !== day); syncWeekdays();
+    }
+    renderSchedule(); renderDays(); refresh();
+  }
+  function rotationText(c) {
+    if (!q.days.length) return '';
+    if (c.mode === 'weeks') return c.daysPerWeek ? `Each week: ${q.days.map((d, i) => dayName(d, i)).join(', ')}.` : 'Pick at least one day of the week to serve on.';
+    if (!c.serviceDays) return 'Enter how many cooking days the job has.';
+    if (c.built === 1) return c.serviceDays > 1 ? `The same menu is served on all ${c.serviceDays} cooking days.` : '';
+    const order = []; for (let i = 0; i < Math.min(c.serviceDays, 8); i++) order.push(dayName(q.days[i % c.built], i % c.built));
+    return `${plural(c.built, 'menu day')} rotate over ${plural(c.serviceDays, 'cooking day')}: ${order.join(', ')}${c.serviceDays > 8 ? ', …' : ''}.`;
   }
 
   /* ---------- meals for the job ---------- */
@@ -196,7 +345,8 @@
     const dishes = new Map(); const days = [];
     (saved || []).forEach((entry) => {
       const pq = migrate(entry.quote); const people = Number(pq.people) || 0;
-      const from = [pq.number, pq.client && pq.client.name].filter(Boolean).join(' · ');
+      const ran = ranText(WKCalc.calc(pq).actual.ratio);
+      const from = [pq.number, pq.client && pq.client.name, ran && 'groceries ran ' + ran].filter(Boolean).join(' · ');
       pq.days.forEach((d, i) => {
         const named = d.dishes.filter((x) => (x.name || '').trim());
         if (!named.length) return;
@@ -205,6 +355,7 @@
           const safeNames = (x.safe || []).map((id) => (pq.groups.find((g) => g.id === id) || {}).name).filter(Boolean);
           return { name: x.name.trim(), meal: x.meal || '', desc: x.desc || '', size: x.size || '', safeNames, perPortion: portions > 0 ? (Number(x.groceries) || 0) / portions : 0 };
         });
+        items.forEach((it) => { it.ran = ran; it.fromQuote = pq.number || ''; });
         if (pq.id !== q.id) days.push({ key: pq.id + ':' + d.id, from, label: dayName(d, i), prep: d.prep || 0, cook: d.cook || 0, items });
         items.forEach((it) => { const k = it.name.toLowerCase(); if (!dishes.has(k)) dishes.set(k, Object.assign({ from }, it)); });
       });
@@ -234,6 +385,7 @@
     if (!hit || dish.desc || dish.size || dish.groceries) return false;
     dish.name = hit.name; dish.desc = hit.desc; dish.size = hit.size; dish.groceries = scaled(hit.perPortion, dish.portions);
     if (!dish.meal) dish.meal = mealInList(hit.meal);
+    dish.hist = hit.ran ? `Estimate from ${hit.fromQuote || 'a past quote'}, where groceries ran ${hit.ran}` : '';
     if (!dish.safe.length) dish.safe = safeIds(hit.safeNames);
     ['meal', 'name', 'desc', 'size', 'groceries'].forEach((f) => fillInput($(`[data-f="${f}"]`, row), dish[f]));
     $$('.chip', row).forEach((c) => c.classList.toggle('on', dish.safe.indexOf(c.dataset.safe) >= 0));
@@ -241,11 +393,11 @@
   }
   function addPastDay(key) {
     const src = lib.days.find((d) => d.key === key); if (!src) return;
-    q.days.push({
+    placeDay({
       id: uid(), label: src.label, prep: src.prep, cook: src.cook,
-      dishes: src.items.map((it) => ({ id: uid(), meal: mealInList(it.meal), name: it.name, desc: it.desc, size: it.size, portions: '', groceries: scaled(it.perPortion, ''), safe: safeIds(it.safeNames) })),
+      dishes: src.items.map((it) => ({ id: uid(), meal: mealInList(it.meal), name: it.name, desc: it.desc, size: it.size, portions: '', groceries: scaled(it.perPortion, ''), safe: safeIds(it.safeNames), hist: it.ran ? `Estimate from ${it.fromQuote || 'a past quote'}, where groceries ran ${it.ran}` : '' })),
     });
-    renderDays(); refresh();
+    renderSchedule(); renderDays(); refresh();
   }
 
   function renderExtras() {
@@ -304,8 +456,8 @@
 
   function basisText(c) {
     const bits = [plural(c.people, 'person', 'people'), `${plural(c.mealsPerDay, 'meal')} a day`];
-    if (c.serviceDays > 1) bits.push(c.weeks > 1 ? `${plural(c.daysPerWeek, 'day')} a week` : plural(c.daysPerWeek, 'day'));
-    if (c.weeks > 1) bits.push(plural(c.weeks, 'week'));
+    if (c.mode === 'weeks') bits.push(`${plural(c.daysPerWeek, 'day')} a week`, plural(c.weeks, 'week'));
+    else if (c.serviceDays > 1) bits.push(plural(c.serviceDays, 'cooking day'));
     return bits.join(' · ');
   }
 
@@ -321,9 +473,9 @@
 
   function renderSummary(c) {
     const taxNote = c.tax > 0 ? ' before tax' : '';
-    const views = ['meal', 'person', 'day', 'week'].map((k) => `<div class="${q.headline === k ? 'on' : ''}"><span>${VIEW_LABEL[k]}</span><b>${money(c.views[k])}</b></div>`).join('');
+    const views = ['meal', 'person', 'day'].concat(c.mode === 'weeks' ? ['week'] : []).map((k) => `<div class="${q.headline === k ? 'on' : ''}"><span>${VIEW_LABEL[k]}</span><b>${money(c.views[k])}</b></div>`).join('');
     const byDay = c.dayTotals.length > 1
-      ? `<h3>Day by day${c.weeks > 1 ? ', one week' : ''}</h3><div class="alacarte">${c.dayTotals.map((d, i) => `<div><span>${esc(dayName(d, i))}</span><b>${money(d.price)}</b></div>`).join('')}</div>` : '';
+      ? `<h3>Each menu day, once</h3><div class="alacarte">${c.dayTotals.map((d, i) => `<div><span>${esc(dayName(d, i))}${d.uses !== 1 ? ` <small>served ${d.uses}×</small>` : ''}</span><b>${money(d.price)}</b></div>`).join('')}</div>` : '';
     const connected = !!settings.url;
     $('#summary').innerHTML = `
       <h2>the quote</h2>
@@ -334,6 +486,8 @@
         <div class="sub"><span>${c.hours} hrs × ${money(c.rate)}</span><span>${money(c.labor)}</span></div>
         <div class="sub"><span>Markup ${c.markupPct}%</span><span>${money(c.markup)}</span></div>
         <div><span>Groceries, at cost</span><b>${money(c.groceries)}</b></div>
+        ${c.shopEstimate > 0 ? `<div class="sub"><span>Shopping list so far</span><span>${money(c.shopEstimate)}</span></div>` : ''}
+        ${c.actual.total > 0 ? `<div class="sub"><span>Actually spent${c.actual.ratio ? ' (' + ranText(c.actual.ratio) + ')' : ''}</span><span>${money(c.actual.total)}</span></div>` : ''}
         <div><span>Materials &amp; rentals, at cost</span><b>${money(c.extras)}</b></div>
         ${c.tax > 0 ? `<div><span>Subtotal</span><b>${money(c.subtotal)}</b></div><div><span>Tax ${c.taxPct}%</span><b>${money(c.tax)}</b></div>` : ''}
         <div><span>Client pays</span><b>${money(c.total)}</b></div>
@@ -357,7 +511,7 @@
   function renderDayFigures(c) {
     $$('#days .day').forEach((node) => {
       const t = c.dayTotals.find((d) => d.id === node.dataset.day); if (!t) return;
-      $('.day-sum', node).textContent = `${money(t.groceries)} groceries · ${t.hours} hrs · ${money(t.price)} for the day`;
+      $('.day-sum', node).textContent = `${money(t.groceries)} groceries · ${t.hours} hrs · ${money(t.price)} for the day` + (t.uses !== 1 ? ` · served ${t.uses}×` : '');
       const cv = t.coverage; const cover = $('.cover', node);
       cover.className = 'cover' + (cv.ok ? '' : ' warn');
       // Portions on the menu against people to feed, meal by meal, then anything that falls short.
@@ -368,7 +522,8 @@
       $$('.dish[data-dish]', node).forEach((row) => {
         const x = t.dishes.find((d) => d.id === row.dataset.dish); if (!x) return;
         $('[data-f="portions"]', row).placeholder = c.people || '';
-        $('.pp', row).textContent = x.groceries > 0 && x.portions > 0 ? `${money(x.perPortion)} a portion` : '';
+        const src = (q.days.find((d) => d.id === node.dataset.day).dishes.find((d) => d.id === row.dataset.dish) || {}).hist;
+        $('.pp', row).textContent = [x.groceries > 0 && x.portions > 0 ? `${money(x.perPortion)} a portion` : '', src].filter(Boolean).join(' · ');
       });
     });
   }
@@ -383,6 +538,7 @@
     const named = (x) => (x.name || '').trim() || (x.desc || '').trim();
     const menuDays = q.days.map((d, i) => ({ name: dayName(d, i), dishes: d.dishes.filter(named) })).filter((d) => d.dishes.length);
     const k = q.headline;
+    const kk = k === 'week' && c.mode !== 'weeks' ? 'total' : k; // a job counted in days has no per-week price
     const meta = [q.client.name && 'Prepared for ' + q.client.name, niceDate(q.date), q.number && 'Quote ' + q.number].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
     const valid = q.validDays > 0 ? `This quote is good for ${plural(q.validDays, 'day')}.` : '';
     const extrasLines = q.extras.filter((x) => x.amount > 0).map((x) => `<div><span>${esc(x.label || 'Materials & rentals')}</span><span>${money(x.amount)}</span></div>`).join('');
@@ -408,7 +564,9 @@
           <div class="d-item"><div><h3>${esc(x.name)}</h3>${x.desc ? `<p>${esc(x.desc)}</p>` : ''}${tagsOf(x).length ? `<p class="d-tags">${tagsOf(x).map(esc).join(' &nbsp;·&nbsp; ')}</p>` : ''}</div>${(x.size || '').trim() ? `<div class="p">${esc(x.size)}</div>` : ''}</div>`;
     const menu = menuDays.length ? `<section class="d-sec"><h2>the menu</h2>${menuDays.map((d) => `
         <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}${dayDishes(d.dishes)}</div>`).join('')}
-        ${c.weeks > 1 ? `<p class="d-repeat">This menu repeats for ${plural(c.weeks, 'week')}.</p>` : ''}</section>` : '';
+        ${c.mode === 'weeks' && c.weeks > 1 ? `<p class="d-repeat">Served every ${esc(q.days.map((d) => WEEKDAYS[d.weekday]).filter(Boolean).join(', '))} for ${plural(c.weeks, 'week')}.</p>` : ''}
+        ${c.mode === 'days' && c.built > 1 && c.serviceDays > c.built ? `<p class="d-repeat">These menus rotate over ${plural(c.serviceDays, 'cooking day')}.</p>` : ''}
+        ${c.mode === 'days' && c.built === 1 && c.serviceDays > 1 ? `<p class="d-repeat">Served on ${plural(c.serviceDays, 'cooking day')}.</p>` : ''}</section>` : '';
 
     doc.innerHTML = `
     <table class="doc-frame">
@@ -426,8 +584,8 @@
         <section class="d-sec">
           <h2>the price</h2>
           <div class="d-price">
-            <span class="amt">${moneyShort(k === 'total' ? c.total : c.views[k])}</span>${PER[k] ? `<span class="per">${PER[k]}</span>` : ''}
-            <p class="basis">${esc(basisText(c))}${c.tax > 0 && k !== 'total' ? ' · before tax' : ''}</p>
+            <span class="amt">${moneyShort(kk === 'total' ? c.total : c.views[kk])}</span>${PER[kk] ? `<span class="per">${PER[kk]}</span>` : ''}
+            <p class="basis">${esc(basisText(c))}${c.tax > 0 && kk !== 'total' ? ' · before tax' : ''}</p>
           </div>
           ${lines}
         </section>
@@ -442,19 +600,30 @@
   }
 
   function renderBrand() {
-    $('#brand').innerHTML = `<img src="${esc(logoSrc())}" alt="" onerror="this.remove()">` + `<span>${esc(settings.business)}</span><small>quote builder</small>`;
+    const fx = settings.fx || 'shimmer-spin';
+    document.body.className = document.body.className.replace(/\bfx-\S+/g, '').trim();
+    if (fx !== 'none') document.body.classList.add('fx-' + fx);
+    const letters = Array.from(settings.business || '').map((ch, i) => `<i style="--i:${i}">${esc(ch)}</i>`).join('');
+    $('#brand').innerHTML =
+      `<span class="pchan" title="Hi from P-Chan"><img src="${esc(logoSrc())}" alt="" onerror="this.remove()"><span class="puff"></span><span class="puff"></span><span class="puff"></span></span>` +
+      `<span class="wm-wrap"><span class="wm" aria-label="${esc(settings.business)}">${letters}</span><span class="spark">✦</span><span class="spark">✦</span><span class="spark">✧</span></span><small>quote builder</small>`;
   }
 
   let lastCalc = null;
   function refresh() {
     const c = (lastCalc = WKCalc.calc(q));
+    const rh = $('#rotationHint');
+    rh.className = 'hint' + (c.unserved ? ' warn' : '');
+    rh.textContent = c.unserved
+      ? `You've built ${plural(c.built, 'menu day')} but the job has ${plural(c.serviceDays, 'cooking day')}, so ${plural(c.unserved, 'day')} won't be served or priced. Raise the number of days above.`
+      : rotationText(c);
     $('#servingsHint').textContent = c.mealsPerDay
       ? `${plural(c.mealsPerDay, 'meal')} per person a day: ${plural(c.serviceDays, 'cooking day')} and ${plural(c.servings, 'meal')} in all.`
       : 'Tick at least one meal so the per-meal price and the coverage check can work.';
     const gh = $('#groupHint'); gh.className = 'hint';
     if (c.diet.over) { gh.className = 'status err'; gh.textContent = `The groups add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}.`; }
     else gh.textContent = c.diet.groups.length ? `${plural(c.diet.open, 'person', 'people')} with no restrictions.` : '';
-    renderDayFigures(c); renderSummary(c); renderDoc(c); saveDraft();
+    syncGroceryRows(); renderDayFigures(c); renderGroceryFigures(c); renderSummary(c); renderDoc(c); saveDraft();
   }
   function saveDraft() {
     if (!writeJSON(LS_DRAFT, q)) {
@@ -490,7 +659,8 @@
   }
   /* The copy stored in the sheet: no image data, and the day count the sheet's columns expect. */
   function leanQuote() {
-    return Object.assign({}, q, { daysPerWeek: q.days.length, mealsPerDay: q.meals.length, photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
+    const c = lastCalc || WKCalc.calc(q);
+    return Object.assign({}, q, { daysPerWeek: c.mode === 'weeks' ? c.daysPerWeek : c.serviceDays, weeks: c.mode === 'weeks' ? c.weeks : 1, mealsPerDay: q.meals.length, photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
   }
   async function saveToSheet() {
     const todo = q.photos.filter((p) => p.dataUrl && !p.driveId);
@@ -599,14 +769,15 @@
       day.dishes = day.dishes.filter((x) => x.id !== id);
     } else if (e.target.closest('[data-dup]')) {
       const copy = JSON.parse(JSON.stringify(day));
-      copy.id = uid(); copy.label = 'Day ' + (q.days.length + 1);
-      copy.dishes.forEach((x) => (x.id = uid()));
-      q.days.splice(q.days.indexOf(day) + 1, 0, copy);
+      copy.id = uid(); copy.label = ''; copy.dishes.forEach((x) => (x.id = uid()));
+      if (q.schedule.mode === 'weeks') { if (!placeDay(copy, day.weekday)) return; }
+      else { placeDay(copy); q.days.splice(q.days.indexOf(copy), 1); q.days.splice(q.days.indexOf(day) + 1, 0, copy); }
+      renderSchedule();
     } else if (e.target.closest('[data-del-day]')) {
       if (q.days.length === 1) return;
       const filled = day.dishes.some((x) => x.name || x.groceries) || day.prep || day.cook;
       if (filled && !confirm(`Remove ${day.label || 'this day'} and its dishes?`)) return;
-      q.days = q.days.filter((d) => d !== day);
+      q.days = q.days.filter((d) => d !== day); syncWeekdays(); renderSchedule();
     } else return;
     renderDays(); refresh();
   });
@@ -618,7 +789,43 @@
     const b = e.target.closest('[data-key]'); if (!b) return;
     addPastDay(b.dataset.key); $('#dlgDays').close();
   });
-  $('#addDay').onclick = () => { q.days.push(blankDay(q.days.length + 1)); renderDays(); refresh(); };
+  $('#addDay').onclick = () => { if (placeDay(blankDay(q.days.length + 1))) { renderSchedule(); renderDays(); refresh(); } };
+  $$('.seg [data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+  $('#repeatN').addEventListener('input', (e) => {
+    const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
+    if (q.schedule.mode === 'weeks') q.schedule.weeks = n; else q.schedule.count = n;
+    refresh();
+  });
+  $('#weekdays').addEventListener('click', (e) => { const b = e.target.closest('[data-wd]'); if (b) toggleWeekday(Number(b.dataset.wd)); });
+
+  /* Shopping-list and actual-spend rows share one pattern. */
+  function wireRows(sel, key, attr, render) {
+    const root = $(sel);
+    root.addEventListener('input', (e) => {
+      const row = e.target.closest(`[data-${attr}]`); const f = e.target.dataset.f; if (!row || !f) return;
+      const obj = q[key].find((o) => o.id === row.dataset[attr]); if (!obj) return;
+      obj[f] = readInput(e.target);
+      if (f === 'got') row.classList.toggle('got', !!obj.got);
+      refresh();
+    });
+    root.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-del]')) return;
+      q[key] = q[key].filter((o) => o.id !== e.target.closest(`[data-${attr}]`).dataset[attr]);
+      render(); refresh();
+    });
+  }
+  wireRows('#shop', 'shop', 'shop', renderShop);
+  wireRows('#actuals', 'actuals', 'actual', renderActuals);
+  const addShopRow = () => {
+    const x = { id: uid(), item: '', qty: '', store: '', est: 0, dishId: '', got: false }; q.shop.push(x);
+    renderShop(); refresh(); $(`[data-shop="${x.id}"] [data-f="item"]`).focus();
+  };
+  $('#addShop').onclick = addShopRow;
+  $('#shop').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); addShopRow(); } });
+  $('#addActual').onclick = () => {
+    const a = { id: uid(), amount: 0, covers: 'job', note: '' }; q.actuals.push(a);
+    renderActuals(); refresh(); $(`[data-actual="${a.id}"] [data-f="amount"]`).focus();
+  };
 
   const extrasEl = $('#extras');
   extrasEl.addEventListener('input', (e) => {
@@ -677,6 +884,13 @@
       $('#invDate').value = today();
       $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log.` + (q.invoices.length ? ` This quote already has ${q.invoices.join(', ')}; this will create another.` : '');
       $('#invoiceStatus').textContent = '';
+      const hasActual = lastCalc.actual.total > 0;
+      $('#invGroceries').hidden = !hasActual;
+      $('input[name="invG"][value="estimate"]').checked = true;
+      if (hasActual) {
+        $('#invGEst').textContent = `the estimate, ${money(lastCalc.groceries)} (invoice total ${money(lastCalc.total)})`;
+        $('#invGAct').textContent = `what was actually spent, ${money(lastCalc.actual.total)} (invoice total ${money(WKCalc.reprice(lastCalc, lastCalc.actual.total).total)})`;
+      }
       $('#dlgInvoice').showModal();
     }
   });
@@ -686,7 +900,9 @@
     try {
       await saveToSheet();
       st.textContent = 'Creating invoice…';
-      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(lastCalc), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, business: { name: settings.business, email: settings.email, payment: settings.payment } });
+      const billActual = lastCalc.actual.total > 0 && $('input[name="invG"]:checked').value === 'actual';
+      const billed = billActual ? WKCalc.reprice(lastCalc, lastCalc.actual.total) : lastCalc;
+      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(billed), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, business: { name: settings.business, email: settings.email, payment: settings.payment } });
       q.invoices.push(r.number);
       await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
       $('#dlgInvoice').close(); refresh();
@@ -716,7 +932,8 @@
       q = migrate(r.quote);
       if (b.hasAttribute('data-copy')) {
         // Same menu, costs and photos; a fresh quote for a new client.
-        Object.assign(q, { id: uid(), number: '', date: today(), client: { name: '', email: '' }, invoices: [] });
+        Object.assign(q, { id: uid(), number: '', date: today(), client: { name: '', email: '' }, invoices: [], actuals: [] });
+        q.shop.forEach((x) => (x.got = false));
       }
       $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();
     } catch (err) { $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`); }

@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { calc } = require('./calc.js');
+const { calc, cents } = require('./calc.js');
 
 const day = (id, prep, cook, groceries) => ({ id, label: id, prep, cook, dishes: groceries.map((g, i) => ({ id: id + i, groceries: g })) });
 
@@ -109,5 +109,20 @@ assert.strictEqual(cc.diet.over, true);
 assert.deepStrictEqual([cc.dayTotals[0].coverage.empty, cc.dayTotals[0].coverage.issues], [true, []]);
 // coverage never changes a price
 assert.strictEqual(calc({ ...veg, days: [{ id: 'a', prep: 1, cook: 1, dishes: [d('Dinner', 'Short rib')] }] }).total, 110);
+
+// ---------- schedule ----------
+const twoDays = [day('a', 1, 1, [20]), day('b', 2, 2, [40])];
+// X days: two built days rotate over 5 cooking days (a, b, a, b, a)
+let sc = calc({ people: 2, meals: ['Dinner'], rate: 10, days: twoDays, schedule: { mode: 'days', count: 5 } });
+assert.deepStrictEqual([sc.serviceDays, sc.servings, sc.dayTotals.map((x) => x.uses), sc.groceries, sc.hours, sc.weeks, sc.views.week], [5, 10, [3, 2], 140, 14, 0, 0]);
+// fewer cooking days than built days: the extra day is never served
+sc = calc({ people: 2, meals: ['Dinner'], days: twoDays, schedule: { mode: 'days', count: 1 } });
+assert.deepStrictEqual([sc.dayTotals.map((x) => x.uses), sc.unserved, sc.groceries], [[1, 0], 1, 20]);
+// N weeks on chosen weekdays: Mon + Thu for 3 weeks = 6 cooking days
+sc = calc({ people: 2, meals: ['Dinner'], rate: 10, days: twoDays, schedule: { mode: 'weeks', weeks: 3, weekdays: [0, 3] } });
+assert.deepStrictEqual([sc.serviceDays, sc.daysPerWeek, sc.dayTotals.map((x) => x.uses), sc.groceries, sc.views.week], [6, 2, [3, 3], 180, cents(sc.subtotal / 3)]);
+// actual spend for one week in weeks mode compares with a third of the groceries
+sc = calc({ people: 2, meals: ['Dinner'], days: twoDays, schedule: { mode: 'weeks', weeks: 3, weekdays: [0, 3] }, actuals: [{ id: 'x', amount: 66, covers: 'week:1' }] });
+assert.deepStrictEqual([sc.actual.estimate, sc.actual.ratio], [60, 1.1]);
 
 console.log('calc: all assertions passed');

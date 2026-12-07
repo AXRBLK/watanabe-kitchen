@@ -49,7 +49,20 @@
         <h2>how many</h2>
         <div class="row two">
           <label>People <input type="number" min="0" step="1" data-k="people"></label>
-          <label>Repeat the menu for <span class="unit"><input type="number" min="1" step="1" data-k="weeks"><i>weeks</i></span></label>
+          <div class="field">
+            <span class="field-label" id="repeatLabel">Repeat the menu for</span>
+            <div class="repeat">
+              <input type="number" min="1" step="1" id="repeatN" aria-labelledby="repeatLabel">
+              <div class="seg" role="group" aria-label="Days or weeks">
+                <button type="button" data-mode="days">days</button>
+                <button type="button" data-mode="weeks">weeks</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="weekdayWrap" hidden>
+          <h3>Serving on</h3>
+          <div class="presets" id="weekdays"></div>
         </div>
         <h3>Meals each day</h3>
         <p class="hint">Tick the meals this job includes. These are the choices in each dish's Meal dropdown, and every cooking day is checked for each one.</p>
@@ -67,12 +80,27 @@
 
       <section>
         <h2>the menu, day by day</h2>
-        <p class="hint">Build each cooking day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
+        <p class="hint" id="rotationHint"></p>
+        <p class="hint">Build each menu day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
         <div id="days"></div>
         <button type="button" class="ghost" id="addDay">+ Add a cooking day</button>
         <button type="button" class="ghost" id="addPastDay">+ Add a day from a past quote</button>
         <p class="hint" id="libHint"></p>
         <datalist id="dishLib"></datalist>
+      </section>
+
+      <section>
+        <h2>groceries</h2>
+        <h3>Shopping list</h3>
+        <p class="hint">Build the list for the whole job. Tag a line to a dish if you like. It is a planning tool: the quote still uses the grocery estimate on each dish, and the totals are compared below.</p>
+        <div id="shop"></div>
+        <button type="button" class="ghost" id="addShop">+ Add an item</button>
+        <p class="hint" id="shopSum"></p>
+        <h3>What you actually spent</h3>
+        <p class="hint">After shopping, enter what groceries really cost: one total for the job, or an amount for a particular week or cooking day. Each is compared with the estimate for what it covers.</p>
+        <div id="actuals"></div>
+        <button type="button" class="ghost" id="addActual">+ Add what you spent</button>
+        <p class="hint" id="actualSum"></p>
       </section>
 
       <section>
@@ -163,6 +191,15 @@
       <label>Default hourly rate <span class="unit"><b>$</b><input type="number" min="0" data-s="rate"></span></label>
       <label>Default markup <span class="unit"><input type="number" min="0" data-s="markupPct"><i>%</i></span></label>
     </div>
+    <label>Top bar animation
+      <select data-s="fx">
+        <option value="shimmer-spin">Shimmer: the name shimmers, P-Chan spins when hovered</option>
+        <option value="wave-wiggle">Wave: the letters wave and P-Chan wiggles when hovered</option>
+        <option value="steam-bob">Steam: P-Chan bobs gently with steam rising off her hat</option>
+        <option value="sparkle-hop">Sparkle: sparkles twinkle by the name, P-Chan hops when hovered</option>
+        <option value="none">None</option>
+      </select>
+    </label>
     <label>Payment instructions (printed on invoices) <textarea rows="2" data-s="payment"></textarea></label>
     <h3>Google Sheet connection</h3>
     <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
@@ -200,6 +237,11 @@
     <div class="row two">
       <label>Invoice date <input type="date" id="invDate"></label>
       <label>Payment due in <span class="unit"><input type="number" min="0" step="1" id="invTerms" value="14"><i>days</i></span></label>
+    </div>
+    <div id="invGroceries" hidden>
+      <p class="hint">Bill groceries at:</p>
+      <label class="check"><input type="radio" name="invG" value="estimate" checked> <span id="invGEst"></span></label>
+      <label class="check"><input type="radio" name="invG" value="actual"> <span id="invGAct"></span></label>
     </div>
     <p class="status" id="invoiceStatus"></p>
     <div class="dlg-actions">

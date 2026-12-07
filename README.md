@@ -26,6 +26,27 @@ creates invoices there.
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
 - Per meal / person / day / week figures divide the pre-tax subtotal.
 
+## Schedule
+
+- "Repeat the menu for X days": the job has X cooking days. The menu days she
+  builds rotate through them in order (Day 1, Day 2, Day 1, ...), and each is
+  priced every time it is served. If she builds more menu days than the job has
+  cooking days, the extras are flagged and not priced.
+- "Repeat the menu for N weeks": she picks the weekdays she serves on. Each
+  weekday gets its own menu day, named for the weekday, repeated each week.
+
+## Groceries: shopping list and actual spend
+
+- The shopping list (item, quantity, store, estimated cost, optional dish,
+  bought tick) is a planning aid. Its total is compared with the dish estimates
+  but never changes the quote.
+- Actual spend is entered as amounts covering the whole job, one week, or one
+  menu day. Each is compared with the estimate for what it covers.
+- When creating an invoice with actual spend entered, she chooses whether to
+  bill groceries at the estimate or at what was spent.
+- Dishes reused from a past quote note how that job's groceries ran against the
+  estimate ("groceries ran 12% over"); the cost itself is not changed.
+
 ## Coverage and dietary needs
 
 - The meals a job includes (Breakfast, Lunch, Dinner, Snack, or her own) are
