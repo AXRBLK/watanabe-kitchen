@@ -822,6 +822,7 @@
       <thead><tr><td><div class="pad"></div></td></tr></thead>
       <tfoot><tr><td><div class="pad"></div></td></tr></tfoot>
       <tbody><tr><td>
+        <div class="d-first">
         <div class="d-head"><img class="${settings.logo ? 'custom' : 'mono'}" src="${esc(logoSrc())}" alt="${esc(settings.business)}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'wordmark',textContent:this.alt}))"></div>
         <h1 class="d-title">${esc(q.title || 'Your menu')}</h1>
         ${range ? `<p class="d-dates">${esc(range)}</p>` : ''}
@@ -829,6 +830,15 @@
         ${dietLine ? `<p class="d-diet">${dietLine.map(esc).join('<br>')}</p>` : ''}
         ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
         ${hero ? `<div class="d-hero"><img src="${hero.dataUrl}" alt=""></div>` : ''}
+        <div class="d-foot d-foot-first${settings.footerImg ? ' with-img' : ''}">
+          ${settings.footerImg ? `<img class="d-foot-img" src="${settings.footerImg}" alt="">` : ''}
+          <div>
+            <p class="jp">いただきます!</p>
+            ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
+            <p class="sm">${[settings.email, settings.instagram].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</p>
+          </div>
+        </div>
+        </div>
         ${menu}
         ${rest.length ? `<div class="d-gallery">${rest.map((p) => { const cap = (p.caption || '').trim() || (p.dish || '').trim(); return `<figure><img src="${p.dataUrl}" alt="${esc(cap)}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`; }).join('')}</div>` : ''}
         <section class="d-sec">
@@ -840,14 +850,6 @@
           ${lines}
         </section>
         ${detailsSection()}
-        <div class="d-foot${settings.footerImg ? ' with-img' : ''}">
-          ${settings.footerImg ? `<img class="d-foot-img" src="${settings.footerImg}" alt="">` : ''}
-          <div>
-            <p class="jp">いただきます!</p>
-            ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
-            <p class="sm">${[settings.email, settings.instagram].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</p>
-          </div>
-        </div>
       </td></tr></tbody>
     </table>`;
   }
