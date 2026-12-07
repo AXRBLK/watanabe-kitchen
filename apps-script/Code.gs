@@ -53,7 +53,7 @@ const STATUSES = ['Unpaid', 'Partly paid', 'Paid', 'Void'];
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
   'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
-  'Status', 'Paid on', 'Invoice tab', 'Amount paid',
+  'Status', 'Paid on', 'Invoice tab', 'Amount paid', 'Tip',
 ];
 
 /** Run once from the Apps Script editor. Creates the tabs and the access key. */
@@ -192,7 +192,7 @@ const ACTIONS = {
     try {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
       const log = tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
-      if (String(log.getRange(1, 17).getValue()) !== 'Amount paid') log.getRange(1, 17).setValue('Amount paid').setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+      if (String(log.getRange(1, 17).getValue()) !== 'Amount paid' || String(log.getRange(1, 18).getValue()) !== 'Tip') log.getRange(1, 17, 1, 2).setValues([['Amount paid', 'Tip']]).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
       const row = findRow_(log, 1, req.number);
       if (!row) throw new Error('Invoice ' + req.number + ' is not in the Invoices log.');
       const paid = !!req.paid;
@@ -204,7 +204,9 @@ const ACTIONS = {
       log.getRange(row, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       log.getRange(row, 14, 1, 2).setValues([[status, on ? isoToDate_(on) : '']]);
       log.getRange(row, 15).setNumberFormat('yyyy-mm-dd');
-      log.getRange(row, 17).setValue(amount).setNumberFormat('$#,##0.00');
+      // Anything received above the invoice total is a tip.
+      const tip = paid && amount > total + 0.005 ? Math.round((amount - total) * 100) / 100 : '';
+      log.getRange(row, 17, 1, 2).setValues([[amount, tip]]).setNumberFormat('$#,##0.00');
       // On the invoice tab: a Paid line and the balance under the total, or clear them.
       const inv = ss.getSheetByName(String(req.number));
       if (inv) {
@@ -213,7 +215,7 @@ const ACTIONS = {
         if (t) {
           const lines = inv.getRange(t + 1, 3, 2, 2);
           if (paid) {
-            lines.setValues([['PAID ' + Utilities.formatDate(isoToDate_(on), Session.getScriptTimeZone(), 'MM.dd.yyyy'), amount], ['BALANCE DUE', '=D' + t + '-D' + (t + 1)]]);
+            lines.setValues([['PAID ' + Utilities.formatDate(isoToDate_(on), Session.getScriptTimeZone(), 'MM.dd.yyyy'), amount], tip ? ['INCLUDES TIP', tip] : ['BALANCE DUE', '=MAX(0,D' + t + '-D' + (t + 1) + ')']]);
             inv.getRange(t + 1, 4, 2, 1).setNumberFormat('$#,##0.00');
             inv.getRange(t + 1, 3, 2, 2).setFontFamily('Montserrat').setFontSize(10).setHorizontalAlignment('right');
             inv.getRange(t + 1, 3, 1, 2).setFontColor('#2e7d32').setFontWeight('bold');
@@ -221,7 +223,7 @@ const ACTIONS = {
           } else lines.clearContent();
         }
       }
-      return { number: req.number, status: status, paidOn: on, amountPaid: paid ? amount : null, total: total };
+      return { number: req.number, status: status, paidOn: on, amountPaid: paid ? amount : null, tip: tip || 0, total: total };
     } finally {
       lock.releaseLock();
     }
@@ -455,7 +457,7 @@ const ACTIONS = {
       log.getRange(r, 1, 1, INVOICE_HEADERS.length).setValues([[
         number, issued, due, txt_(client.name), txt_(client.email), txt_(q.number), txt_(q.id),
         n_(s.service), n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
-        'Unpaid', '', '=HYPERLINK("#gid=' + sh.getSheetId() + '","' + number + '")', '',
+        'Unpaid', '', '=HYPERLINK("#gid=' + sh.getSheetId() + '","' + number + '")', '', '',
       ]]);
       log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       return { number: number, url: url };

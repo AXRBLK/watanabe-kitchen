@@ -309,4 +309,6 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   Invoices log (Status, Paid on, Amount paid) and adds Paid and Balance due lines under
   the total on the invoice tab and the invoice PDF. "Mark unpaid" undoes it. Less than the total received marks it
   Partly paid: the part received counts as Paid, the rest stays Unpaid, and "Update
-  payment" records more. Paid totals and Reports use the amount received.
+  payment" records more. More than the total counts as a tip (Tip column in the Invoices log,
+  "Includes tip" on the invoice, a Tips box in Reports). Paid totals and Reports use the
+  amount received.

@@ -751,14 +751,14 @@
       const got = i.amountPaid != null ? i.amountPaid : total;
       return `<div class="inv-item">
         <div class="inv-line"><b>${esc(i.number)}</b><span class="inv-amt">${total ? money(total) : ''}</span><span class="pill-status ${paid ? 'paid' : partly ? 'partly' : 'unpaid'}">${paid ? 'Paid' : partly ? 'Partly paid' : esc(i.status || 'Unpaid')}</span></div>
-        ${paid || partly ? `<p class="inv-paid">Received ${money(got)}${i.paidOn ? ' on ' + esc(niceDate(i.paidOn)) : ''}${partly ? ` · <b>${money(total - got)} still due</b>` : total && got - total >= 0.01 ? ` <small>(+${money(got - total)} vs invoice)</small>` : ''}</p>` : ''}
+        ${paid || partly ? `<p class="inv-paid">Received ${money(got)}${i.paidOn ? ' on ' + esc(niceDate(i.paidOn)) : ''}${partly ? ` · <b>${money(total - got)} still due</b>` : total && got - total >= 0.01 ? ` · <span class="tip">includes ${money(got - total)} tip</span>` : ''}</p>` : ''}
         <div class="inv-acts">
           ${doc ? `<button type="button" class="mini" data-invoice-pdf="${esc(i.number)}">PDF</button>` : ''}
           ${connected ? `${paid ? '' : `<button type="button" class="mini" data-pay="${esc(i.number)}">${partly ? 'Update payment' : 'Mark paid'}</button>`}${paid || partly ? `<button type="button" class="mini" data-unpay="${esc(i.number)}">Mark unpaid</button>` : ''}` : ''}
         </div>
         ${payOpen === i.number && !paid ? `<div class="pay-form">
           <label>${partly ? 'Total received so far' : 'Amount received'} <span class="unit"><b>$</b><input type="number" min="0" step="0.01" id="payAmount" value="${total || ''}"></span></label>
-          <p class="pay-hint">Less than ${money(total)} marks it Partly paid; it stays in Unpaid until the rest comes in.</p>
+          <p class="pay-hint">Less than ${money(total)} marks it Partly paid (it stays in Unpaid until the rest comes in). More than that counts as a tip.</p>
           <label>Paid on <input type="date" id="payDate" value="${today()}"></label>
           <div class="pay-btns"><button type="button" class="pill sm" data-pay-go="${esc(i.number)}">Save</button><button type="button" class="mini" data-pay-cancel>Cancel</button></div>
         </div>` : ''}
@@ -774,7 +774,7 @@
       const sq = (savedQuotes || []).find((x) => x.id === q.id); const si = sq && (sq.invoices || []).find((x) => x.number === number);
       if (si) Object.assign(si, { status: r.status, paidOn: r.paidOn, amountPaid: r.amountPaid });
       payOpen = ''; done(); refresh(); saveDraft();
-      say(!paid ? `${esc(number)} marked unpaid.` : /partly/i.test(r.status) ? `${esc(number)} marked partly paid: ${money(r.total - r.amountPaid)} still due.` : `${esc(number)} marked paid.`, false, true);
+      say(!paid ? `${esc(number)} marked unpaid.` : /partly/i.test(r.status) ? `${esc(number)} marked partly paid: ${money(r.total - r.amountPaid)} still due.` : `${esc(number)} marked paid${r.tip ? `, with a ${money(r.tip)} tip` : ''}.`, false, true);
     } catch (err) { done(); say(err.message, true); }
   }
   $('#summary').addEventListener('click', (e) => {
@@ -987,7 +987,7 @@
           <tr class="tot"><td></td><td></td><td class="lbl">Tax${doc.taxPct ? ' ' + doc.taxPct + '%' : ''}</td><td>${money(doc.tax)}</td></tr>
           <tr class="tot grand"><td></td><td></td><td>Total</td><td>${money(doc.total)}</td></tr>
           ${(() => { const i = (q.invoiceInfo || []).find((x) => x.number === doc.number); if (!i || !(isPaidInv(i) || isPartly(i))) return ''; const got = paidAmt(i);
-            return `<tr class="tot paid"><td></td><td></td><td class="lbl">Paid${i.paidOn ? ' ' + esc(shortDate(i.paidOn)) : ''}</td><td>${money(got)}</td></tr><tr class="tot"><td></td><td></td><td class="lbl">Balance due</td><td>${money(Math.max(0, doc.total - got))}</td></tr>`; })()}
+            return `<tr class="tot paid"><td></td><td></td><td class="lbl">Paid${i.paidOn ? ' ' + esc(shortDate(i.paidOn)) : ''}</td><td>${money(got)}</td></tr>${got > doc.total + 0.005 ? `<tr class="tot"><td></td><td></td><td class="lbl">Includes tip</td><td>${money(got - doc.total)}</td></tr>` : `<tr class="tot"><td></td><td></td><td class="lbl">Balance due</td><td>${money(Math.max(0, doc.total - got))}</td></tr>`}`; })()}
         </tbody>
       </table>
       <div class="inv-pay"><h3>Payment info:</h3><p>${esc(settings.payment || 'Payment details to follow.')}</p></div>
@@ -1719,12 +1719,14 @@
     const withActual = jobs.filter((j) => j.f.actualKeep != null);
     const actKeepAll = sum(jobs, (j) => (j.f.actualKeep != null ? j.f.actualKeep : j.f.estKeep));
     const grocEst = sum(withActual, (j) => j.groceries), grocAct = sum(withActual, (j) => j.f.spent);
+    const tips = sum(jobs, (j) => (j.invoices || []).reduce((t, i) => t + tipOf(i), 0));
     const tiles = [
       ['Quoted', money(pipe.quoted), plural(pipe.nQuoted, 'open quote')],
       ['Unpaid', money(pipe.unpaid), plural(pipe.nUnpaid, 'invoice')],
       ['Paid', money(pipe.paid), plural(pipe.nPaid, 'invoice'), 'good'],
       ['Take-home (estimate)', money(estKeep), 'labor + markup'],
       ['Take-home (with actuals)', money(actKeepAll), withActual.length ? `${withActual.length} of ${plural(jobs.length, 'job')} with spending` : 'no spending recorded yet'],
+      ['Tips', money(tips), tips ? 'paid above the invoice' : 'none yet'],
       ['Hours', String(+hours.toFixed(1)), plural(jobs.length, 'job')],
       ['Per hour (estimate)', hours ? money(estKeep / hours) : '—', 'take-home ÷ hours'],
       ['Per hour (with actuals)', hours ? money(actKeepAll / hours) : '—', 'uses spending where recorded'],
@@ -1845,6 +1847,7 @@
   let showDone = false;
   const isPaidInv = (i) => /^paid$/i.test(String(i.status || ''));
   const isPartly = (i) => /^partly paid$/i.test(String(i.status || ''));
+  const tipOf = (i) => (isPaidInv(i) ? Math.max(0, Math.round((paidAmt(i) - i.total) * 100) / 100) : 0); // paid above the invoice
   const received = (i) => (isPaidInv(i) || isPartly(i) ? paidAmt(i) : 0); // money in so far
   const paidAmt = (i) => (i.amountPaid != null && i.amountPaid !== '' ? Number(i.amountPaid) : i.total); // what she actually received
   const quotePaid = (s) => (s.invoices || []).length > 0 && s.invoices.every(isPaidInv);
