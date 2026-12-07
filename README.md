@@ -331,12 +331,12 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Deposit: set under "on the pdf" (50% by default; Settings has the starting
   value; 0 for none). The full PDF shows the deposit and the balance before service
   under the total; the quick quote shows the deposit line.
-- The quick quote also prints the note from Settings (and the quote's own terms note)
+- The quick quote also prints the note from Settings (and the quote's "Terms or important reminders" (under a "Terms & reminders" label) note)
   before the sign-off.
 - Job type (top of the quote): One-off or Recurring. It's set from the schedule (more
   than one cooking day = recurring) until she picks one. It chooses which note prints
   in "the details": "Note for recurring plans" (Settings) or, for a one-off, the
-  "What this job includes" text written on that quote, followed by the quote's own terms and the note printed on every quote.
+  "What this job includes" text written on that quote, followed by the quote's "Terms or important reminders" (under a "Terms & reminders" label) and the note printed on every quote.
 
 ## Home screen
 

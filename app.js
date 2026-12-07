@@ -931,6 +931,13 @@
   const includesText = () => (jobType() === 'recurring' ? (typeof q.recurringNote === 'string' ? q.recurringNote : settings.recurringNote) : q.oneOffNote || '');
   // What prints in "the details": the note for this kind of job, the quote's own terms, then the note on every quote.
   const quoteNotes = () => [includesText(), q.notes, settings.changeNote].filter((x) => String(x || '').trim()).join('\n\n');
+  // The same notes as HTML: what's included, then this quote's "Terms & reminders" under a label, then the note on every quote.
+  const has = (x) => String(x || '').trim();
+  const quoteNotesHtml = () => [
+    has(includesText()) ? notesHtml(includesText()) : '',
+    has(q.notes) ? `<p class="n-label">Terms &amp; reminders</p>${notesHtml(q.notes)}` : '',
+    has(settings.changeNote) ? notesHtml(settings.changeNote) : '',
+  ].join('');
   // Notes: lines starting with • or - become a list; everything else stays as paragraphs.
   function notesHtml(text) {
     const out = []; let list = [];
@@ -949,7 +956,7 @@
     const rows = [['Client', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Address', cl.address]].filter(([, v]) => String(v || '').trim());
     const notes = quoteNotes();
     if (!rows.length && !notes && !containers) return '';
-    return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${containers ? `<p class="d-cont">${esc(containers)}</p>` : ''}${notes ? notesHtml(notes) : ''}</section>`;
+    return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${containers ? `<p class="d-cont">${esc(containers)}</p>` : ''}${notes ? quoteNotesHtml() : ''}</section>`;
   }
   // Deposit to book: a share of the whole job, shown on both quotes when it's above 0%.
   const depositOf = (c) => { const p = Math.min(100, Math.max(0, Number(q.depositPct) || 0)); return p ? { pct: p, amount: WKCalc.cents((c.total * p) / 100) } : null; };
@@ -987,7 +994,7 @@
         ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? sub('Per meal' + (c.tax > 0 ? ', before tax' : ''), money(c.views.meal)) : ''}
         ${depositOf(c) ? line(`Deposit (${depositOf(c).pct}%)`, money(depositOf(c).amount), 'dep') : ''}
       </div>
-      ${(() => { const n = quoteNotes(); return containers || n ? `<div class="r-notes">${containers ? `<p class="r-cont">${esc(containers)}</p>` : ''}${n ? notesHtml(n) : ''}</div>` : ''; })()}
+      ${(() => { const n = quoteNotes(); return containers || n ? `<div class="r-notes">${containers ? `<p class="r-cont">${esc(containers)}</p>` : ''}${n ? quoteNotesHtml() : ''}</div>` : ''; })()}
       <div class="r-foot">
         <p class="jp">いただきます!</p>
         ${settings.tagline ? `<p class="tag">${esc(settings.tagline)}</p>` : ''}
