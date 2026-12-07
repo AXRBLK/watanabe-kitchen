@@ -479,9 +479,13 @@ body.preview #doc {
 .d-client { display: grid; grid-template-columns: max-content 1fr; gap: 0.06in 0.3in; margin: 0 0 0.22in; align-items: baseline; }
 .d-client dt { font-family: var(--sans); font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
 .d-client dd { margin: 0; white-space: pre-wrap; }
-.d-first { display: flex; flex-direction: column; min-height: 9.7in; break-after: page; } /* page 1: title, cover photo, and the sign-off at the bottom */
-.d-first > .d-foot-first { margin-top: auto; }
-.d-first > .d-intro, .d-first > .d-hero { flex-shrink: 0; }
+/* Page 1 is exactly one page: title, cover photo, sign-off. The photo shrinks to fit whatever room the text leaves. */
+.d-first { display: flex; flex-direction: column; height: 9.7in; overflow: hidden; break-after: page; }
+.d-first > * { flex-shrink: 0; }
+.d-first > .d-hero { flex: 1 1 0; min-height: 0; margin: 0.15in 0; }
+.d-first > .d-hero img { height: 100%; max-height: 4.5in; width: auto; aspect-ratio: 4 / 5; }
+.d-first > .d-foot-first { margin-top: auto; padding-top: 0.22in; }
+.d-first > .d-foot-first .jp { font-size: 24pt; margin-bottom: 0.06in; }
 .d-foot { margin-top: 0.7in; padding-top: 0.3in; border-top: 1px solid var(--rule); text-align: center; break-inside: avoid; }
 .d-foot.with-img { display: flex; align-items: center; justify-content: center; gap: 0.35in; text-align: left; }
 .d-foot.with-img .d-foot-img { max-width: 1.6in; max-height: 1.6in; width: auto; height: auto; flex-shrink: 0; }
@@ -684,7 +688,9 @@ html[data-ui='light'] .fx-steam-bob .puff { border-color: var(--cream); }
 .switch.sm .knob { width: 12px; height: 12px; top: 2px; left: 2px; }
 .switch.sm input:checked + .track .knob { transform: translateX(14px); }
 .switch.sm .switch-text { font-size: 11px; }
-.close-form { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 0 12px 12px; }
+.close-quote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; }
+.close-quote .close-note { font-family: var(--sans); font-size: 12px; color: var(--cream-dim); font-style: italic; }
+.close-form { flex-basis: 100%; display: flex; align-items: center; gap: 10px; }
 .close-form input { margin: 0; flex: 1; font-family: var(--sans); font-size: 13px; padding: 7px 10px; }
 .pill.sm { padding: 7px 14px; font-size: 11px; }
 .saved-totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }

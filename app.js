@@ -163,7 +163,7 @@
     renderSchedule(); renderMeals(); renderGroups(); renderDays(); renderActuals();
     $('#groceriesFold').open = !!((q.shopText || '').trim() || q.actuals.length); // open it when there's something in it
     renderExtras(); renderThumbs(); refresh();
-    $('#spendBanner').hidden = true; shopMode = 'write'; renderShopCheck();
+    $('#spendBanner').hidden = true; shopMode = 'write'; renderShopCheck(); closeFormOpen = false;
   }
 
   /* ---------- shopping list and actual spend ---------- */
@@ -726,11 +726,34 @@
         <button type="button" class="ghost" id="btnPrep">Chef prep sheet</button>
         <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
       </div>
+      ${connected && q.number ? closeQuoteHtml() : ''}
       ${connected ? '' : '<p class="hint">Connect the Google Sheet in Settings to save quotes and create invoices.</p>'}
       ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? ' · invoiced: ' + esc(invoiceText()) : ' · not invoiced yet'}</p>` : ''}
       ${q.invoices.filter((n) => (q.invoiceDocs || {})[n]).length ? `<div class="inv-links">${q.invoices.filter((n) => (q.invoiceDocs || {})[n]).map((n) => `<button type="button" class="mini" data-invoice-pdf="${esc(n)}">${esc(n)} PDF</button>`).join('')}</div>` : ''}
       <p class="status" id="status"></p>`;
   }
+
+  /* Close a saved quote (lost, cancelled…) with an optional reason; closed quotes are hidden in Saved quotes. */
+  let closeFormOpen = false;
+  function closeQuoteHtml() {
+    const cl = q.closed;
+    return `<div class="close-quote">
+      <label class="switch sm"><input type="checkbox" role="switch" id="closeSwitch"${cl || closeFormOpen ? ' checked' : ''}><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Closed</span></label>
+      ${cl ? `<span class="close-note">Closed ${esc(cl.on)}${cl.reason ? ': ' + esc(cl.reason) : ''}</span>` : ''}
+      ${!cl && closeFormOpen ? `<div class="close-form"><input type="text" id="closeReason" placeholder="Reason (optional)" aria-label="Why this quote is closed" maxlength="200"><button type="button" class="pill sm" id="closeGo">Close quote</button><button type="button" class="mini" id="closeCancel">Cancel</button></div>` : ''}
+    </div>`;
+  }
+  $('#summary').addEventListener('change', (e) => {
+    if (e.target.id !== 'closeSwitch') return;
+    if (e.target.checked) { closeFormOpen = true; refresh(); const r = $('#closeReason'); if (r) r.focus(); }
+    else if (q.closed) setClosed(q.id, false, '');
+    else { closeFormOpen = false; refresh(); }
+  });
+  $('#summary').addEventListener('click', (e) => {
+    if (e.target.id === 'closeGo') setClosed(q.id, true, ($('#closeReason').value || '').trim());
+    if (e.target.id === 'closeCancel') { closeFormOpen = false; refresh(); }
+  });
+  $('#summary').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'closeReason') { e.preventDefault(); $('#closeGo').click(); } });
 
   /* Numbers shown inside the day cards; updated in place so typing never loses focus. */
   function renderDayFigures(c) {
@@ -830,8 +853,7 @@
         ${dietLine ? `<p class="d-diet">${dietLine.map(esc).join('<br>')}</p>` : ''}
         ${q.intro ? `<p class="d-intro">${esc(q.intro)}</p>` : ''}
         ${hero ? `<div class="d-hero"><img src="${hero.dataUrl}" alt=""></div>` : ''}
-        <div class="d-foot d-foot-first${settings.footerImg ? ' with-img' : ''}">
-          ${settings.footerImg ? `<img class="d-foot-img" src="${settings.footerImg}" alt="">` : ''}
+        <div class="d-foot d-foot-first">
           <div>
             <p class="jp">いただきます!</p>
             ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
@@ -850,6 +872,14 @@
           ${lines}
         </section>
         ${detailsSection()}
+        <div class="d-foot${settings.footerImg ? ' with-img' : ''}">
+          ${settings.footerImg ? `<img class="d-foot-img" src="${settings.footerImg}" alt="">` : ''}
+          <div>
+            <p class="jp">いただきます!</p>
+            ${settings.tagline ? `<p>${esc(settings.tagline)}</p>` : ''}
+            <p class="sm">${[settings.email, settings.instagram].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</p>
+          </div>
+        </div>
       </td></tr></tbody>
     </table>`;
   }
@@ -1031,7 +1061,7 @@
   }
   /* Unsaved changes: the quote as last saved to (or opened from) the sheet, compared with now. Invoices come from the sheet, so they don't count. */
   const LS_SAVED = 'wk.savedSig.v1';
-  const SIG_SKIP = { invoices: 1, invoiceInfo: 1, invoiceDocs: 1 };
+  const SIG_SKIP = { invoices: 1, invoiceInfo: 1, invoiceDocs: 1, closed: 1 };
   // Keys sorted, so a quote reloaded from storage (keys in another order) still matches.
   const quoteSig = () => JSON.stringify(q, (k, v) => {
     if (SIG_SKIP[k] || k === 'dataUrl') return undefined;
@@ -1608,12 +1638,6 @@
       <div class="saved-acts">
         <button type="button" class="mini${s.spent > 0 ? ' has-spend' : ''}" data-id="${esc(s.id)}" data-spend${s.spent > 0 ? ` title="${esc(money(s.spent))} recorded"` : ''}>Record spending</button>
         <button type="button" class="mini" data-id="${esc(s.id)}" data-copy>Copy as new</button>
-        <label class="switch sm"><input type="checkbox" role="switch" data-close="${esc(s.id)}"${s.closed ? ' checked' : ''}><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Closed</span></label>
-      </div>
-      <div class="close-form" data-close-form="${esc(s.id)}" hidden>
-        <input type="text" placeholder="Reason (optional), e.g. went with another chef" aria-label="Why this quote is closed" maxlength="200">
-        <button type="button" class="pill sm" data-close-go="${esc(s.id)}">Close quote</button>
-        <button type="button" class="mini" data-close-cancel="${esc(s.id)}">Cancel</button>
       </div>
     </div>`;
   }
@@ -1645,28 +1669,18 @@
     try { await loadSaved(); renderSavedList(); } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
   };
   $('#showDone').addEventListener('change', (e) => { showDone = e.target.checked; renderSavedList(); });
-  // Closed switch: on asks for a reason first; off reopens straight away.
-  $('#savedList').addEventListener('change', async (e) => {
-    const id = e.target.dataset.close; if (!id) return;
-    const form = $(`[data-close-form="${CSS.escape(id)}"]`);
-    if (e.target.checked) { form.hidden = false; form.querySelector('input').focus(); return; }
-    await setClosed(id, false, '');
-  });
   async function setClosed(id, closed, reason) {
     busy(closed ? 'Closing the quote…' : 'Reopening the quote…');
     try {
       const r = await api('closeQuote', { id, closed, reason });
-      const s = savedQuotes.find((x) => x.id === id); if (s) Object.assign(s, { closed: r.closed, closeReason: r.closeReason });
+      const s = (savedQuotes || []).find((x) => x.id === id); if (s) Object.assign(s, { closed: r.closed, closeReason: r.closeReason });
       if (q.id === id) q.closed = r.closed ? { on: r.closed, reason: r.closeReason } : null;
-      done(); renderSavedList();
-    } catch (err) { done(); renderSavedList(); $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`); }
+      closeFormOpen = false; done(); refresh(); saveDraft();
+      if ($('#dlgSaved').open) renderSavedList();
+      say(closed ? `${esc(q.number)} closed.` : `${esc(q.number)} reopened.`, false, true);
+    } catch (err) { done(); closeFormOpen = false; refresh(); say(err.message, true); }
   }
-  $('#savedList').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('.close-form')) { e.preventDefault(); e.target.closest('.close-form').querySelector('[data-close-go]').click(); } });
   $('#savedList').addEventListener('click', async (e) => {
-    const go = e.target.closest('[data-close-go]');
-    if (go) { const f = go.closest('.close-form'); return setClosed(go.dataset.closeGo, true, f.querySelector('input').value.trim()); }
-    const cancel = e.target.closest('[data-close-cancel]');
-    if (cancel) { const id = cancel.dataset.closeCancel; $(`[data-close-form="${CSS.escape(id)}"]`).hidden = true; $(`[data-close="${CSS.escape(id)}"]`).checked = false; return; }
     const b = e.target.closest('[data-id]'); if (!b) return;
     const row = b.closest('.saved-row').querySelector('.rowbtn');
     const copying = b.hasAttribute('data-copy');
