@@ -20,7 +20,7 @@ const QUOTE_HEADERS = [
   'Quote ID', 'Quote #', 'Last saved', 'Quote date', 'Client', 'Client email', 'Title',
   'People', 'Meals / person / day', 'Days / week', 'Weeks', 'Total meals',
   'Hours', 'Hourly rate', 'Labor', 'Markup %', 'Markup $', 'Service fee',
-  'Groceries (at cost)', 'Materials & misc. (at cost)', 'Subtotal', 'Tax', 'Total',
+  'Groceries (estimate)', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
   'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices',
   'Groceries spent', 'Spent vs estimate', 'Data (do not edit)',
 ];
@@ -423,7 +423,12 @@ function tab_(ss, name, headers) {
       sh.getRange(2, 6, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
       sh.hideColumns(9, 2);
     }
-  } else if (name === QUOTES_TAB) upgradeQuotesTab_(sh);
+  } else if (name === QUOTES_TAB) {
+    upgradeQuotesTab_(sh);
+    // Older sheets: these were labelled "at cost", but groceries are an estimate she can bill as quoted or as actually spent.
+    const h = sh.getRange(1, 19, 1, 2).getValues()[0];
+    if (h[0] === 'Groceries (at cost)' || h[1] === 'Materials & misc. (at cost)') sh.getRange(1, 19, 1, 2).setValues([['Groceries (estimate)', 'Materials & misc.']]);
+  }
   return sh;
 }
 

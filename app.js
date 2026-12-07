@@ -659,7 +659,7 @@
     }
     const parts = [['groceries', c.groceries, c.markupParts.groceries], ['your labor', c.labor, c.markupParts.labor], ['materials & misc.', c.extras, c.markupParts.extras]]
       .filter((p) => p[2] > 0).map((p) => `${p[0]} ${money(p[1])} + ${money(p[2])}`).join('; ');
-    el.textContent = `With this quote's numbers, ${c.markupPct}% adds ${money(own)} (${parts}).${roundNote} On the client's PDF it's folded into the chef service line, so groceries and materials & misc. still show at cost.`;
+    el.textContent = `With this quote's numbers, ${c.markupPct}% adds ${money(own)} (${parts}).${roundNote} On the client's PDF it's folded into the chef service line, so the groceries and materials & misc. lines show without markup.`;
   }
   const cents2 = (v) => WKCalc.cents(v);
 
@@ -712,10 +712,10 @@
         ${hoursBreakdown(c)}
         <div class="sub"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>${money(cents2(c.markup - c.markupParts.rounding))}</span></div>
         ${c.markupParts.rounding ? `<div class="sub"><span>Rounded ${c.roundMode === 'nearest' ? 'to the nearest' : c.roundMode + ' to'} $5${c.roundedBeforeTax ? ' (before tax)' : ''}</span><span>${c.markupParts.rounding > 0 ? '+' : '−'}${money(Math.abs(c.markupParts.rounding))}</span></div>` : ''}
-        <div><span>Groceries, at cost</span><b>${money(c.groceries)}</b></div>
+        <div><span>Groceries (estimate)</span><b>${money(c.groceries)}</b></div>
         ${c.shopEstimate > 0 ? `<div class="sub"><span>Shopping list so far</span><span>${money(c.shopEstimate)}</span></div>` : ''}
         ${c.actual.total > 0 ? `<div class="sub"><span>Actually spent${c.actual.ratio ? ' (' + ranText(c.actual.ratio) + ')' : ''}</span><span>${money(c.actual.total)}</span></div>` : ''}
-        <div><span>Materials &amp; misc., at cost</span><b>${money(c.extras)}</b></div>
+        <div><span>Materials &amp; misc.</span><b>${money(c.extras)}</b></div>
         ${c.tax > 0 ? `<div><span>Subtotal</span><b>${money(c.subtotal)}</b></div><div><span>Tax ${c.taxPct}%</span><b>${money(c.tax)}</b></div>` : ''}
         <div><span>Client pays</span><b>${money(c.total)}</b></div>
       </div>
@@ -790,7 +790,7 @@
     const extrasLines = q.extras.filter((x) => x.amount > 0).map((x) => `<div><span>${esc(x.label || 'Materials & misc.')}</span><span>${money(x.amount)}</span></div>`).join('');
     const breakdown = q.showBreakdown ? `
         <div><span>Chef service: menu planning, shopping, prep and cooking</span><span>${money(c.service)}</span></div>
-        ${c.groceries > 0 ? `<div><span>Groceries, estimated and billed at cost</span><span>${money(c.groceries)}</span></div>` : ''}
+        ${c.groceries > 0 ? `<div><span>Groceries (estimate)</span><span>${money(c.groceries)}</span></div>` : ''}
         ${extrasLines}` : '';
     const lines = (breakdown || c.tax > 0 || k !== 'total') ? `
       <div class="d-lines">

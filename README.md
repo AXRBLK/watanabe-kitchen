@@ -23,7 +23,9 @@ creates invoices there.
 - One hourly rate covers prep and cooking.
 - Markup applies to whichever lines she ticks (groceries by default; labor and
   materials & misc. optional). On the client PDF it's folded into the chef
-  service line, so groceries and materials & misc. still read "at cost".
+  service line, so the groceries and materials & misc. lines show without markup.
+  Groceries read "estimate": at invoice time she bills the estimate or what she
+  actually spent, plus the markup if it applies.
 - Optional: round the price the quote leads with up, down or to the nearest $5;
   the difference is added to (or taken off) the markup. Per-unit prices round before tax; the total
   rounds the amount due (or the price before tax when tax makes an exact $5
