@@ -277,3 +277,12 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Light or dark: the Light / Dark button in the top bar switches the app
   between cream and olive. It's remembered per browser and doesn't change the
   quote PDF, which keeps its own theme per quote.
+
+## Spending in the sheet
+
+- Quotes tab: "Groceries spent" (total of what she entered) and "Spent vs estimate"
+  (spent minus the estimate for what those entries cover; negative means under).
+- Spending tab: one row per entry, with what it covers, the estimate for that part,
+  the difference and her note. Quote # links to the quote's row. The rows for a quote
+  are replaced each time it's saved. Older sheets get the new columns added
+  automatically, just before the hidden data column.

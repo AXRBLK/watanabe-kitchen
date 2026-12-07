@@ -21,8 +21,25 @@ const QUOTE_HEADERS = [
   'People', 'Meals / person / day', 'Days / week', 'Weeks', 'Total meals',
   'Hours', 'Hourly rate', 'Labor', 'Markup %', 'Markup $', 'Service fee',
   'Groceries (at cost)', 'Materials & misc. (at cost)', 'Subtotal', 'Tax', 'Total',
-  'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices', 'Data (do not edit)',
+  'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices',
+  'Groceries spent', 'Spent vs estimate', 'Data (do not edit)',
 ];
+const SPENDING_TAB = 'Spending';
+const SPENDING_HEADERS = ['Quote #', 'Client', 'Covers', 'Spent', 'Estimate for this', 'Difference', 'Note', 'Last saved', 'Quote ID', 'Entry ID'];
+/* Sheets made before the spending columns: add them just before the hidden data column, so every other column stays put. */
+function upgradeQuotesTab_(sh) {
+  const width = sh.getLastColumn();
+  if (width >= QUOTE_HEADERS.length) return;
+  const head = sh.getRange(1, 1, 1, width).getValues()[0];
+  const dataCol = head.indexOf('Data (do not edit)') + 1;
+  if (!dataCol || head.indexOf('Groceries spent') >= 0) return;
+  sh.insertColumnsBefore(dataCol, 2);
+  sh.showColumns(dataCol, 2); sh.hideColumns(dataCol + 2);
+  sh.getRange(1, dataCol, 1, 2).setValues([['Groceries spent', 'Spent vs estimate']]).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+  sh.getRange(2, dataCol, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00');
+  sh.getRange(2, dataCol + 1, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
+}
+
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
   'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
@@ -97,8 +114,11 @@ const ACTIONS = {
         n_(s.hours), n_(s.rate), n_(s.labor), n_(s.markupPct), n_(s.markup), n_(s.service),
         n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
         n_(s.perMeal), n_(s.perPerson), n_(s.perDay), n_(s.perWeek), txt_(s.menu),
-        txt_((q.invoices || []).join(', ')), "'" + JSON.stringify(q),
+        txt_((q.invoices || []).join(', ')),
+        n_(s.spent) ? n_(s.spent) : '', n_(s.spent) ? Math.round((n_(s.spent) - n_(s.spentEstimate)) * 100) / 100 : '',
+        "'" + JSON.stringify(q),
       ]]);
+      writeSpending_(ss, sh, row, q, s);
       return { number: q.number, sheetUrl: ss.getUrl() + '#gid=' + sh.getSheetId(), invoices: invs };
     } finally {
       lock.releaseLock();
@@ -367,6 +387,23 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/* The Spending tab: one row per "what you actually spent" entry, replaced each time the quote is saved. Quote # links to its row on the Quotes tab. */
+function writeSpending_(ss, quotesSh, quoteRow, q, s) {
+  const sp = tab_(ss, SPENDING_TAB, SPENDING_HEADERS);
+  const idCol = SPENDING_HEADERS.indexOf('Quote ID') + 1;
+  for (let r = sp.getLastRow(); r >= 2; r--) if (String(sp.getRange(r, idCol).getValue()) === String(q.id)) sp.deleteRow(r);
+  const entries = Array.isArray(s.spending) ? s.spending : [];
+  if (!entries.length) return;
+  const link = '#gid=' + quotesSh.getSheetId() + '&range=A' + quoteRow;
+  const label = String(q.number || '').replace(/"/g, '');
+  const now = new Date();
+  const rows = entries.map(function (e) {
+    const spent = n_(e.amount), est = n_(e.estimate);
+    return ['=HYPERLINK("' + link + '","' + label + '")', txt_((q.client || {}).name || ''), txt_(e.covers || 'Whole job'), spent, est, Math.round((spent - est) * 100) / 100, txt_(e.note || ''), now, txt_(q.id), txt_(e.id || '')];
+  });
+  sp.getRange(sp.getLastRow() + 1, 1, rows.length, SPENDING_HEADERS.length).setValues(rows);
+}
+
 function tab_(ss, name, headers) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
@@ -377,7 +414,16 @@ function tab_(ss, name, headers) {
     moneyCols.forEach(function (c) { sh.getRange(2, c, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00'); });
     if (name === QUOTES_TAB) sh.hideColumns(headers.length);
     if (name === INVOICES_TAB) sh.getRange(2, 2, sh.getMaxRows() - 1, 2).setNumberFormat('yyyy-mm-dd');
-  }
+    if (name === QUOTES_TAB) {
+      sh.getRange(2, QUOTE_HEADERS.length - 2, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00');
+      sh.getRange(2, QUOTE_HEADERS.length - 1, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
+    }
+    if (name === SPENDING_TAB) {
+      sh.getRange(2, 4, sh.getMaxRows() - 1, 2).setNumberFormat('$#,##0.00');
+      sh.getRange(2, 6, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
+      sh.hideColumns(9, 2);
+    }
+  } else if (name === QUOTES_TAB) upgradeQuotesTab_(sh);
   return sh;
 }
 

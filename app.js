@@ -1105,6 +1105,9 @@
         : q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
       dates: dateRange(c),
       extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & misc.', amount: WKCalc.cents(x.amount) })),
+      // What she actually spent, for the Quotes columns and the Spending tab.
+      spent: c.actual.total, spentEstimate: c.actual.estimate,
+      spending: c.actual.lines.map((l) => { const a = q.actuals.find((x) => x.id === l.id) || {}; const o = coverOptions().find((x) => x.v === (a.covers || 'job')); return { id: l.id, amount: l.amount, estimate: l.estimate, covers: o ? o.label : 'Whole job', note: a.note || '' }; }),
     };
   }
   /* The copy stored in the sheet: no image data, and the day count the sheet's columns expect. */
