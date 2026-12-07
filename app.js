@@ -2176,19 +2176,29 @@
   async function loadSubs() {
     if (!settings.url || subsLoaded) return;
     try {
-      const r = await api('listSubs'); subsLoaded = true;
-      // First time on the new tab: move any subscriptions made before it existed.
-      if (!r.subs.length && subs().length) { for (const s of subs()) await api('saveSub', { sub: s }); }
-      else { subsCache = r.subs; writeJSON(LS_SUBS, subsCache); }
+      const r = await api('listSubs'); subsLoaded = true; subsSync = '';
+      // Send up anything saved in this browser that hasn't reached the sheet: all of them the first time the tab is
+      // empty, otherwise the ones marked pending (saved while the sheet couldn't be reached).
+      const local = subs(); const ids = new Set(r.subs.map((s) => s.id));
+      const up = !r.subs.length ? local : local.filter((s) => s.pending && !ids.has(s.id));
+      for (const s of up) { const c = Object.assign({}, s); delete c.pending; delete c._allWeeks; await api('saveSub', { sub: c }); }
+      const merged = r.subs.concat(up.filter((s) => !ids.has(s.id)).map((s) => { const c = Object.assign({}, s); delete c.pending; return c; }));
+      subsCache = merged; writeJSON(LS_SUBS, subsCache);
+      if (up.length) say(`Sent ${plural(up.length, 'meal subscription')} to the Google Sheet.`);
       if (!$('#reportView').hidden) renderReports();
-    } catch (e) { /* older script or offline: keep this browser's copy */ }
+    } catch (e) { subsSync = /Unknown action/.test(e.message) ? 'redeploy' : 'offline'; if (!$('#reportView').hidden) renderReports(); }
   }
+  let subsSync = ''; // '' = in step with the sheet; 'redeploy' = Code.gs is too old; 'offline' = couldn't reach it
   async function saveSubs(list, changed, removedId) {
     subsCache = list; writeJSON(LS_SUBS, list); renderReports();
     if (!settings.url) return;
     busy('Saving to the sheet…');
-    try { if (removedId) await api('deleteSub', { id: removedId }); else if (changed) await api('saveSub', { sub: changed }); done(); }
-    catch (e) { done(); say(/Unknown action/.test(e.message) ? 'Saved in this browser. Redeploy Code.gs to keep meal subscriptions in the sheet.' : "Saved in this browser; couldn't reach the sheet.", true); }
+    try {
+      if (removedId) await api('deleteSub', { id: removedId });
+      else if (changed) { const c = Object.assign({}, changed); delete c.pending; delete c._allWeeks; await api('saveSub', { sub: c }); if (changed.pending) { delete changed.pending; writeJSON(LS_SUBS, list); } }
+      done();
+    }
+    catch (e) { done(); if (changed) { changed.pending = true; writeJSON(LS_SUBS, list); } subsSync = /Unknown action/.test(e.message) ? 'redeploy' : 'offline'; renderReports(); say(/Unknown action/.test(e.message) ? 'Saved in this browser. Redeploy Code.gs to keep meal subscriptions in the sheet.' : "Saved in this browser; couldn't reach the sheet.", true); }
   }
   let subEdit = null; // id being edited, or 'new'
   const DAYS3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in weekly quotes
@@ -2274,6 +2284,8 @@
     return `<div class="rep-card wide subs"><div class="cal-head"><h3>Meal subscriptions</h3><div class="sub-head-acts"><button type="button" class="mini" data-types-toggle>${typesOpen ? 'Done with types' : 'Edit meal subscription types'}</button>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add meal subscription</button>'}</div></div>
       ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip type-chip ${typeCls(t)}">${esc(t)}<span class="tc-pick" role="group" aria-label="Colour for ${esc(t)}">${TYPE_COLORS_().map(([c, n]) => `<button type="button" class="tc-dot tc-${c}${typeCls(t) === 'tc-' + c ? ' on' : ''}" data-type-color="${c}" data-type="${esc(t)}" title="${n}" aria-label="${n}" aria-pressed="${typeCls(t) === 'tc-' + c}"></button>`).join('')}</span><button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<span class="tc-custom" role="group" aria-label="Your colours">Your colours ${customColors().map((h, i) => `<span class="tc-own"><i class="tc-dot tc-c${i + 1}" title="${h.toUpperCase()}"></i><button type="button" class="x" data-custom-del="${i}" aria-label="Remove colour ${h.toUpperCase()}">&times;</button></span>`).join('')}${customColors().length < 2 ? '<label class="tc-add" title="Add a colour of your own"><input type="color" id="newCustomColor" value="#2a9d8f" aria-label="Add a colour of your own"><span aria-hidden="true">+</span></label>' : ''}</span><input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
       ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}${(() => { const o = active.reduce((t, s) => t + owedOf(s), 0); return o ? ` · <b class="owed">${money(o)} owed</b>` : ''; })()}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
+      ${settings.url && subsSync === 'redeploy' && list.length ? '<p class="sync-note">These are only in this browser. Redeploy Code.gs and they\'ll be sent to the sheet\'s Meal subscriptions tab automatically.</p>' : ''}
+      ${settings.url && subsSync === 'offline' && list.some((s) => s.pending) ? '<p class="sync-note">Some changes are only in this browser; they\'ll go to the sheet next time it can be reached.</p>' : ''}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
       ${groups}
     </div>`;

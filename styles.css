@@ -1166,3 +1166,4 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .q-link:hover { color: var(--cream); background: color-mix(in srgb, var(--hi) 25%, transparent); }
 .q-link:focus-visible { outline: 2px solid var(--hi-ink); outline-offset: 2px; }
 .paid-up { font-weight: 600; color: var(--cream); }
+.sync-note { font-family: var(--sans); font-size: 12.5px; margin: 6px 0 10px; padding: 8px 12px; border-radius: 8px; border: 1px dashed var(--s2); }
