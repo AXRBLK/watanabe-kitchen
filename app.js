@@ -475,7 +475,7 @@
         </div>
         <div class="cover"></div>
         ${seasonal ? seasonalBody(d) : `
-        <div class="dish dish-cols" aria-hidden="true"><span></span><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions <i class="info" data-tip="Defaults to the number of people">i</i></span><span class="col-groc">Groceries</span><span></span></div>
+        <div class="dish dish-cols" aria-hidden="true"><span></span><span>Meal</span><span>Dish</span><span>Description</span><span>Portion size</span><span>Portions <i class="info" data-tip="Defaults to the number of people">i</i></span><span class="col-groc">Target grocery<br>budget</span><span></span></div>
         ${dishGroups(d).map((g) => `
         <div class="meal-head" data-drop-meal="${esc(g.meal)}"><span>${esc(g.meal || 'No meal chosen')}</span>${g.dishes.length ? '' : '<span class="empty">Nothing yet. Drag a dish here or add one.</span>'}</div>
         ${g.dishes.map(dishRow).join('')}
