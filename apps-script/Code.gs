@@ -27,6 +27,9 @@ const QUOTE_HEADERS = [
 /* 0-based position of a Quotes column by its header. */
 function qc_(name) { const i = QUOTE_HEADERS.indexOf(name); if (i < 0) throw new Error('No Quotes column ' + name); return i; }
 const SPENDING_TAB = 'Spending';
+const SUBS_TAB = 'Subscriptions';
+const SUBS_HEADERS = ['ID', 'Name', 'Price per week', 'Delivery days', 'Dietary notes', 'Starts', 'Ends', 'Active', 'Last saved'];
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in the app
 const SPENDING_HEADERS = ['Quote #', 'Client', 'Covers', 'Spent', 'Estimate for this', 'Difference', 'Note', 'Last saved', 'Quote ID', 'Entry ID'];
 /* Older sheets: add any newer columns (spending, closed) just before the hidden data column, so every other column stays put. */
 function upgradeQuotesTab_(sh) {
@@ -62,6 +65,7 @@ function setup() {
   tab_(ss, QUOTES_TAB, QUOTE_HEADERS);
   tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
   tab_(ss, SPENDING_TAB, SPENDING_HEADERS);
+  tab_(ss, SUBS_TAB, SUBS_HEADERS);
   photoFolder_();
   const props = PropertiesService.getScriptProperties();
   let key = props.getProperty('ACCESS_KEY');
@@ -237,6 +241,39 @@ const ACTIONS = {
     } finally {
       lock.releaseLock();
     }
+  },
+
+  /** Subscription clients (no quote): one row each on the Subscriptions tab. */
+  listSubs: function () {
+    const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), SUBS_TAB, SUBS_HEADERS);
+    const last = sh.getLastRow(); if (last < 2) return { subs: [] };
+    const subs = sh.getRange(2, 1, last - 1, SUBS_HEADERS.length).getValues().filter(function (r) { return String(r[0]); }).map(function (r) {
+      return { id: String(r[0]), name: String(r[1]), price: Number(r[2]) || 0,
+        days: String(r[3]).split(/[,\s]+/).map(function (d) { return DAY_NAMES.indexOf(d.slice(0, 3)); }).filter(function (i) { return i >= 0; }),
+        diet: String(r[4]), start: dateStr_(r[5]), end: dateStr_(r[6]), active: String(r[7]).toLowerCase() !== 'no' };
+    });
+    return { subs: subs };
+  },
+  saveSub: function (req) {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const s = req.sub || {}; if (!s.id) throw new Error('Missing subscription id');
+      const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), SUBS_TAB, SUBS_HEADERS);
+      const row = findRow_(sh, 1, s.id) || sh.getLastRow() + 1;
+      const days = (s.days || []).slice().sort().map(function (i) { return DAY_NAMES[i]; }).filter(String).join(', ');
+      sh.getRange(row, 1, 1, SUBS_HEADERS.length).setValues([[txt_(s.id), txt_(s.name || ''), n_(s.price), days, txt_(s.diet || ''),
+        /^\d{4}-\d{2}-\d{2}$/.test(s.start || '') ? isoToDate_(s.start) : '', /^\d{4}-\d{2}-\d{2}$/.test(s.end || '') ? isoToDate_(s.end) : '', s.active === false ? 'No' : 'Yes', new Date()]]);
+      sh.getRange(row, 3).setNumberFormat('$#,##0.00'); sh.getRange(row, 6, 1, 2).setNumberFormat('yyyy-mm-dd');
+      return { id: s.id };
+    } finally { lock.releaseLock(); }
+  },
+  deleteSub: function (req) {
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), SUBS_TAB, SUBS_HEADERS);
+      const row = findRow_(sh, 1, req.id); if (row) sh.deleteRow(row);
+      return { id: req.id };
+    } finally { lock.releaseLock(); }
   },
 
   /** Close a quote (with an optional reason) or reopen it. Closed quotes are hidden in Saved quotes unless she shows them. */

@@ -52,7 +52,6 @@
     portionSizes: '4 oz, 6 oz, 8 oz, 12 oz, 16 oz, 1 cup, 2 cups, 1 bowl, 1 plate, 1 piece, 2 pieces, 1 slice, 1 pint, 1 quart',
     containerFee: 2,
     depositPct: 50,
-    subscriptions: '[]',
     changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     recurringNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup',
     payment: '',
@@ -1971,6 +1970,7 @@
     return { invoiced, paid, spent, estKeep, actualKeep: actualKeep != null || hAct ? keepA : null, hAct, revenue: s.total - s.tax, estRate: s.hours ? estKeep / s.hours : 0, actualRate: (hAct || s.hours) && (actualKeep != null || hAct) ? keepA / (hAct || s.hours) : null };
   }
   async function showReports() {
+    loadSubs();
     $$('#repPeriod [data-period]').forEach((b) => b.classList.toggle('on', b.dataset.period === repPeriod));
     if (!settings.url) { $('#repBody').innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see reports.</p>'; return; }
     if (!savedQuotes) {
@@ -2050,10 +2050,28 @@
       </div>`;
   }
   /* ---------- Subscription clients: no quote, just a name, dietary notes, delivery days and a weekly price, for planning ---------- */
-  const subs = () => { try { const v = JSON.parse(settings.subscriptions || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
-  async function saveSubs(list) {
-    settings.subscriptions = JSON.stringify(list); writeJSON(LS_SETTINGS, settings); renderReports();
-    if (settings.url) { try { await pushShared(['subscriptions']); } catch (e) { say("Saved in this browser; couldn't reach the sheet to share it.", true); } }
+  // Kept on the sheet's Subscriptions tab (one row each); this browser keeps a copy so the calendar shows straight away.
+  const LS_SUBS = 'wk.subs.v1';
+  let subsCache = readJSON(LS_SUBS);
+  if (!Array.isArray(subsCache)) { try { subsCache = JSON.parse(settings.subscriptions || '[]'); } catch (e) { subsCache = []; } } // from the first version, which kept them in Settings
+  const subs = () => subsCache || [];
+  let subsLoaded = false;
+  async function loadSubs() {
+    if (!settings.url || subsLoaded) return;
+    try {
+      const r = await api('listSubs'); subsLoaded = true;
+      // First time on the new tab: move any subscriptions made before it existed.
+      if (!r.subs.length && subs().length) { for (const s of subs()) await api('saveSub', { sub: s }); }
+      else { subsCache = r.subs; writeJSON(LS_SUBS, subsCache); }
+      if (!$('#reportView').hidden) renderReports();
+    } catch (e) { /* older script or offline: keep this browser's copy */ }
+  }
+  async function saveSubs(list, changed, removedId) {
+    subsCache = list; writeJSON(LS_SUBS, list); renderReports();
+    if (!settings.url) return;
+    busy('Saving to the sheet…');
+    try { if (removedId) await api('deleteSub', { id: removedId }); else if (changed) await api('saveSub', { sub: changed }); done(); }
+    catch (e) { done(); say(/Unknown action/.test(e.message) ? 'Saved in this browser. Redeploy Code.gs to keep subscriptions in the sheet.' : "Saved in this browser; couldn't reach the sheet.", true); }
   }
   let subEdit = null; // id being edited, or 'new'
   const DAYS3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Monday, as in weekly quotes
@@ -2082,12 +2100,12 @@
     const sd = t.closest('[data-sd]'); if (sd) { sd.classList.toggle('on'); return; }
     if (t.closest('[data-sub-cancel]')) { subEdit = null; renderReports(); return; }
     const id = f.dataset.subForm; const list = subs();
-    if (t.closest('[data-sub-del]')) { if (confirm('Remove this subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id)); } return; }
+    if (t.closest('[data-sub-del]')) { if (confirm('Remove this subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id), null, id); } return; }
     if (t.closest('[data-sub-save]')) {
       const v = (k) => f.querySelector(`[data-sf="${k}"]`).value.trim();
       const rec = { id: id === 'new' ? uid() : id, name: v('name'), price: Number(v('price')) || 0, diet: v('diet'), start: v('start'), end: v('end'), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
       if (!rec.name) { f.querySelector('[data-sf="name"]').focus(); return; }
-      subEdit = null; saveSubs(id === 'new' ? list.concat([rec]) : list.map((s) => (s.id === id ? Object.assign({}, s, rec) : s)));
+      subEdit = null; saveSubs(id === 'new' ? list.concat([rec]) : list.map((s) => (s.id === id ? Object.assign({}, s, rec) : s)), rec);
     }
   });
 
@@ -2391,7 +2409,6 @@
     ['recurringNote', 'Note for recurring plans', 'Printed on recurring quotes; lines starting with • become a list'],
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
     ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
-    ['subscriptions', 'Subscription clients', 'Managed in Reports (stored as data; edit there, not here)'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],

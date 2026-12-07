@@ -364,5 +364,6 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Subscriptions (Reports): regular clients with no quote. Each has a name, dietary
   notes, delivery days, a weekly price and a start (and optional end) date. They show
   on the Upcoming calendar in purple on their delivery days, and the card totals the
-  weekly and monthly amount. Stored in the sheet's Settings tab ("Subscription
-  clients"), so every device sees them; edit them in Reports.
+  weekly and monthly amount. Stored on the sheet's Subscriptions tab (one row each:
+  name, price per week, delivery days, dietary notes, starts, ends, active), so every
+  device sees them. Edit them in Reports or straight in the tab.
