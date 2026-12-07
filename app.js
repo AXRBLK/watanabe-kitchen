@@ -1034,13 +1034,16 @@
   let savedSig = localStorage.getItem(LS_SAVED);
   function markSaved() { savedSig = quoteSig(); try { localStorage.setItem(LS_SAVED, savedSig); } catch (e) { /* storage full: the warning may be over-cautious */ } renderSaveFab(); }
   const isDirty = () => savedSig !== null && quoteSig() !== savedSig;
+  const FLOPPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3h11.1L21 7.4v11.1a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 4 18.5z"/><path d="M8 3v5h7V3"/><rect x="7.5" y="13" width="9" height="7" rx="0.6"/><path d="M12.5 4.8v1.6" stroke-linecap="round"/></svg>';
   function renderSaveFab() {
     const b = $('#btnSave'); if (!b) return;
     const dirty = isDirty();
     b.hidden = !settings.url || (!dirty && !q.number);
     b.classList.toggle('dirty', dirty);
     b.disabled = !dirty && !!q.number;
-    b.innerHTML = dirty ? '<span class="fab-dot" aria-hidden="true"></span>Save to Google Sheet' : `<span class="fab-ok" aria-hidden="true"></span>Saved${q.number ? ' as ' + esc(q.number) : ''}`;
+    const label = dirty ? 'Save to Google Sheet' : `Saved${q.number ? ' as ' + esc(q.number) : ''}`;
+    b.innerHTML = `<span class="fab-ico" aria-hidden="true">${FLOPPY}<span class="${dirty ? 'fab-dot' : 'fab-ok'}"></span></span><span class="fab-text">${label}</span>`;
+    b.setAttribute('aria-label', label.replace(/<[^>]+>/g, ''));
     b.title = dirty ? 'You have changes that aren\'t in the Google Sheet yet' : 'Everything is saved to the Google Sheet';
   }
   window.addEventListener('beforeunload', (e) => { if (settings.url && isDirty()) { e.preventDefault(); e.returnValue = ''; } });

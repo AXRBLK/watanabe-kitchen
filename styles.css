@@ -604,16 +604,20 @@ body.preview #doc {
   h2 { font-size: 28px; }
 }
 
-/* Sticky save, lower right: yellow when there are changes the sheet doesn't have. */
-.save-fab { position: fixed; right: 22px; bottom: 22px; z-index: 40; display: inline-flex; align-items: center; gap: 9px; padding: 13px 20px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cream) 35%, transparent); background: var(--olive); color: var(--cream); font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); cursor: pointer; transition: transform 0.15s, background 0.15s; }
-.save-fab.dirty { background: var(--hi); color: var(--on-hi); border-color: var(--hi-ink); }
+/* Sticky save, lower right: a floppy disk that spells itself out on hover. Yellow when there are changes the sheet doesn't have. */
+.save-fab { position: fixed; right: 22px; bottom: 22px; z-index: 40; display: inline-flex; align-items: center; height: 48px; min-width: 48px; padding: 0 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--cream) 35%, transparent); background: var(--olive); color: var(--cream); font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); cursor: pointer; transition: transform 0.15s, background 0.15s; }
+.save-fab.dirty { background: var(--hi); color: var(--on-hi); border-color: var(--hi); }
 .save-fab.dirty:hover { transform: translateY(-2px); }
-.save-fab:disabled { cursor: default; opacity: 0.85; }
-.save-fab .fab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--on-hi); animation: fabPulse 1.6s ease-in-out infinite; }
-.save-fab .fab-ok { width: 14px; height: 14px; background: var(--ico-ok) center / contain no-repeat; }
+.save-fab:disabled { cursor: default; }
+.save-fab .fab-ico { position: relative; width: 22px; height: 22px; flex-shrink: 0; }
+.save-fab .fab-ico svg { width: 22px; height: 22px; display: block; }
+.save-fab .fab-text { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width 0.25s ease, opacity 0.2s ease, margin 0.25s ease; }
+.save-fab:hover .fab-text, .save-fab:focus-visible .fab-text { max-width: 260px; opacity: 1; margin: 0 6px 0 10px; }
+.save-fab .fab-dot { position: absolute; top: -3px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--on-hi); border: 2px solid var(--hi); animation: fabPulse 1.6s ease-in-out infinite; }
+.save-fab .fab-ok { position: absolute; bottom: -4px; right: -5px; width: 12px; height: 12px; background: var(--ico-ok) center / contain no-repeat; }
 @keyframes fabPulse { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .save-fab .fab-dot { animation: none; } }
-@media (max-width: 640px) { .save-fab { right: 12px; bottom: 12px; padding: 11px 16px; } }
+@media (prefers-reduced-motion: reduce) { .save-fab .fab-dot { animation: none; } .save-fab .fab-text { transition: none; } }
+@media (max-width: 640px) { .save-fab { right: 12px; bottom: 12px; } }
 @media screen { .app { padding-bottom: 80px; } }
 
 .inv-existing { margin: 10px 0 14px; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
