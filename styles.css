@@ -523,7 +523,7 @@ body.preview #doc {
 .p-sec > h2 small { font-family: var(--sans); font-size: 9pt; color: var(--soft); margin-left: 0.1in; letter-spacing: 0.02em; }
 .p-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 10.5pt; table-layout: fixed; }
 .p-table col.c-meal { width: 13%; } .p-table col.c-dish { width: 33%; } .p-table col.c-size { width: 15%; }
-.p-table col.c-num { width: 10%; } .p-table col.c-safe { width: 17%; } .p-table col.c-gro { width: 12%; }
+.p-table col.c-num { width: 10%; } .p-table col.c-safe { width: 14%; } .p-table col.c-gro { width: 18%; }
 .p-table td { overflow-wrap: break-word; }
 .p-table th { text-align: left; font-size: 8pt; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); border-bottom: 1.5px solid var(--ink); padding: 0.04in 0.06in; }
 .p-table td { border-bottom: 1px solid var(--rule); padding: 0.06in; vertical-align: top; }

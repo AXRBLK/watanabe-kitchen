@@ -970,7 +970,7 @@
       } else {
         const rows = orderedDishes(d).filter((x) => (x.name || '').trim());
         let lastMeal = null;
-        body = rows.length ? `<table class="p-table"><colgroup><col class="c-meal"><col class="c-dish"><col class="c-size"><col class="c-num"><col class="c-safe"><col class="c-gro"></colgroup><thead><tr><th>Meal</th><th>Dish</th><th>Portion size</th><th style="text-align:right">Portions</th><th>Safe for</th><th style="text-align:right">Groceries</th></tr></thead><tbody>${rows.map((x) => {
+        body = rows.length ? `<table class="p-table"><colgroup><col class="c-meal"><col class="c-dish"><col class="c-size"><col class="c-num"><col class="c-safe"><col class="c-gro"></colgroup><thead><tr><th>Meal</th><th>Dish</th><th>Portion size</th><th style="text-align:right">Portions</th><th>Safe for</th><th style="text-align:right;white-space:nowrap">Target grocery<br>budget</th></tr></thead><tbody>${rows.map((x) => {
           const meal = mealInList(x.meal) || '—'; const show = meal !== lastMeal; lastMeal = meal;
           return `<tr><td class="meal">${show ? esc(meal) : ''}</td><td>${esc(x.name)}${x.desc ? `<br><span class="muted">${esc(x.desc)}</span>` : ''}</td><td>${esc(x.size || '')}</td><td class="num">${Number(x.portions) || c.people}</td><td>${esc(groupNames(x.safe))}</td><td class="muted" style="text-align:right">${Number(x.groceries) ? money(Number(x.groceries)) : ''}</td></tr>`;
         }).join('')}</tbody></table>` : '<p class="p-note">No dishes named for this day yet.</p>';
