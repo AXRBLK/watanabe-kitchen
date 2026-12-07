@@ -720,7 +720,9 @@
     });
     if (!groups.length) return '';
     // Grouped by day: the day's name once, its prep and cooking lines beside it.
-    return `<div class="sub2${many ? ' by-day' : ''}">${groups.map((g) => (g.name ? `<div class="hb-day"><b>${esc(g.name)}</b><div>${g.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div></div>` : g.lines.map((l) => `<span>${esc(l)}</span>`).join(''))).join('')}</div>`;
+    // Weekly jobs: say how many weeks, so "× 4 days" reads as one day a week for 4 weeks.
+    const head = c.mode === 'weeks' ? `<span class="hb-head">${plural(c.weeks, 'week')} of service</span>` : '';
+    return `<div class="sub2${many ? ' by-day' : ''}">${head}${groups.map((g) => (g.name ? `<div class="hb-day"><b>${esc(g.name)}</b><div>${g.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div></div>` : g.lines.map((l) => `<span>${esc(l)}</span>`).join(''))).join('')}</div>`;
   }
 
 

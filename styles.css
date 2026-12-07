@@ -817,3 +817,4 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .lines .sub2 .hb-day { display: grid; grid-template-columns: 76px 1fr; gap: 8px; padding: 0; border: 0; }
 .lines .sub2 .hb-day b { font-size: 11px; font-weight: 500; color: var(--cream); }
 .lines .sub2 .hb-day > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 0; border: 0; }
+.lines .sub2 .hb-head { align-self: flex-end; text-align: right; font-weight: 500; color: var(--cream); margin-bottom: 2px; }
