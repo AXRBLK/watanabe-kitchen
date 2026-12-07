@@ -429,7 +429,7 @@
         <div class="day-head">
           <input type="text" class="day-label" data-df="label" value="${esc(d.label)}" placeholder="Monday" aria-label="Day name">
           <span class="day-sum"></span>
-          ${q.schedule.mode === 'weeks' && q.schedule.same ? '' : '<button type="button" class="mini" data-dup>Duplicate day</button>'}
+          ${q.schedule.mode === 'weeks' && q.schedule.same ? '' : `<button type="button" class="mini" data-dup${(lastCalc || WKCalc.calc(q)).serviceDays > 1 ? '' : ' hidden'}>Duplicate day</button>`}
           <button type="button" class="x" data-del-day title="Remove day" aria-label="Remove day">&times;</button>
         </div>
         <div class="cover"></div>
@@ -520,10 +520,17 @@
   }
   function addPastDay(key) {
     const src = lib.days.find((d) => d.key === key); if (!src) return;
-    placeDay({
+    const fill = (lastCalc || WKCalc.calc(q)).serviceDays <= 1 && q.days.length === 1;
+    const day = {
       id: uid(), label: src.label, prep: src.prep, cook: src.cook,
       dishes: src.items.map((it) => ({ id: uid(), meal: mealInList(it.meal), name: it.name, desc: it.desc, size: it.size, portions: '', groceries: scaled(it.perPortion, ''), safe: safeIds(it.safeNames), hist: it.ran ? `Estimate from ${it.fromQuote || 'a past quote'}, where groceries ran ${it.ran}` : '' })),
-    });
+    };
+    if (fill) {
+      // A one-day job: the past day replaces this day's dishes and hours (her own day name stays).
+      const cur = q.days[0];
+      if (cur.dishes.some((x) => (x.name || '').trim()) && !confirm(`Replace ${dayName(cur, 0)}'s dishes with ${src.label} from ${src.from || 'that quote'}?`)) return;
+      Object.assign(cur, { prep: day.prep, cook: day.cook, dishes: day.dishes });
+    } else placeDay(day);
     renderSchedule(); renderDays(); refresh();
   }
 
@@ -1001,6 +1008,12 @@
     if (c.diet.over) { gh.className = 'status err'; gh.textContent = `The groups add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}.`; }
     else gh.textContent = c.diet.groups.length ? `${plural(c.diet.open, 'person', 'people')} with no restrictions.` : '';
     renderMarkupHint(c); syncGroceryRows(); renderDayFigures(c); renderGroceryFigures(c); renderSummary(c); renderDoc(c); saveDraft(); renderSaveFab();
+    // Duplicating only makes sense when the job has more than one cooking day.
+    const single = c.serviceDays <= 1;
+    $$('#days [data-dup]').forEach((b) => (b.hidden = single));
+    // One cooking day: no extra days to add; a past day fills this one instead.
+    $('#addDay').hidden = single || (weeksMode && !!q.schedule.same);
+    $('#addPastDay').textContent = single && q.days.length === 1 ? 'Fill from a past quote' : 'Copy day from past quote';
   }
   /* Unsaved changes: the quote as last saved to (or opened from) the sheet, compared with now. Invoices come from the sheet, so they don't count. */
   const LS_SAVED = 'wk.savedSig.v1';
