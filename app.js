@@ -1935,8 +1935,38 @@
     $('#previewView').hidden = view !== 'preview';
     $('#reportView').hidden = view !== 'reports';
     if (view === 'reports') showReports();
+    if (home) renderHomeWeek(); else $('#homeWeek').hidden = true;
     window.scrollTo(0, 0);
   }
+  /* Home: this week's calendar under the buttons, loaded after the page is up. Clicking a day opens it in Reports. */
+  let homeWeekBusy = false;
+  async function renderHomeWeek() {
+    const el = $('#homeWeek');
+    if (!settings.url || !document.body.classList.contains('home')) { el.hidden = true; return; }
+    if (!savedQuotes || !subsLoaded) {
+      if (homeWeekBusy) return; homeWeekBusy = true;
+      el.hidden = false; el.innerHTML = `<div class="hw-head"><h3>This week</h3></div>${LOADER('Loading this week…')}`;
+      await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 800 }) : setTimeout(r, 200))); // let the page settle first
+      try { await Promise.all([savedQuotes ? null : loadSaved(), loadSubs()]); } catch (e) { homeWeekBusy = false; el.innerHTML = `<div class="hw-head"><h3>This week</h3></div>${retryHtml(e, 'homeWeekRetry')}`; const rb = $('#homeWeekRetry'); if (rb) rb.onclick = () => renderHomeWeek(); return; }
+      homeWeekBusy = false;
+      if (!document.body.classList.contains('home')) return;
+    }
+    const keep = [calDays, calSel]; calDays = 'week'; calSel = '';
+    let cal = ''; try { cal = calendarHtml(savedQuotes || []); } finally { [calDays, calSel] = keep; }
+    el.hidden = false;
+    el.innerHTML = `<div class="hw-head"><h3>This week</h3><button type="button" class="pill-btn sm" data-hw-full>Full calendar →</button></div>${cal}`;
+  }
+  $('#homeWeek').addEventListener('click', (e) => {
+    const t = e.target;
+    const op = t.closest('[data-open]'); if (op) { openSavedById(op.dataset.open); return; }
+    const day = t.closest('[data-day]');
+    if (day || t.closest('[data-hw-full]')) {
+      calDays = 'week'; calSel = day ? day.dataset.day : '';
+      setView('reports');
+      // Bring the calendar (and the day she clicked) into view once Reports has drawn it.
+      let n = 0; const tm = setInterval(() => { const target = $(calSel ? '#calDay' : '#repBody .cal'); if (target || ++n > 60) { clearInterval(tm); if (target) target.closest('.rep-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 120);
+    }
+  });
   $$('.tab').forEach((t) => (t.onclick = () => setView(t.dataset.view)));
   $$('.paper-dots [data-paper]').forEach((b) => (b.onclick = () => { q.theme = b.dataset.paper; refresh(); }));
   $('#btnReports').onclick = () => { closeSaved(); setView('reports'); };
