@@ -644,18 +644,26 @@
   const headlineKey = (c) => (q.headline === 'week' && c.mode !== 'weeks' ? 'total' : q.headline || 'total');
   const headlineText = (c) => { const k = headlineKey(c); return k === 'total' ? `${money(c.total)} in total` : `${money(c.views[k])} ${PER[k]}`; };
   const markupWhat = (c) => ['groceries', 'labor', 'extras'].filter((k) => c.markupOn[k]).map((k) => ({ groceries: 'groceries', labor: 'labor', extras: 'materials & misc.' }[k])).join(', ');
+  /* The markup, worked out line by line: what each ticked line costs and what the markup adds to it. */
   function renderMarkupHint(c) {
     const el = $('#markupHint');
     const own = cents2(c.markup - c.markupParts.rounding);
     const r = c.markupParts.rounding;
-    const roundNote = r ? ` Rounding ${r > 0 ? 'adds' : 'takes off'} ${money(Math.abs(r))}${r < 0 && Math.abs(r) > own ? ', more than the markup itself, so it comes out of your labor' : ''}${c.roundedBeforeTax ? ' (the price before tax lands on $5; with tax on top the amount due can\'t land exactly)' : ''}.` : '';
+    const roundLine = r ? `<li><span>Rounding</span><span class="amt">${r > 0 ? '+' : '−'}${money(Math.abs(r))}</span></li>` : '';
+    const roundWarn = r && r < 0 && Math.abs(r) > own ? '<p class="mk-note">Rounding down takes off more than the markup, so the rest comes out of your labor.</p>' : '';
+    const taxNote = r && c.roundedBeforeTax ? '<p class="mk-note">The price before tax lands on $5; with tax on top, the amount due won\'t be a round number.</p>' : '';
     if (!c.markupPct || !own) {
-      el.textContent = (c.markupPct && !markupWhat(c) ? 'Tick at least one line for the markup to apply to.' : 'No markup on this quote.') + roundNote;
+      const msg = c.markupPct && !markupWhat(c) ? 'Tick at least one line for the markup to apply to.' : 'No markup on this quote.';
+      el.innerHTML = `<p>${msg}</p>${r ? `<ul class="mk-list">${roundLine}</ul>` : ''}${roundWarn}${taxNote}`;
       return;
     }
-    const parts = [['groceries', c.groceries, c.markupParts.groceries], ['your labor', c.labor, c.markupParts.labor], ['materials & misc.', c.extras, c.markupParts.extras]]
-      .filter((p) => p[2] > 0).map((p) => `${p[0]} ${money(p[1])} + ${money(p[2])}`).join('; ');
-    el.textContent = `With this quote's numbers, ${c.markupPct}% adds ${money(own)} (${parts}).${roundNote} On the client's PDF it's folded into the chef service line, so the groceries and materials & misc. lines show without markup.`;
+    const parts = [['Groceries', c.groceries, c.markupParts.groceries], ['Your labor', c.labor, c.markupParts.labor], ['Materials & misc.', c.extras, c.markupParts.extras]].filter((p) => p[2] > 0);
+    el.innerHTML = `<p class="mk-title">${c.markupPct}% markup <span class="info" tabindex="0" role="img" aria-label="On the client's PDF the markup is part of the chef service line, so groceries and materials show without it." data-tip="On the client's PDF the markup is part of the chef service line, so groceries and materials show without it.">i</span></p>
+      <ul class="mk-list">
+        ${parts.map(([k, base, add]) => `<li><span>${esc(k)} <small>${money(base)} × ${c.markupPct}%</small></span><span class="amt">+${money(add)}</span></li>`).join('')}
+        ${roundLine}
+        <li class="mk-total"><span>Markup in the chef service line</span><span class="amt">${money(c.markup)}</span></li>
+      </ul>${roundWarn}${taxNote}`;
   }
   const cents2 = (v) => WKCalc.cents(v);
 

@@ -772,3 +772,14 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .conn[open] > summary::after { content: '−'; }
 .conn-state { font-family: var(--sans); font-size: 12px; color: var(--cream-dim); }
 .tap-one { text-decoration: underline; text-decoration-color: var(--hi); text-decoration-thickness: 4px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+
+/* The markup worked out line by line, under "Markup applies to". */
+.markup-calc { font-family: var(--sans); font-size: 13px; max-width: 460px; margin: 4px 0 18px; }
+.markup-calc p { margin: 0 0 6px; color: var(--cream-dim); }
+.markup-calc .mk-title { color: var(--cream); font-weight: 500; }
+.mk-list { list-style: none; margin: 0; padding: 0; }
+.mk-list li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0 4px 12px; border-left: 2px solid var(--line); }
+.mk-list li small { color: var(--cream-dim); margin-left: 6px; }
+.mk-list .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-list .mk-total { border-left-color: var(--hi); font-weight: 600; margin-top: 2px; }
+.markup-calc .mk-note { font-family: var(--serif); font-style: italic; font-size: 14px; margin-top: 6px; }
