@@ -196,6 +196,8 @@ input[type='radio'] { display: inline-block; width: 16px; height: 16px; margin: 
 .seg button.on { background: var(--cream); color: var(--olive); }
 #weekdays .chip { min-width: 52px; }
 #rotationHint:empty { display: none; }
+.hint.soft { color: var(--peach); }
+.hint .linkbtn { background: none; border: 0; padding: 0; color: var(--cream); font: inherit; text-decoration: underline; cursor: pointer; }
 .hint.warn { color: #ffcf8a; font-style: normal; font-family: var(--sans); font-size: 13px; }
 .alacarte small { font-family: var(--sans); font-size: 11px; color: var(--cream-dim); }
 .group { display: grid; grid-template-columns: minmax(0, 1fr) 150px 26px; gap: 10px; align-items: center; margin-bottom: 8px; }

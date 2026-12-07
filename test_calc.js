@@ -125,4 +125,32 @@ assert.deepStrictEqual([sc.serviceDays, sc.daysPerWeek, sc.dayTotals.map((x) => 
 sc = calc({ people: 2, meals: ['Dinner'], days: twoDays, schedule: { mode: 'weeks', weeks: 3, weekdays: [0, 3] }, actuals: [{ id: 'x', amount: 66, covers: 'week:1' }] });
 assert.deepStrictEqual([sc.actual.estimate, sc.actual.ratio], [60, 1.1]);
 
+// ---------- dates ----------
+const { suggestEnd, dateNotes } = require('./calc.js');
+const dq = (schedule, start, end) => { const q = { people: 2, meals: ['Dinner'], days: [day('a', 1, 1, [10]), day('b', 1, 1, [10])], schedule, start, end }; return [q, calc(q)]; };
+// 10 consecutive days from Tue Dec 8 2026 end on Thu Dec 17
+let [dq1, dc1] = dq({ mode: 'days', count: 10 }, '2026-12-08');
+assert.strictEqual(suggestEnd(dq1, dc1), '2026-12-17');
+// 3 weeks of Mon + Thu from Mon Dec 7: the sixth serving day is Thu Dec 24
+[dq1, dc1] = dq({ mode: 'weeks', weeks: 3, weekdays: [0, 3] }, '2026-12-07');
+assert.strictEqual(suggestEnd(dq1, dc1), '2026-12-24');
+assert.deepStrictEqual(dateNotes({ ...dq1, end: '2026-12-24' }, dc1), []);
+// starting on a Tuesday: suggestion still lands on the sixth serving day, and the start is flagged
+[dq1, dc1] = dq({ mode: 'weeks', weeks: 3, weekdays: [0, 3] }, '2026-12-08');
+assert.strictEqual(suggestEnd(dq1, dc1), '2026-12-28');
+assert.deepStrictEqual(dateNotes(dq1, dc1), ['Dec 8 is a Tuesday, but you serve on Mon, Thu.']);
+// a hand-typed end that is too short, too long, or before the start
+[dq1, dc1] = dq({ mode: 'days', count: 10 }, '2026-12-08', '2026-12-13');
+assert.deepStrictEqual(dateNotes(dq1, dc1), ['Dec 8 – Dec 13 only has room for 6 days, but the plan has 10 cooking days.']);
+[dq1, dc1] = dq({ mode: 'days', count: 10 }, '2026-12-08', '2026-12-21');
+assert.deepStrictEqual(dateNotes(dq1, dc1), ['Dec 8 – Dec 21 covers 14 days and the plan has 10 cooking days. Fine if some days are off.']);
+[dq1, dc1] = dq({ mode: 'days', count: 10 }, '2026-12-08', '2026-12-01');
+assert.deepStrictEqual(dateNotes(dq1, dc1), ['The end date is before the start date.']);
+// weeks mode: an end date on a non-serving weekday
+[dq1, dc1] = dq({ mode: 'weeks', weeks: 3, weekdays: [0, 3] }, '2026-12-07', '2026-12-26');
+assert.deepStrictEqual(dateNotes(dq1, dc1), ['Dec 26 is a Saturday, which isn\'t one of your serving days.']);
+// a one-day job needs no end date
+[dq1, dc1] = dq({ mode: 'days', count: 1 }, '2026-12-08');
+assert.strictEqual(suggestEnd(dq1, dc1), '');
+
 console.log('calc: all assertions passed');

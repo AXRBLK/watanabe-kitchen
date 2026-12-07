@@ -51,7 +51,7 @@
   function blankDay(n) { return { id: uid(), label: 'Day ' + n, prep: 0, cook: 0, dishes: [blankDish()] }; }
   function blankQuote() {
     return {
-      id: uid(), number: '', date: today(), start: '', end: '',
+      id: uid(), number: '', date: today(), start: '', end: '', endAuto: true,
       client: { name: '', email: '' }, title: '', intro: '',
       people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'],
       schedule: { mode: 'days', count: 1, weeks: 2, weekdays: [] },
@@ -86,6 +86,7 @@
     }
     delete out.weeks;
     out.groups = Array.isArray(out.groups) ? out.groups : [];
+    if (saved && saved.endAuto === undefined) out.endAuto = !saved.end; // an end date typed before this existed counts as her own
     if (saved && !Array.isArray(saved.meals)) {
       // Older quotes had a number of meals and free-typed labels: keep the labels, then top up to the number.
       const used = [];
@@ -628,11 +629,20 @@
   let lastCalc = null;
   function refresh() {
     const c = (lastCalc = WKCalc.calc(q));
-    $('#endWrap').hidden = !multiDay(c);
+    // End date: follows the start date and the repeat until she types her own.
+    const multi = multiDay(c);
+    $('#endWrap').hidden = !multi;
+    const sug = WKCalc.suggestEnd(q, c);
+    const endIn = $('[data-k="end"]');
+    if (q.endAuto !== false && multi && sug && q.end !== sug) { q.end = sug; if (document.activeElement !== endIn) endIn.value = sug; }
+    const notes = q.start ? WKCalc.dateNotes(q, c) : [];
+    const lines = [];
+    if (q.start && multi && !q.end) lines.push('Add an end date; the job has more than one cooking day.');
+    if (q.start && q.end && multi && q.endAuto !== false && sug) lines.push(`End date set from the repeat. Change it if you need to.`);
+    if (q.endAuto === false && multi && sug && q.end !== sug) lines.push(`<button type="button" class="linkbtn" data-auto-end>Use ${esc(longDate(sug))}</button>, worked out from the repeat.`);
     const dh = $('#dateHint');
-    dh.className = 'hint' + (multiDay(c) && q.start && q.end && q.end < q.start ? ' warn' : '');
-    dh.textContent = !q.start ? '' : dh.className.indexOf('warn') >= 0 ? 'The end date is before the start date.'
-      : multiDay(c) && !q.end ? 'Add an end date; the job has more than one cooking day.' : `Shown at the top of the quote and invoice: ${dateRange(c)}.`;
+    dh.className = 'hint' + (notes.length ? ' soft' : '');
+    dh.innerHTML = notes.map(esc).concat(lines).join(' ') || (q.start ? `Shown at the top of the quote and invoice: ${esc(dateRange(c))}.` : '');
     const rh = $('#rotationHint');
     rh.className = 'hint' + (c.unserved ? ' warn' : '');
     rh.textContent = c.unserved
@@ -708,7 +718,16 @@
   /* ---------- events ---------- */
   $('#form').addEventListener('input', (e) => {
     const k = e.target.dataset.k; if (!k) return;
-    setPath(q, k, readInput(e.target)); refresh();
+    setPath(q, k, readInput(e.target));
+    if (k === 'end') q.endAuto = !e.target.value; // typing an end date overrides; clearing it goes back to automatic
+    refresh();
+  });
+  // After clearing the end date, show the suggested one again once she leaves the field.
+  $('[data-k="end"]').addEventListener('blur', (e) => { if (!e.target.value) { refresh(); e.target.value = q.end || ''; } });
+  $('#dateHint').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-auto-end]')) return;
+    q.endAuto = true; q.end = ''; refresh();
+    $('[data-k="end"]').value = q.end;
   });
 
   const daysEl = $('#days');
@@ -954,7 +973,7 @@
       q = migrate(r.quote);
       if (b.hasAttribute('data-copy')) {
         // Same menu, costs and photos; a fresh quote for a new client.
-        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', client: { name: '', email: '' }, invoices: [], actuals: [] });
+        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '' }, invoices: [], actuals: [] });
         q.shop.forEach((x) => (x.got = false));
       }
       $('#dlgSaved').close(); fillForm(); loadPhotos(); loadLibrary();

@@ -31,6 +31,11 @@ creates invoices there.
 - Start and end dates are a topline range for setting expectations; they don't
   change any counts or prices. The end date only appears when the job has more
   than one cooking day.
+- The end date fills in automatically from the start date and the repeat
+  (consecutive days, or the chosen weekdays for N weeks). Typing a different end
+  date overrides it; clearing it goes back to automatic.
+- Gentle notes appear when the dates and the repeat disagree: too few or too
+  many days in the range, or a start/end that isn't a serving weekday.
 - The range prints at the top of the quote PDF and the invoice tab.
 - Every quote ends with a note (editable in Settings) that a change to the
   arrangement means the price and terms will be renegotiated.

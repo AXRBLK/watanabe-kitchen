@@ -199,6 +199,51 @@
     };
   }
 
+  /* ---------- dates ----------
+   * Start/end dates are a topline range. The end date can be suggested from the
+   * start date and the repeat: in days mode, consecutive days; in weeks mode, the
+   * chosen weekdays. All date math is in UTC so daylight saving never shifts a day. */
+  const DAY = 86400000;
+  const parseISO = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+  const toISO = (t) => new Date(t).toISOString().slice(0, 10);
+  const weekdayOf = (t) => (new Date(t).getUTCDay() + 6) % 7; // 0 = Monday
+  const WD = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const shortDate = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  function servesOn(q, c) {
+    const wds = (q.schedule && Array.isArray(q.schedule.weekdays)) ? q.schedule.weekdays : [];
+    return c.mode === 'weeks' ? (t) => wds.indexOf(weekdayOf(t)) >= 0 : () => true;
+  }
+  /* The date of the last cooking day, counting from the start date. '' when it can't be worked out. */
+  function suggestEnd(q, c) {
+    const start = parseISO(q.start);
+    if (start == null || c.serviceDays <= 1) return '';
+    const ok = servesOn(q, c);
+    let found = 0, last = null;
+    for (let t = start, n = 0; found < c.serviceDays && n < 1500; t += DAY, n++) if (ok(t)) { found++; last = t; }
+    return found === c.serviceDays ? toISO(last) : '';
+  }
+  /* Gentle notes when the dates and the repeat disagree. Never blocks anything. */
+  function dateNotes(q, c) {
+    const start = parseISO(q.start), end = parseISO(q.end);
+    const notes = [];
+    if (start == null) return notes;
+    const wds = (q.schedule && Array.isArray(q.schedule.weekdays)) ? q.schedule.weekdays : [];
+    const list = wds.slice().sort().map((w) => WD[w].slice(0, 3)).join(', ');
+    if (c.mode === 'weeks' && wds.length && wds.indexOf(weekdayOf(start)) < 0) notes.push(`${shortDate(start)} is a ${WD[weekdayOf(start)]}, but you serve on ${list}.`);
+    if (c.serviceDays <= 1 || end == null) return notes;
+    if (end < start) return notes.concat('The end date is before the start date.');
+    if (c.mode === 'weeks' && wds.length && wds.indexOf(weekdayOf(end)) < 0) notes.push(`${shortDate(end)} is a ${WD[weekdayOf(end)]}, which isn't one of your serving days.`);
+    const ok = servesOn(q, c);
+    let room = 0;
+    for (let t = start, n = 0; t <= end && n < 1500; t += DAY, n++) if (ok(t)) room++;
+    const span = `${shortDate(start)} – ${shortDate(end)}`;
+    const unit = c.mode === 'weeks' ? `${list} serving day` : 'day';
+    const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    if (room < c.serviceDays) notes.push(`${span} only has room for ${pl(room, unit)}, but the plan has ${pl(c.serviceDays, 'cooking day')}.`);
+    else if (room > c.serviceDays) notes.push(`${span} covers ${pl(room, unit)} and the plan has ${pl(c.serviceDays, 'cooking day')}. Fine if some days are off.`);
+    return notes;
+  }
+
   /* The same quote with a different grocery amount billed (e.g. actual spend instead of the estimate). */
   function reprice(c, groceries) {
     const g = cents(num(groceries));
@@ -208,7 +253,7 @@
     return Object.assign({}, c, { groceries: g, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
   }
 
-  const api = { calc, cents, reprice };
+  const api = { calc, cents, reprice, suggestEnd, dateNotes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WKCalc = api;
 })(typeof self !== 'undefined' ? self : this);
