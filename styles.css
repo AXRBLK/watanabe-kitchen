@@ -1213,3 +1213,7 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .cal-legend .lg-group { display: inline-flex; align-items: center; gap: 10px; }
 .cal-legend .lg-title { font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); }
 .cal-legend .rep-legend { margin: 0; }
+
+.mk-day { text-transform: none; letter-spacing: 0; font-size: 11px; margin-left: 6px; }
+.mk-row a { color: inherit; text-decoration: underline; text-decoration-color: var(--hi); text-underline-offset: 3px; }
+.g-attr { font-size: 11px; }

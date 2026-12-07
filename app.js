@@ -2517,6 +2517,7 @@
     const el = $('#dayMap'); if (!el) return; const note = $('#dayMapNote');
     const pins = dayMapPins.slice(); const home = (settings.address || '').trim();
     if (home) pins.push({ addr: home, name: settings.business || 'Your kitchen', sub: 'Home base', cls: 'home' });
+    if ((settings.mapsKey || '').trim()) { try { await drawGoogleDayMap(el, note, pins); return; } catch (e) { console.warn('Google Maps', e); if (!document.body.contains(el)) return; if (note) note.textContent = "Google Maps didn't load (check the API key in Settings), so this is the free map."; } }
     let L; try { L = await loadLeaflet(); } catch (e) { el.remove(); if (note) note.textContent = "Couldn't load the map right now."; return; }
     if (!document.body.contains(el)) return;
     if (dayMap) { try { dayMap.remove(); } catch (e) {} }
@@ -2538,6 +2539,86 @@
     if (pts.length === 1) dayMap.setView(pts[0], 13); else if (pts.length) dayMap.fitBounds(pts, { padding: [28, 28], maxZoom: 14 });
     if (note) note.textContent = missing.length ? `Couldn't find on the map: ${missing.join(', ')}. Check those addresses.` : '';
     if (pts.length) addMarkets(L, dayMap, el, pts);
+  }
+  /* ---------- Google Maps version (when Settings has a Google Maps API key) ----------
+     Google's terms only allow Places results on a Google map, so with a key the whole day map is Google's:
+     a black & white styled map, Google geocoding, and Places text search for markets with that day's hours. */
+  let gmapsP = null;
+  function loadGoogleMaps() {
+    if (window.google && google.maps && google.maps.importLibrary) return Promise.resolve(google.maps);
+    return (gmapsP = gmapsP || new Promise((res, rej) => {
+      window.__wkMapsReady = () => res(google.maps);
+      window.gm_authFailure = () => { gmapsP = null; rej(new Error('Google Maps key was refused')); };
+      const s = document.createElement('script');
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(settings.mapsKey.trim())}&v=weekly&loading=async&callback=__wkMapsReady`;
+      s.async = true; s.onerror = () => { gmapsP = null; rej(new Error('Google Maps script')); }; document.head.appendChild(s);
+      setTimeout(() => rej(new Error('Google Maps timed out')), 15000);
+    }));
+  }
+  const GRAY_STYLE = [{ elementType: 'geometry', stylers: [{ saturation: -100 }, { lightness: 10 }] }, { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#4a4a44' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#f4f4f2' }] }, { featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ saturation: -100 }, { lightness: 25 }] }, { featureType: 'water', stylers: [{ color: '#c9c9c9' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }];
+  async function gGeocode(geocoder, addr) {
+    const key = 'g:' + addr.trim().toLowerCase(); const cache = readJSON(GEO_KEY) || {};
+    if (key in cache) return cache[key];
+    let hit = null;
+    try { const r = await geocoder.geocode({ address: addr }); const loc = r.results[0] && r.results[0].geometry.location; if (loc) hit = [loc.lat(), loc.lng()]; } catch (e) { if (!/ZERO_RESULTS/.test(String(e && (e.code || e.message)))) return null; }
+    cache[key] = hit; writeJSON(GEO_KEY, cache); return hit;
+  }
+  const pinSvg = (fill, stroke, shape, letter) => 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(shape === 'square'
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><rect x="2" y="2" width="18" height="18" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="2"/><text x="11" y="15" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="${stroke}">${letter}</text></svg>`
+    : shape === 'diamond' ? `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="5" y="5" width="10" height="10" fill="${fill}" stroke="#fff" stroke-width="2" transform="rotate(45 10 10)"/></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="7.5" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/></svg>`);
+  async function drawGoogleDayMap(el, note, pins) {
+    const maps = await loadGoogleMaps(); if (!document.body.contains(el)) return;
+    const { Map } = await maps.importLibrary('maps'); const { Geocoder } = await maps.importLibrary('geocoding'); const { Place } = await maps.importLibrary('places');
+    const map = new Map(el, { center: { lat: 34.05, lng: -118.25 }, zoom: 10, styles: GRAY_STYLE, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false });
+    const geocoder = new Geocoder(); const pts = []; const missing = [];
+    if (note) note.textContent = 'Finding addresses…';
+    for (const p of pins) {
+      const ll = await gGeocode(geocoder, p.addr); if (!document.body.contains(el)) return;
+      if (!ll) { if (p.cls !== 'home') missing.push(p.name); continue; }
+      const m = new maps.Marker({ map, position: { lat: ll[0], lng: ll[1] }, title: `${p.name}${p.sub ? ' · ' + p.sub : ''}\n${p.addr}\nClick for directions`, icon: { url: p.cls === 'home' ? pinSvg('#1f1f1a', '#fff', 'diamond') : pinSvg('#e0ff1a', '#1f1f1a', 'circle'), anchor: new maps.Point(10, 10) } });
+      m.addListener('click', () => window.open(dirUrl(p.addr), '_blank', 'noopener'));
+      pts.push(ll);
+    }
+    const fit = () => { if (pts.length === 1) { map.setCenter({ lat: pts[0][0], lng: pts[0][1] }); map.setZoom(13); } else if (pts.length) { const b = new maps.LatLngBounds(); pts.forEach((x) => b.extend({ lat: x[0], lng: x[1] })); map.fitBounds(b, 40); } };
+    fit();
+    if (note) note.textContent = missing.length ? `Couldn't find on the map: ${missing.join(', ')}. Check those addresses.` : '';
+    if (pts.length) await addGoogleMarkets(maps, Place, map, el, pts);
+  }
+  // Text searches per kind around the day's stops; the hours shown are for the day she opened.
+  const G_QUERIES = { asian: 'Asian grocery market', organic: 'organic grocery store', farmers: 'farmers market' };
+  async function addGoogleMarkets(maps, Place, map, el, pts) {
+    const box = $('#dayMarkets'); if (!box) return;
+    const c = [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length];
+    const km = (a, b) => { const R = 6371, d1 = ((b[0] - a[0]) * Math.PI) / 180, d2 = ((b[1] - a[1]) * Math.PI) / 180; const x = Math.sin(d1 / 2) ** 2 + Math.cos((a[0] * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180) * Math.sin(d2 / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+    const radius = Math.min(15000, Math.max(3000, Math.max(...pts.map((p) => km(c, p))) * 1000 + 2500));
+    box.innerHTML = '<p class="map-note">Looking for markets nearby…</p>';
+    const ckey = 'g:' + c.map((x) => x.toFixed(2)).join(',') + '@' + Math.round(radius / 1000);
+    const cache = readJSON(MARKET_KEY) || {}; let list = cache[ckey] && Date.now() - cache[ckey].at < 7 * 864e5 ? cache[ckey].list : null;
+    if (!list) {
+      try {
+        list = [];
+        for (const [kind, textQuery] of Object.entries(G_QUERIES)) {
+          const { places } = await Place.searchByText({ textQuery, fields: ['displayName', 'location', 'formattedAddress', 'regularOpeningHours', 'googleMapsURI'], locationBias: { center: { lat: c[0], lng: c[1] }, radius }, maxResultCount: 8 });
+          (places || []).forEach((pl) => list.push({ kind, name: pl.displayName, lat: pl.location.lat(), lon: pl.location.lng(), addr: pl.formattedAddress || '', week: (pl.regularOpeningHours && pl.regularOpeningHours.weekdayDescriptions) || [], url: pl.googleMapsURI || '' }));
+        }
+        cache[ckey] = { at: Date.now(), list }; writeJSON(MARKET_KEY, cache);
+      } catch (e) { box.innerHTML = '<p class="map-note">Couldn\'t look up nearby markets right now (is Places API (New) turned on for the key?).</p>'; return; }
+    }
+    if (!document.body.contains(el)) return;
+    // Hours for the day she opened (Google lists Monday first).
+    const wd = calSel ? (dateOf(calSel).getDay() + 6) % 7 : (new Date().getDay() + 6) % 7;
+    const dayHours = (m) => { const s = m.week[wd] || ''; return s ? s.replace(/^[^:]+:\s*/, '').replace(/:00/g, '').replace(/\s?([AP])M/g, (x, y) => y.toLowerCase() + 'm').replace(/\u2009|\u202f/g, ' ') : ''; };
+    const near = (m) => Math.min(...pts.map((p) => km(p, [m.lat, m.lon])));
+    const picks = Object.keys(MARKET_KIND).flatMap((k) => list.filter((m) => m.kind === k).map((m) => Object.assign({ d: near(m) }, m)).sort((x, y) => x.d - y.d).slice(0, 5));
+    if (!picks.length) { box.innerHTML = '<p class="map-note">No Asian markets, organic grocers or farmers markets found nearby.</p>'; return; }
+    picks.forEach((m) => {
+      const [label, letter] = MARKET_KIND[m.kind];
+      const mk = new maps.Marker({ map, position: { lat: m.lat, lng: m.lon }, title: `${m.name} · ${label}\n${dayHours(m) || 'Hours not listed'}\nClick for directions`, icon: { url: pinSvg('#ffffff', '#1f1f1a', 'square', letter), anchor: new maps.Point(11, 11) } });
+      mk.addListener('click', () => window.open(dirUrl(m.addr || `${m.lat},${m.lon}`), '_blank', 'noopener'));
+    });
+    const day = calSel ? dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long' }) : 'today';
+    box.innerHTML = `<h5>Markets nearby <span class="mk-day">hours on ${esc(day)}</span></h5>${Object.keys(MARKET_KIND).map((k) => { const ms = picks.filter((m) => m.kind === k); return ms.length ? `<div class="mk-group"><span class="mk-kind"><i class="mk-dot">${MARKET_KIND[k][1]}</i>${MARKET_KIND[k][0]}s</span>${ms.map((m) => `<div class="mk-row"><b>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)}</a>` : esc(m.name)}</b><span class="dim">${(m.d * 0.621371).toFixed(1)} mi${m.addr ? ' · ' + esc(m.addr.replace(/, (USA|United States)$/, '')) : ''}</span><span class="mk-hours"${m.week.length ? ` title="${esc(m.week.join('\n'))}"` : ''}>${dayHours(m) ? esc(dayHours(m)) : '<span class="dim">Hours not listed</span>'}</span>${dirLink(m.addr || `${m.lat},${m.lon}`)}</div>`).join('')}</div>` : ''; }).join('')}<p class="map-note g-attr">Places data © Google</p>`;
   }
   /* Nearby shopping: Asian markets, organic grocers and farmers markets around the day's stops, with opening hours,
      from OpenStreetMap (Overpass). Cached in this browser for a week per area. OSM coverage is community-made, so some
@@ -2845,6 +2926,7 @@
     ['email', 'Contact email', 'PDF footer and invoices'],
     ['instagram', 'Instagram', 'PDF footer'],
     ['address', 'Business address', 'Printed on invoices under the business name'],
+    ['mapsKey', 'Google Maps API key', 'Restricted to the app\'s website in Google Cloud; empty = free OpenStreetMap map'],
     ['rate', 'Default hourly rate ($)', 'Starting rate for new quotes'],
     ['markupPct', 'Default markup (%)', 'Starting markup for new quotes'],
     ['taxPct', 'Default sales tax (%)', 'Starting tax rate for new quotes; 0 for none'],
