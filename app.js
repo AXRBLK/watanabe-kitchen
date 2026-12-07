@@ -949,29 +949,38 @@
     const cl = q.client || {};
     const line = (l, v, cls) => `<div class="${cls || ''}"><span>${l}</span><b>${v}</b></div>`;
     const sub = (l, v) => `<div class="sub"><span>${l}</span><span>${v}</span></div>`;
-    const sched = c.mode === 'weeks' ? `${plural(c.daysPerWeek, 'day')} a week · ${plural(c.weeks, 'week')}` : plural(c.serviceDays, 'cooking day');
-    const basis = [plural(c.people, 'person', 'people'), `${plural(c.mealsPerDay, 'meal')} a day`, sched, `${plural(c.servings, 'meal')} in all`].join(' · ');
-    const headAmt = kk === 'total' ? c.total : c.views[kk];
+    const sched = c.mode === 'weeks' ? `${plural(c.daysPerWeek, 'day')} a week for ${plural(c.weeks, 'week')}` : plural(c.serviceDays, 'cooking day');
+    const plain = (x) => esc(String(x.label || 'Materials & misc.').replace(/\s*\([^)]*×[^)]*\)\s*$/, '')); // "Glass containers", without the meals × price
     const costs = q.showBreakdown !== false
-      ? [line('Chef service', money(c.service))].concat(c.groceries > 0 ? [line('Groceries (estimate)', money(c.groceries))] : [], c.extraItems.map((x) => line(esc(x.label || 'Materials & misc.'), money(x.amount))))
+      ? [line('Chef service', money(c.service))].concat(c.groceries > 0 ? [line('Groceries (estimate)', money(c.groceries))] : [], c.extraItems.map((x) => line(plain(x), money(x.amount))))
       : [line('Chef service, groceries &amp; materials', money(c.subtotal))];
-    const containers = q.containers === 'chef' ? 'Glass containers provided' : q.containers === 'client' ? 'Your own glass containers, please' : '';
-    const who = [['For', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Job', q.title], ['Dates', range], ['Quote', [q.number, niceDate(q.date)].filter(Boolean).join(' · ')], ['Dietary', c.diet.groups.map((g) => `${g.count} ${g.name.toLowerCase()}`).join(', ')], ['Meals', q.meals.join(', ')], ['Containers', containers]]
-      .filter(([, v]) => String(v || '').trim());
+    // The headline line reads the way the quote is shown: Total, Total per week, Total per person…
+    const headLabel = kk === 'total' ? 'Total' : 'Total ' + PER[kk];
+    const headAmt = kk === 'total' ? c.total : c.views[kk];
+    const containers = q.containers === 'chef' ? 'Glass containers provided' : q.containers === 'client' ? 'Please have your own glass containers ready' : '';
+    const diet = c.diet.groups.map((g) => `${g.count} ${g.name.toLowerCase()}`).join(', ');
     $('#receipt').innerHTML = `<div class="r-paper">
-      <div class="r-brand"><img src="${esc(logoSrc())}" alt="" class="${settings.logo ? 'custom' : 'mono'}"><span>${esc(settings.business || 'Watanabe Kitchen')}</span></div>
-      <h2 class="r-h">the quote</h2>
-      <div class="r-big">${moneyShort(headAmt)}${PER[kk] ? `<span class="r-per">${PER[kk]}</span>` : ''}</div>
-      <p class="r-basis">${esc(basis)}</p>
-      <div class="r-lines">${who.map(([l, v]) => sub(l, esc(v))).join('')}</div>
+      <div class="r-brand"><img src="${esc(logoSrc())}" alt="${esc(settings.business || '')}" class="${settings.logo ? 'custom' : 'mono'}"></div>
+      <div class="r-who">
+        ${cl.name ? `<p class="r-name">${esc(cl.name)}</p>` : ''}
+        ${cl.email || cl.phone ? `<p>${esc([cl.email, cl.phone].filter(Boolean).join(' · '))}</p>` : ''}
+        <p>${esc([q.title, range].filter(Boolean).join(' · '))}</p>
+        <p>${esc([plural(c.people, 'person', 'people') + (diet ? ` (${diet})` : ''), sched, `${plural(c.servings, 'meal')}${q.meals.length ? ' (' + q.meals.join(', ') + ')' : ''}`].join(' · '))}</p>
+        ${containers ? `<p>${esc(containers)}</p>` : ''}
+        <p class="r-qno">${esc(['Quote', q.number, niceDate(q.date)].filter(Boolean).join(' · '))}</p>
+      </div>
       <div class="r-lines">
         ${costs.join('')}
         ${c.tax > 0 ? line('Subtotal', money(c.subtotal)) + sub(`Sales tax ${c.taxPct}%`, money(c.tax)) : ''}
-        ${line('Client pays', money(c.total), 'tot')}
+        ${line(headLabel, money(headAmt) + (c.tax > 0 && kk !== 'total' ? ' <small>before tax</small>' : ''), 'tot')}
+        ${kk !== 'total' ? sub('Whole job', money(c.total)) : ''}
         ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? sub('Per meal' + (c.tax > 0 ? ', before tax' : ''), money(c.views.meal)) : ''}
       </div>
-      <p class="r-thanks">いただきます!</p>
-      <p class="r-foot">${esc([settings.email, settings.instagram].filter(Boolean).join(' · '))}</p>
+      <div class="r-foot">
+        <p class="jp">いただきます!</p>
+        ${settings.tagline ? `<p class="tag">${esc(settings.tagline)}</p>` : ''}
+        <p class="sm">${[settings.email, settings.instagram].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ')}</p>
+      </div>
     </div>`;
   }
   async function printReceipt() {
