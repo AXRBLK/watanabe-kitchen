@@ -172,6 +172,9 @@
     const opts = [{ v: 'job', label: 'Whole job' }];
     if (weeks > 1) for (let w = 1; w <= weeks; w++) opts.push({ v: 'week:' + w, label: 'Week ' + w });
     if (q.days.length > 1) q.days.forEach((d, i) => opts.push({ v: 'day:' + d.id, label: dayName(d, i) }));
+    // Materials & misc.: each quoted line, plus anything else that came up.
+    q.extras.filter((x) => (x.label || '').trim() || x.amount > 0).forEach((x) => opts.push({ v: 'extra:' + x.id, label: 'Materials: ' + ((x.label || '').trim() || 'unnamed line') }));
+    opts.push({ v: 'extra:other', label: 'Other materials & misc.' });
     return opts;
   }
   function renderActuals() {
@@ -195,12 +198,14 @@
     const lines = shopLines().length;
     $('#groceriesNote').textContent = [lines ? plural(lines, 'item') + ' on the list' : '', c.actual.total > 0 ? money(c.actual.total) + ' spent' : ''].filter(Boolean).join(' · ') || 'Optional: a quick shopping list, and what you actually spent';
     $$('#actuals .actual').forEach((row) => {
-      const a = c.actual.lines.find((l) => l.id === row.dataset.actual);
+      const a = c.actual.lines.find((l) => l.id === row.dataset.actual) || c.extrasActual.lines.find((l) => l.id === row.dataset.actual);
       $('small', row).textContent = a ? (a.estimate > 0 ? `Estimated ${money(a.estimate)} for this: ${ranText(a.amount / a.estimate)}` : 'No estimate to compare with yet') : '';
     });
-    $('#actualSum').textContent = c.actual.total > 0
-      ? `Spent ${money(c.actual.total)} against ${money(c.actual.estimate)} estimated for the same shopping` + (c.actual.ratio ? `: ${ranText(c.actual.ratio)}.` : '.')
-      : '';
+    const xa = c.extrasActual;
+    $('#actualSum').textContent = [
+      c.actual.total > 0 ? `Groceries: spent ${money(c.actual.total)} against ${money(c.actual.estimate)} estimated for the same shopping` + (c.actual.ratio ? `: ${ranText(c.actual.ratio)}.` : '.') : '',
+      xa.total > 0 ? `Materials & misc.: spent ${money(xa.total)} against ${money(xa.estimate)} quoted.` : '',
+    ].filter(Boolean).join(' ');
   }
   /* The options in these rows depend on dishes, days and weeks; rebuild them when those change, but never while she is typing in them. */
   let listSig = '';
@@ -686,7 +691,8 @@
   function takeHome(c) {
     const C = WKCalc.cents;
     const savings = c.actual.total > 0 ? C(c.actual.estimate - c.actual.total) : 0;
-    const keep = C(c.service + savings);
+    const xSave = c.extrasActual.total > 0 ? C(c.extrasActual.estimate - c.extrasActual.total) : 0;
+    const keep = C(c.service + savings + xSave);
     const per = (v) => (c.hours > 0 ? `${v < 0 ? '−' : '+'}${money(Math.abs(v / c.hours))}/hr` : '');
     const markupOnly = C(c.markup - c.markupParts.rounding);
     const rows = [];
@@ -694,9 +700,10 @@
     if (markupOnly) rows.push(`<div class="row plus"><span>Markup ${c.markupPct}%${markupWhat(c) ? ' on ' + markupWhat(c) : ''}</span><span>+${money(markupOnly)} · ${per(markupOnly)}</span></div>`);
     if (c.markupParts.rounding) { const r = c.markupParts.rounding; rows.push(`<div class="row ${r > 0 ? 'plus' : 'minus'}"><span>Rounding to $5</span><span>${r > 0 ? '+' : '−'}${money(Math.abs(r))} · ${per(r)}</span></div>`); }
     if (savings) rows.push(`<div class="row ${savings > 0 ? 'plus' : 'minus'}"><span>Groceries ${savings > 0 ? 'under' : 'over'} estimate (spent ${money(c.actual.total)} of ${money(c.actual.estimate)})</span><span>${savings > 0 ? '+' : '−'}${money(Math.abs(savings))} · ${per(savings)}</span></div>`);
+    if (xSave) rows.push(`<div class="row ${xSave > 0 ? 'plus' : 'minus'}"><span>Materials & misc. ${xSave > 0 ? 'under' : 'over'} quote (spent ${money(c.extrasActual.total)} of ${money(c.extrasActual.estimate)})</span><span>${xSave > 0 ? '+' : '−'}${money(Math.abs(xSave))} · ${per(xSave)}</span></div>`);
     const note = savings ? `<div class="note">Assumes you invoice groceries at the estimate. Billing what you actually spent removes the grocery difference.</div>` : '';
     return `<p class="take">You keep <b>${money(keep)}</b> for ${hrs(c.hours)}, which is <b>${money(c.hours ? keep / c.hours : 0)}</b> an hour.</p>
-      ${rows.length > 1 || savings ? `<div class="take-sub">${rows.join('')}${note}</div>` : ''}`;
+      ${rows.length > 1 || savings || xSave ? `<div class="take-sub">${rows.join('')}${note}</div>` : ''}`;
   }
 
   function renderSummary(c) {
@@ -1219,7 +1226,8 @@
       extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & misc.', amount: WKCalc.cents(x.amount) })),
       // What she actually spent, for the Quotes columns and the Spending tab.
       spent: c.actual.total, spentEstimate: c.actual.estimate,
-      spending: c.actual.lines.map((l) => { const a = q.actuals.find((x) => x.id === l.id) || {}; const o = coverOptions().find((x) => x.v === (a.covers || 'job')); return { id: l.id, amount: l.amount, estimate: l.estimate, covers: o ? o.label : 'Whole job', note: a.note || '' }; }),
+      extrasSpent: c.extrasActual.total, extrasSpentEstimate: c.extrasActual.estimate,
+      spending: c.actual.lines.concat(c.extrasActual.lines).map((l) => { const a = q.actuals.find((x) => x.id === l.id) || {}; const o = coverOptions().find((x) => x.v === (a.covers || 'job')); return { id: l.id, amount: l.amount, estimate: l.estimate, covers: o ? o.label : 'Whole job', note: a.note || '' }; }),
     };
   }
   /* The copy stored in the sheet: no image data, and the day count the sheet's columns expect. */
@@ -1689,7 +1697,8 @@
     const estKeep = s.service; // labor + markup
     // Actual: what was billed (or the quote, if not invoiced yet), less what groceries and materials really cost.
     const billedNet = invs.length ? invNet : s.total - s.tax;
-    const actualKeep = spent ? billedNet - spent - s.extras : null;
+    const xs = Number(s.extrasSpent) || 0; const extrasCost = s.extras + (xs ? xs - (Number(s.extrasSpentEst) || 0) : 0);
+    const actualKeep = spent || xs ? billedNet - (spent || s.groceries) - extrasCost : null;
     return { invoiced, paid, spent, estKeep, actualKeep, revenue: s.total - s.tax, estRate: s.hours ? estKeep / s.hours : 0, actualRate: s.hours && actualKeep != null ? actualKeep / s.hours : null };
   }
   async function showReports() {

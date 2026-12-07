@@ -159,6 +159,7 @@ const ACTIONS = {
         // For Reports
         start: ((dataOf_(r) || {}).start) || '', hours: Number(r[qc_('Hours')]) || 0, labor: Number(r[qc_('Labor')]) || 0,
         markup: Number(r[qc_('Markup $')]) || 0, service: Number(r[qc_('Service fee')]) || 0, groceries: Number(r[qc_('Groceries (estimate)')]) || 0,
+        extrasSpent: extrasSpentOf_(r).spent, extrasSpentEst: extrasSpentOf_(r).est,
         extras: Number(r[qc_('Materials & misc.')]) || 0, tax: Number(r[qc_('Tax')]) || 0, people: Number(r[qc_('People')]) || 0, meals: Number(r[qc_('Total meals')]) || 0,
       };
     });
@@ -494,11 +495,23 @@ function writeSpending_(ss, quotesSh, quoteRow, q, s) {
 function dataOf_(r) { try { return JSON.parse(String(r[qc_('Data (do not edit)')])); } catch (e) { return null; } }
 function isoToDate_(iso) { const p = String(iso).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 function dateStr_(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || ''); }
+/* Spending recorded against materials & misc. lines, and what those lines were quoted at. */
+function extrasSpentOf_(r) {
+  const q = dataOf_(r) || {};
+  const out = { spent: 0, est: 0 };
+  (q.actuals || []).forEach(function (a) {
+    const c = String(a.covers || ''); if (c.indexOf('extra:') !== 0 || !(Number(a.amount) > 0)) return;
+    out.spent += Number(a.amount);
+    const x = (q.extras || []).filter(function (e) { return e.id === c.slice(6); })[0];
+    out.est += x ? Number(x.amount) || 0 : 0;
+  });
+  return out;
+}
 function spentOf_(r) {
   const col = Number(r[qc_('Groceries spent')]);
   if (col > 0) return col;
   const q = dataOf_(r);
-  return ((q && q.actuals) || []).reduce(function (t, a) { return t + (Number(a.amount) || 0); }, 0);
+  return ((q && q.actuals) || []).filter(function (a) { return String(a.covers || '').indexOf('extra:') !== 0; }).reduce(function (t, a) { return t + (Number(a.amount) || 0); }, 0);
 }
 
 function tab_(ss, name, headers) {

@@ -242,7 +242,16 @@
     // Items filed under a menu day are bought every time that day is served.
     const usesOf = (id) => { const d = dayTotals.find((x) => x.id === id); return d ? d.uses : 1; };
     const shopEstimate = cents((Array.isArray(q.shop) ? q.shop : []).reduce((s, x) => s + num(x.est) * (x.dayId ? usesOf(x.dayId) : 1), 0));
-    const actualLines = (Array.isArray(q.actuals) ? q.actuals : []).filter((a) => num(a.amount) > 0).map((a) => {
+    // Spending on a materials & misc. line is compared with that line, not with groceries.
+    const allActuals = (Array.isArray(q.actuals) ? q.actuals : []).filter((a) => num(a.amount) > 0);
+    const isExtra = (a) => String(a.covers || '').indexOf('extra:') === 0;
+    const extraLines = allActuals.filter(isExtra).map((a) => {
+      const id = String(a.covers).slice(6);
+      const x = (Array.isArray(q.extras) ? q.extras : []).find((e) => e.id === id);
+      return { id: a.id, amount: cents(num(a.amount)), estimate: x ? cents(num(x.amount)) : 0 };
+    });
+    const extrasActual = { lines: extraLines, total: cents(extraLines.reduce((s, a) => s + a.amount, 0)), estimate: cents(extraLines.reduce((s, a) => s + a.estimate, 0)) };
+    const actualLines = allActuals.filter((a) => !isExtra(a)).map((a) => {
       const covers = String(a.covers || 'job');
       let estimate = groceries;
       if (covers.indexOf('week:') === 0) estimate = weeks ? cents(groceries / weeks) : 0;
@@ -272,6 +281,7 @@
       shopEstimate,
       // ratio 1.15 = groceries ran 15% over the estimate for what was bought
       actual: { lines: actualLines, total: actualTotal, estimate: actualEstimate, ratio: actualEstimate > 0 && actualTotal > 0 ? actualTotal / actualEstimate : 0 },
+      extrasActual,
       taxOn: { service: !!on.service, groceries: !!on.groceries, extras: !!on.extras },
     };
   }
