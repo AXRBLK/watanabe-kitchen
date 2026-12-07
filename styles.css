@@ -1204,7 +1204,7 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .mk-group { margin: 6px 0 10px; }
 .mk-kind { display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
 .mk-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid currentColor; font: 700 9px/1 var(--sans); font-style: normal; }
-.mk-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1.2fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-family: var(--sans); font-size: 12.5px; }
+.mk-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1.2fr) minmax(0, 1.4fr) 92px; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-family: var(--sans); font-size: 12.5px; }
 .mk-row .dim { color: var(--cream-dim); }
 .mk-hours { font-size: 12px; }
 @media (max-width: 700px) { .mk-row { grid-template-columns: 1fr auto; } .mk-row > :nth-child(2), .mk-row > :nth-child(3) { grid-column: 1 / 2; } }
@@ -1248,3 +1248,7 @@ html.locked body { overflow: hidden; }
 .lock-logo img { filter: brightness(0); } /* P-Chan in black on the password screen, either theme */
 html:not([data-ui='light']).locked .lock { background: #ebe6db; }
 html:not([data-ui='light']).locked .lock-box { color: #1f1f1a; }
+.mk-row.mk-head { border-top: 0; padding: 0 0 4px; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); }
+.mk-group { margin-top: 10px; }
+@media (max-width: 700px) { .mk-row.mk-head { display: none; } }
+.mk-row > :last-child { justify-self: end; }
