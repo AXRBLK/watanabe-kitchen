@@ -101,7 +101,7 @@ Business details, defaults and images are kept in the sheet's **Settings** tab
   clicked. Labels and notes you write in the tab are left alone.
 - Settings: business name, tagline, email, Instagram, default hourly rate,
   markup and sales tax, meal choices and dietary categories (comma-separated),
-  seasonal menu note, the note on every quote, payment instructions, top bar
+  simple menu note, the note on every quote, payment instructions, top bar
   animation, and the logo, default cover and footer images (as Drive file ids;
   clear one to remove that image everywhere).
 - The first time the app connects to a sheet without a Settings tab, it creates
@@ -161,8 +161,8 @@ Business details, defaults and images are kept in the sheet's **Settings** tab
 
 ## Menu style
 
-- **Detailed menu:** dishes per day, each with meal, portions and grocery cost.
-- **Seasonal selection:** per cooking day, one grocery amount, an optional note
+- **Detailed:** dishes per day, each with meal, portions and grocery cost.
+- **Simple:** per cooking day, one grocery amount, an optional note
   ("root vegetables, miso soups"), portions per meal (blank = one per person) and
   safe portions per dietary group (blank = the group's size). Coverage checks
   those numbers against the headcount and dietary groups. The PDF shows an

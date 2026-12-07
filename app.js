@@ -364,7 +364,7 @@
   }
   const chipsHtml = (x) => namedGroups().map((g) => `<button type="button" class="chip${x.safe.indexOf(g.id) >= 0 ? ' on' : ''}" data-safe="${esc(g.id)}" aria-pressed="${x.safe.indexOf(g.id) >= 0}" title="Safe for ${esc(g.name)}">${esc(g.name)}</button>`).join('');
 
-  /* ---------- the menu, day by day ---------- */
+  /* ---------- the menu ---------- */
   /* Dishes shown grouped by meal, in the order the meals are ticked; within a meal, in her order. */
   function mealIndex(m) { const i = q.meals.findIndex((x) => sameText(x, m)); return i < 0 ? 999 : i; }
   function orderedDishes(d) { return d.dishes.map((x, i) => [x, i]).sort((a, b) => mealIndex(a[0].meal) - mealIndex(b[0].meal) || a[1] - b[1]).map((p) => p[0]); }
@@ -1098,7 +1098,7 @@
       subtotal: c.subtotal, taxPct: c.taxPct, tax: c.tax, total: c.total,
       perMeal: c.views.meal, perPerson: c.views.person, perDay: c.views.day, perWeek: c.views.week,
       menu: q.menuMode === 'seasonal'
-        ? 'Seasonal selection' + q.days.map((d, i) => (seas(d).note ? ` | ${dayName(d, i)}: ${seas(d).note}` : '')).join('')
+        ? 'Simple menu' + q.days.map((d, i) => (seas(d).note ? ` | ${dayName(d, i)}: ${seas(d).note}` : '')).join('')
         : q.days.map((d, i) => { const names = d.dishes.map((x) => x.name).filter(Boolean); return names.length ? `${dayName(d, i)}: ${names.join(', ')}` : ''; }).filter(Boolean).join(' | '),
       dates: dateRange(c),
       extrasLines: q.extras.filter((x) => x.amount > 0).map((x) => ({ label: x.label || 'Materials & misc.', amount: WKCalc.cents(x.amount) })),
@@ -1624,7 +1624,7 @@
     ['mealPresets', 'Meal choices', 'Comma-separated; shown under "Meals each day"'],
     ['dietPresets', 'Dietary categories', 'Comma-separated quick picks under "Dietary needs"'],
     ['portionSizes', 'Portion sizes', 'Comma-separated; offered on every dish\'s Portion size'],
-    ['seasonalNote', 'Seasonal menu note', 'Starting note for seasonal-selection quotes'],
+    ['seasonalNote', 'Simple menu note', 'Starting note for Simple menu quotes'],
     ['changeNote', 'Note printed on every quote', 'Ends every quote PDF'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
