@@ -183,6 +183,8 @@ const ACTIONS = {
         quote.client = quote.client || {};
         if (String(r[qc_('Client')]).trim()) quote.client.name = String(r[qc_('Client')]).trim();
         if (String(r[qc_('Client email')]).trim()) quote.client.email = String(r[qc_('Client email')]).trim();
+        // Keep the payload small: the library only needs menus, client details, costs and spending, not invoice copies, photos or shopping lists.
+        ['invoiceDocs', 'invoiceInfo', 'invoices', 'photos', 'shop', 'shopText', 'intro', 'notes', 'seasonalNote', 'oneOffNote', 'recurringNote'].forEach(function (k) { delete quote[k]; });
         quotes.push({ saved: r[2] instanceof Date ? r[2].getTime() : 0, quote: quote });
       } catch (e) { /* skip a row whose data cell was edited by hand */ }
     });

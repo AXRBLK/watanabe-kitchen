@@ -348,3 +348,12 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Job type and "What this job includes" sit under the deposit in "on the pdf". Recurring
   quotes start with the standard note from Settings; typing in the box changes it for
   that quote only ("Use the standard note" puts it back).
+
+## Keeping it quick
+
+- Only the settings check runs as the page opens. Past dishes, days and clients (the
+  library) show from this browser's copy straight away and refresh from the sheet once
+  the page is idle; the sheet sends a trimmed copy of each quote for it.
+- Quote photos download from Drive only once a quote is open (not on the home screen).
+- The receipt logo is small (about 15 KB) and fetched in the background before it's needed.
+- Reports, the quick quote and the prep sheet are only built when she opens them.

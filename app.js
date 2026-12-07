@@ -1005,7 +1005,8 @@
     </div>`;
   }
   // Fetch the receipt logo early, so it's ready the first time she prints.
-  const receiptLogo = new Image(); receiptLogo.src = 'receipt-logo.png';
+  const whenIdle = (fn, ms = 1500) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: ms }) : setTimeout(fn, ms));
+  whenIdle(() => { const img = new Image(); img.src = 'receipt-logo.png'; }, 4000); // ready for the first print, without slowing the first paint
   async function printReceipt() {
     renderReceipt(lastCalc);
     // Wait for the logo too: an image that hasn't arrived yet prints as a blank space.
@@ -1778,6 +1779,7 @@
   /* Views: home (what would you like to do?), build, preview, reports. Build | Preview only show while working on a quote. */
   function setView(view) {
     const home = view === 'home';
+    if ((view === 'build' || view === 'preview') && settings.url) loadPhotos(); // lazy: only for a quote she's looking at
     document.body.classList.toggle('home', home);
     $('#buildView').hidden = view !== 'build' && view !== 'preview'; // Preview still needs the build view's quote panel hidden by CSS
     $('#viewTabs').hidden = view !== 'build' && view !== 'preview';
@@ -2340,9 +2342,10 @@
   renderBrand(); fillPortionList(); fillForm();
   // First run with this feature: trust a quote that already has a number; a never-saved draft with content counts as unsaved.
   if (savedSig === null) { if (q.number || !hadDraft) markSaved(); else savedSig = ''; }
-  renderSaveFab(); loadLibrary(); loadShared(); syncStatus();
+  renderSaveFab(); buildLibrary(readJSON(LS_LIBRARY)); loadShared(); syncStatus();
+  whenIdle(() => loadLibrary()); // past dishes, days and clients: cached copy now, fresh copy from the sheet once the page has settled
   setView('home'); // start by asking what she wants to do
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncStatus(); });
-  if (settings.url) loadPhotos();
+  // Photos come from Drive one by one, so they wait until a quote is actually on screen (see setView).
 })();
