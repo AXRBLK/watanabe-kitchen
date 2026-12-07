@@ -88,7 +88,7 @@
       markupPct: settings ? settings.markupPct : 20,
       markupOn: { labor: false, groceries: true, extras: false },
       taxPct: Number(settings.taxPct) || 0, taxOn: { service: true, groceries: false, extras: false },
-      headline: 'total', theme: 'dark', showBreakdown: true,
+      headline: 'total', theme: 'dark', showBreakdown: true, showPerMeal: true,
       menuMode: 'detailed', seasonalNote: settings.seasonalNote || SEASONAL_NOTE,
       shop: [], shopText: '', actuals: [],
       photos: [], notes: '', invoices: [],
@@ -118,6 +118,7 @@
     if (!Array.isArray(out.schedule.weekdays)) out.schedule.weekdays = [];
     out.meals = Array.isArray(out.meals) ? out.meals : ['Breakfast', 'Lunch', 'Dinner'];
     out.extras = Array.isArray(out.extras) ? out.extras : [];
+    if (out.showPerMeal === undefined) out.showPerMeal = true; // price per meal on the PDF unless she hides it
     out.client = Object.assign({ name: '', email: '', phone: '', address: '' }, out.client || {});
     out.groups = Array.isArray(out.groups) ? out.groups : [];
     if (saved && saved.roundUp5 && !saved.round5) out.round5 = 'up';
@@ -999,6 +1000,7 @@
           <div class="d-price">
             <span class="amt">${moneyShort(kk === 'total' ? c.total : c.views[kk])}</span>${PER[kk] ? `<span class="per">${PER[kk]}</span>` : ''}
             <p class="basis">${esc(basisText(c))}${c.tax > 0 && kk !== 'total' ? ' · before tax' : ''}</p>
+            ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? `<p class="per-meal">${money(c.views.meal)} per meal${c.tax > 0 ? ' before tax' : ''} · ${plural(c.servings, 'meal')}</p>` : ''}
           </div>
           ${lines}
         </section>

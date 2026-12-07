@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261209i">
+<link rel="stylesheet" href="styles.css?v=20261209j">
 </head>
 <body>
 
@@ -207,8 +207,9 @@
             </select>
           </label>
         </div>
-        <div class="checks">
+        <div class="checks col">
           <label class="check"><input type="checkbox" data-k="showBreakdown"> Show the client the breakdown (service fee, groceries, materials &amp; misc.)</label>
+          <label class="check"><input type="checkbox" data-k="showPerMeal"> Show the price per meal</label>
         </div>
         <label>Terms or closing note <textarea rows="3" data-k="notes" placeholder="Deposit, cancellation, dietary notes"></textarea></label>
       </section>
@@ -374,7 +375,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261209i"></script>
-<script src="app.js?v=20261209i"></script>
+<script src="calc.js?v=20261209j"></script>
+<script src="app.js?v=20261209j"></script>
 </body>
 </html>

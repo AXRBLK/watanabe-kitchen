@@ -474,6 +474,7 @@ body.preview #doc {
 .d-price { break-inside: avoid; }
 .d-price .amt { font-family: var(--display); font-size: 58pt; line-height: 1; }
 .d-price .per { font-style: italic; font-size: 18pt; margin-left: 0.1in; }
+.d-price .per-meal { font-family: var(--serif); font-style: italic; font-size: 14pt; margin: 0.08in 0 0; }
 .d-price .basis { font-family: var(--sans); font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin: 0.12in 0 0; }
 .d-lines { margin-top: 0.28in; break-inside: avoid; }
 .d-lines div { display: flex; justify-content: space-between; gap: 0.3in; padding: 0.09in 0; border-top: 1px solid var(--rule); }
@@ -826,3 +827,4 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .client-name:has(select[hidden]) { grid-template-columns: 1fr; }
 .lines .sub2 .gm-row { display: flex; justify-content: space-between; padding: 0; border: 0; }
 .lines .sub2 .gm-row small { font-size: 10px; opacity: 0.8; margin-left: 4px; }
+.checks.col { flex-direction: column; align-items: flex-start; gap: 6px; }
