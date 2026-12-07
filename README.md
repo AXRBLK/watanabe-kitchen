@@ -298,7 +298,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   (invoices not marked Paid) and Paid.
 - Close a saved quote with the Closed switch in the quote panel, under Create invoice.
   It asks for an optional reason. The Quotes tab gets Closed and Close reason columns.
-- Reports (third tab in the top bar) reads every saved quote from the sheet. Jobs are
+- Reports (link in the top bar, after Saved quotes) reads every saved quote from the sheet. Jobs are
   grouped by service start date (quote date if there's no start). It shows Quoted /
   Unpaid / Paid, take-home (labor + markup; with actuals it also counts grocery
   savings or overruns), hours and pay per hour, money by month, where the money goes,

@@ -1503,16 +1503,19 @@
     renderThumbs(); refresh();
   });
 
-  $$('.tab').forEach((t) => (t.onclick = () => {
-    $$('.tab').forEach((x) => x.classList.toggle('on', x === t));
-    const prev = t.dataset.view === 'preview'; const rep = t.dataset.view === 'reports';
-    document.body.classList.toggle('preview', prev);
-    document.body.classList.toggle('reporting', rep);
-    $('#previewView').hidden = !prev;
-    $('#reportView').hidden = !rep;
-    if (rep) showReports();
+  /* Views: Build and Preview are the tabs; Reports opens from the link in the top bar. */
+  function setView(view) {
+    $$('.tab').forEach((x) => x.classList.toggle('on', x.dataset.view === view));
+    $('#btnReports').classList.toggle('on', view === 'reports');
+    document.body.classList.toggle('preview', view === 'preview');
+    document.body.classList.toggle('reporting', view === 'reports');
+    $('#previewView').hidden = view !== 'preview';
+    $('#reportView').hidden = view !== 'reports';
+    if (view === 'reports') showReports();
     window.scrollTo(0, 0);
-  }));
+  }
+  $$('.tab').forEach((t) => (t.onclick = () => setView(t.dataset.view)));
+  $('#btnReports').onclick = () => setView('reports');
 
   // Summary buttons are re-rendered on every change, so listen on the container.
   $('#summary').addEventListener('click', async (e) => {
