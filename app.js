@@ -2555,6 +2555,29 @@
       setTimeout(() => rej(new Error('Google Maps timed out')), 15000);
     }));
   }
+  /* Settings › Configuration › Test Google Maps: loads the map script, then tries one address lookup and one place search,
+     so she can see which of the three APIs the key can use. */
+  $('#btnTestMaps').addEventListener('click', async () => {
+    const st = $('#mapsTestStatus'); const key = ($('[data-s="mapsKey"]').value || '').trim();
+    if (!key) { st.textContent = 'Paste the API key first.'; st.className = 'status err'; return; }
+    if (window.google && google.maps && settings.mapsKey !== key) { st.textContent = 'Key changed since the map loaded: reload the page, then test again.'; st.className = 'status err'; return; }
+    settings.mapsKey = key;
+    const res = []; const ok = (name, good, why) => res.push(`${good ? '✓' : '✗'} ${name}${why ? ` (${why})` : ''}`);
+    const show = () => { st.innerHTML = res.map(esc).join('<br>'); st.className = 'status' + (res.some((r) => r[0] === '✗') ? ' err' : ' ok'); };
+    st.textContent = 'Testing…'; st.className = 'status';
+    let maps;
+    try {
+      // A refused key (wrong site restriction, API off, no billing) is reported by Google a moment after the script loads.
+      maps = await loadGoogleMaps();
+      await Promise.race([new Promise((r) => setTimeout(r, 2500)), new Promise((_, rej) => { const prev = window.gm_authFailure; window.gm_authFailure = () => { if (prev) prev(); rej(new Error('key refused')); }; })]);
+      ok('Maps JavaScript API', true);
+    } catch (e) { ok('Maps JavaScript API', false, /refused/.test(e.message) ? 'key refused: check the website restriction, that the API is on, and billing' : e.message); show(); return; }
+    try { const { Geocoder } = await maps.importLibrary('geocoding'); const r = await new Geocoder().geocode({ address: (settings.address || '').trim() || 'Los Angeles, CA' }); ok('Geocoding API', !!(r.results && r.results.length)); }
+    catch (e) { ok('Geocoding API', false, String(e.code || e.message || e).replace(/^.*?(REQUEST_DENIED|OVER_QUERY_LIMIT|ZERO_RESULTS).*$/, '$1')); }
+    try { const { Place } = await maps.importLibrary('places'); const r = await Place.searchByText({ textQuery: 'farmers market Los Angeles', fields: ['displayName'], maxResultCount: 1 }); ok('Places API (New)', true, r.places && r.places[0] ? 'found ' + r.places[0].displayName : ''); }
+    catch (e) { ok('Places API (New)', false, /not.*(enabled|activated)|disabled|has not been used|PERMISSION|denied/i.test(String(e.message || e)) ? 'not turned on for this key' : String(e.message || e).slice(0, 80)); }
+    show();
+  });
   const GRAY_STYLE = [{ elementType: 'geometry', stylers: [{ saturation: -100 }, { lightness: 10 }] }, { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#4a4a44' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#f4f4f2' }] }, { featureType: 'poi', stylers: [{ visibility: 'off' }] }, { featureType: 'road', elementType: 'geometry', stylers: [{ saturation: -100 }, { lightness: 25 }] }, { featureType: 'water', stylers: [{ color: '#c9c9c9' }] }, { featureType: 'transit', stylers: [{ visibility: 'off' }] }];
   async function gGeocode(geocoder, addr) {
     const key = 'g:' + addr.trim().toLowerCase(); const cache = readJSON(GEO_KEY) || {};
