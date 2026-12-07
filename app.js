@@ -19,7 +19,9 @@
   const DEFAULT_LOGO = 'logo.png';
   const logoSrc = () => settings.logo || DEFAULT_LOGO;
 
-  const MEAL_PRESETS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+  const splitList = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const mealPresets = () => { const l = splitList(settings.mealPresets); return l.length ? l : ['Breakfast', 'Lunch', 'Dinner', 'Snack']; };
+  const dietPresets = () => splitList(settings.dietPresets);
   const SEASONAL_NOTE = "Menus are planned week to week around what's freshest and in season, so the dishes for each day are chosen closer to the time. Every meal is cooked for the people and dietary needs listed above.";
   const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -34,6 +36,10 @@
     rate: 75,
     markupPct: 20,
     fx: 'shimmer-spin',
+    taxPct: 0,
+    seasonalNote: SEASONAL_NOTE,
+    mealPresets: 'Breakfast, Lunch, Dinner, Snack',
+    dietPresets: 'Gluten-free, Dairy-free, Vegetarian, Vegan, Anti-inflammatory, Postpartum',
     changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     payment: '',
     url: '',
@@ -70,9 +76,9 @@
       extras: [],
       markupPct: settings ? settings.markupPct : 20,
       markupOn: { labor: false, groceries: true, extras: false },
-      taxPct: 0, taxOn: { service: true, groceries: false, extras: false },
+      taxPct: Number(settings.taxPct) || 0, taxOn: { service: true, groceries: false, extras: false },
       headline: 'total', theme: 'dark', showBreakdown: true,
-      menuMode: 'detailed', seasonalNote: SEASONAL_NOTE,
+      menuMode: 'detailed', seasonalNote: settings.seasonalNote || SEASONAL_NOTE,
       shop: [], shopText: '', actuals: [],
       photos: [], notes: '', invoices: [],
     };
@@ -105,7 +111,7 @@
       // Older quotes had a number of meals and free-typed labels: keep the labels, then top up to the number.
       const used = [];
       (out.days || []).forEach((d) => (d.dishes || []).forEach((x) => { const m = (x.meal || '').trim(); if (m && !used.some((u) => u.toLowerCase() === m.toLowerCase())) used.push(m); }));
-      MEAL_PRESETS.forEach((m) => { if (used.length < (Number(saved.mealsPerDay) || 0) && !used.some((u) => u.toLowerCase() === m.toLowerCase())) used.push(m); });
+      mealPresets().forEach((m) => { if (used.length < (Number(saved.mealsPerDay) || 0) && !used.some((u) => u.toLowerCase() === m.toLowerCase())) used.push(m); });
       out.meals = used;
     }
     out.days.forEach((d) => {
@@ -262,8 +268,8 @@
   const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   const mealInList = (m) => q.meals.find((x) => sameText(x, m)) || '';
   function renderMeals() {
-    const custom = q.meals.filter((m) => !MEAL_PRESETS.some((p) => sameText(p, m)));
-    $('#meals').innerHTML = MEAL_PRESETS.concat(custom).map((m) => {
+    const custom = q.meals.filter((m) => !mealPresets().some((p) => sameText(p, m)));
+    $('#meals').innerHTML = mealPresets().concat(custom).map((m) => {
       const on = !!mealInList(m);
       return `<button type="button" class="chip${on ? ' on' : ''}" data-meal="${esc(m)}" aria-pressed="${on}">${esc(m)}</button>`;
     }).join('');
@@ -292,7 +298,7 @@
     name = String(name || '').trim(); if (!name) return;
     if (on && !mealInList(name)) {
       // Keep the usual order: presets first, then her own in the order added.
-      const order = MEAL_PRESETS.concat(q.meals.filter((m) => !MEAL_PRESETS.some((p) => sameText(p, m))), [name]);
+      const order = mealPresets().concat(q.meals.filter((m) => !mealPresets().some((p) => sameText(p, m))), [name]);
       q.meals = order.filter((m, i) => order.findIndex((o) => sameText(o, m)) === i && (mealInList(m) || sameText(m, name)));
       // Dishes that were under this meal before it was unticked go back to it.
       q.days.forEach((d) => d.dishes.forEach((x) => { if (!mealInList(x.meal) && sameText(x.lastMeal, name)) { x.meal = mealInList(name); delete x.lastMeal; } }));
@@ -309,11 +315,10 @@
   }
 
   /* ---------- dietary groups ---------- */
-  const DIET_PRESETS = ['Gluten-free', 'Dairy-free', 'Vegetarian', 'Vegan', 'Anti-inflammatory', 'Postpartum'];
   const namedGroups = () => q.groups.filter((g) => (g.name || '').trim());
   function renderGroups() {
     const taken = q.groups.map((g) => (g.name || '').trim().toLowerCase());
-    const free = DIET_PRESETS.filter((p) => taken.indexOf(p.toLowerCase()) < 0);
+    const free = dietPresets().filter((p) => taken.indexOf(p.toLowerCase()) < 0);
     $('#presets').innerHTML = free.map((p) => `<button type="button" class="chip" data-preset="${esc(p)}">+ ${esc(p)}</button>`).join('');
     $('#dietLib').innerHTML = free.map((p) => `<option value="${esc(p)}">`).join('');
     $('#groups').innerHTML = q.groups.map((g) => `
@@ -1219,88 +1224,128 @@
     }
   });
 
-  $('#btnSettings').onclick = () => {
-    $$('#dlgSettings [data-s]').forEach((el) => fillInput(el, settings[el.dataset.s]));
+  const fillSettings = () => $$('#dlgSettings [data-s]').forEach((el) => { if (document.activeElement !== el) fillInput(el, settings[el.dataset.s]); });
+  $('#btnSettings').onclick = async () => {
+    fillSettings(); imgSay('');
     $('#settingsStatus').textContent = ''; renderImagePreviews(); $('#dlgSettings').showModal();
+    // Show the latest from the sheet, in case it was edited there.
+    if (settings.url && !sharedDirty && await loadShared()) fillSettings();
   };
   $('#dlgSettings').addEventListener('input', (e) => {
     const k = e.target.dataset.s; if (!k) return;
     settings[k] = typeof readInput(e.target) === 'string' ? readInput(e.target).trim() : readInput(e.target);
-    writeJSON(LS_SETTINGS, settings); renderBrand(); refresh();
+    if (SHARED.some(([s]) => s === k)) sharedDirty = true;
+    writeJSON(LS_SETTINGS, settings); renderBrand();
+    if (k === 'mealPresets') renderMeals();
+    if (k === 'dietPresets') renderGroups();
+    refresh();
   });
-  $('#logoFile').onchange = async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => { settings.logo = r.result; if (!writeJSON(LS_SETTINGS, settings)) $('#settingsStatus').textContent = 'That logo file is too large to keep. Try one under 1 MB.'; renderBrand(); refresh(); };
-    r.readAsDataURL(f);
-  };
   /* Default cover and footer images: used straight away from this browser, and uploaded to Drive with "Save & upload". */
-  const IMG_LABEL = { coverImg: 'cover image', footerImg: 'footer image' };
-  const IMG_ID = { coverImg: 'coverId', footerImg: 'footerId' };
+  const IMG_LABEL = { logo: 'logo', coverImg: 'cover image', footerImg: 'footer image' };
+  const IMG_ID = { logo: 'logoId', coverImg: 'coverId', footerImg: 'footerId' };
   function renderImagePreviews() {
     $$('[data-img-preview]').forEach((el) => {
       const k = el.dataset.imgPreview;
-      el.innerHTML = settings[k] ? `<img src="${settings[k]}" alt="Default ${IMG_LABEL[k]}"><small>${settings[IMG_ID[k]] ? 'Saved to Google Drive' : 'Only in this browser until you save &amp; upload'}</small><button type="button" class="mini" data-img-clear="${k}">Remove</button>` : '';
+      el.innerHTML = settings[k] ? `<img src="${settings[k]}" alt="${IMG_LABEL[k]}"><small>${settings[IMG_ID[k]] ? 'Saved to Google Drive' : 'Not saved to the sheet yet'}</small><button type="button" class="mini" data-img-clear="${k}">Remove</button>` : '';
     });
   }
   const imgSay = (t, err) => { const el = $('#imgStatus'); el.className = 'status' + (err ? ' err' : ''); el.textContent = t; };
-  async function saveImages() {
-    writeJSON(LS_SETTINGS, settings);
-    if (!settings.url) return imgSay('Saved in this browser. Connect the Google Sheet to keep them in Google Drive too.');
-    const btn = $('#btnSaveImages'); btn.disabled = true;
-    try {
-      for (const k of Object.keys(IMG_ID)) {
-        if (settings[k] && !settings[IMG_ID[k]]) {
-          imgSay(`Uploading the ${IMG_LABEL[k]}…`);
-          settings[IMG_ID[k]] = (await api('uploadPhoto', { quoteId: 'default', name: `default-${k}.${settings[k].indexOf('image/png') > 0 ? 'png' : 'jpg'}`, dataUrl: settings[k] })).id;
-        }
-      }
-      await api('saveBranding', { coverId: settings.coverImg ? settings.coverId || '' : '', footerId: settings.footerImg ? settings.footerId || '' : '' });
-      writeJSON(LS_SETTINGS, settings);
-      imgSay('Saved to Google Drive. They\'ll load on any device connected to the sheet.');
-    } catch (err) {
-      imgSay(/Unknown action/i.test(err.message) ? 'Saved in this browser. To upload, the sheet needs the latest Code.gs deployed (see README).' : 'Saved in this browser, but the upload failed: ' + err.message, true);
+  /* ---------- settings shared through the sheet's Settings tab ---------- */
+  const SHARED = [
+    ['business', 'Business name', 'On quotes and invoices'],
+    ['tagline', 'Tagline', 'Under the sign-off on the PDF'],
+    ['email', 'Contact email', 'PDF footer and invoices'],
+    ['instagram', 'Instagram', 'PDF footer'],
+    ['rate', 'Default hourly rate ($)', 'Starting rate for new quotes'],
+    ['markupPct', 'Default markup (%)', 'Starting markup for new quotes'],
+    ['taxPct', 'Default sales tax (%)', 'Starting tax rate for new quotes; 0 for none'],
+    ['mealPresets', 'Meal choices', 'Comma-separated; shown under "Meals each day"'],
+    ['dietPresets', 'Dietary categories', 'Comma-separated quick picks under "Dietary needs"'],
+    ['seasonalNote', 'Seasonal menu note', 'Starting note for seasonal-selection quotes'],
+    ['changeNote', 'Note printed on every quote', 'Ends every quote PDF'],
+    ['payment', 'Payment instructions', 'Printed on invoices'],
+    ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
+    ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],
+    ['coverId', 'Default cover image (Drive file id)', 'Set from the app; clear it for no default cover'],
+    ['footerId', 'Footer image (Drive file id)', 'Set from the app; clear it for no footer image'],
+  ];
+  const NUMERIC = { rate: 1, markupPct: 1, taxPct: 1 };
+  const coerce = (k, v) => (NUMERIC[k] ? (Number(v) || 0) : (v == null ? '' : String(v)));
+  let sharedDirty = false;
+  async function pushShared(keys) {
+    const rows = SHARED.filter(([k]) => !keys || keys.indexOf(k) >= 0).map(([k, label, note]) => ({ key: k, label, note, value: coerce(k, settings[k]) }));
+    if (rows.length) await api('saveSettings', { rows });
+  }
+  /* Read the Settings tab; the sheet wins. A brand-new tab is filled in from this browser's settings. */
+  async function loadShared() {
+    if (!settings.url) return false;
+    let r;
+    try { r = await api('getSettings'); } catch (e) { return false; } // older sheet script: keep this browser's settings
+    if (!r || typeof r.values !== 'object' || r.values === null) return false;
+    if (r.created) { await uploadPendingImages().catch(() => {}); writeJSON(LS_SETTINGS, settings); await pushShared().catch(() => {}); renderImagePreviews(); return false; }
+    const localIds = {}; Object.values(IMG_ID).forEach((idk) => (localIds[idk] = settings[idk] || ''));
+    let changed = false;
+    SHARED.forEach(([k]) => { if (k in r.values) { const v = coerce(k, r.values[k]); if (String(v) !== String(settings[k] == null ? '' : settings[k])) { settings[k] = v; changed = true; } } });
+    for (const [imgKey, idk] of Object.entries(IMG_ID)) {
+      const sheetId = settings[idk] || '';
+      if (sheetId && sheetId !== localIds[idk]) {
+        try { busy(`Loading the ${IMG_LABEL[imgKey]}…`); settings[imgKey] = (await api('getPhoto', { id: sheetId })).dataUrl; changed = true; }
+        catch (e) { settings[idk] = localIds[idk]; } finally { done(); }
+      } else if (!sheetId && localIds[idk]) { settings[imgKey] = ''; changed = true; } // removed in the sheet
     }
-    btn.disabled = false; renderImagePreviews();
+    const missing = SHARED.map(([k]) => k).filter((k) => !(k in r.values));
+    if (missing.length) pushShared(missing).catch(() => {});
+    if (changed) { writeJSON(LS_SETTINGS, settings); renderBrand(); renderMeals(); renderGroups(); renderImagePreviews(); renderThumbs(); refresh(); }
+    return changed;
   }
-  /* On a device that doesn't have them yet, fetch the default images saved to Drive. */
-  async function loadImages() {
-    if (!settings.url) return;
-    try {
-      const r = await api('getBranding');
-      let changed = false;
-      for (const k of Object.keys(IMG_ID)) {
-        const id = r[IMG_ID[k]] || '';
-        if (id && id !== settings[IMG_ID[k]]) { settings[k] = (await api('getPhoto', { id })).dataUrl; settings[IMG_ID[k]] = id; changed = true; }
+  async function uploadPendingImages() {
+    for (const k of Object.keys(IMG_ID)) {
+      if (settings[k] && !settings[IMG_ID[k]]) {
+        imgSay(`Uploading the ${IMG_LABEL[k]}…`); busyText(`Uploading the ${IMG_LABEL[k]}…`);
+        settings[IMG_ID[k]] = (await api('uploadPhoto', { quoteId: 'settings', name: `settings-${k}.${settings[k].indexOf('image/png') > 0 ? 'png' : 'jpg'}`, dataUrl: settings[k] })).id;
       }
-      if (changed) { writeJSON(LS_SETTINGS, settings); renderImagePreviews(); renderThumbs(); refresh(); }
-    } catch (e) { /* older sheet script, or offline: keep what this browser has */ }
+    }
   }
-  $('#btnSaveImages').onclick = saveImages;
+  async function saveShared() {
+    writeJSON(LS_SETTINGS, settings);
+    if (!settings.url) { imgSay('Saved in this browser. Connect the Google Sheet to share these settings.'); return; }
+    const btn = $('#btnSaveImages'); btn.disabled = true; busy('Saving settings to the sheet…');
+    try {
+      await uploadPendingImages();
+      await pushShared();
+      sharedDirty = false; writeJSON(LS_SETTINGS, settings);
+      imgSay('Saved to the sheet\'s Settings tab.');
+    } catch (err) {
+      imgSay(/Unknown action/i.test(err.message) ? 'Saved in this browser. To share settings, the sheet needs the latest Code.gs deployed (see README).' : 'Saved in this browser, but saving to the sheet failed: ' + err.message, true);
+    }
+    done(); btn.disabled = false; renderImagePreviews();
+  }
+  $('#btnSaveImages').onclick = saveShared;
+  $('#dlgSettings').addEventListener('close', () => { if (sharedDirty) saveShared(); });
   $$('[data-img-setting]').forEach((input) => (input.onchange = async (e) => {
     const k = input.dataset.imgSetting; const f = e.target.files[0]; if (!f) return;
     try {
       // PNG keeps a transparent background (stickers, drawings); photos come out as JPG.
-      const url = await shrink(f, k === 'coverImg' ? 1400 : 700, /png|webp|gif/.test(f.type) ? 'auto' : false);
+      const url = await shrink(f, k === 'coverImg' ? 1400 : k === 'logo' ? 600 : 700, /png|webp|gif/.test(f.type) ? 'auto' : false);
       const prev = [settings[k], settings[IMG_ID[k]]]; settings[k] = url; settings[IMG_ID[k]] = '';
       if (!writeJSON(LS_SETTINGS, settings)) { [settings[k], settings[IMG_ID[k]]] = prev; imgSay(`That ${IMG_LABEL[k]} is too large to keep. Try a smaller one.`, true); }
       else imgSay('');
     } catch (err) { imgSay("Couldn't read that image. iPhone HEIC photos need converting to JPG first.", true); }
-    e.target.value = ''; renderImagePreviews(); renderThumbs(); refresh();
+    sharedDirty = true; e.target.value = ''; renderImagePreviews(); renderBrand(); renderThumbs(); refresh();
   }));
   $('#dlgSettings').addEventListener('click', (e) => {
     const b = e.target.closest('[data-img-clear]'); if (!b) return;
-    settings[b.dataset.imgClear] = ''; settings[IMG_ID[b.dataset.imgClear]] = ''; writeJSON(LS_SETTINGS, settings); renderImagePreviews(); renderThumbs(); refresh();
-    imgSay('Removed. Click "Save & upload" to remove it on other devices too.');
+    settings[b.dataset.imgClear] = ''; settings[IMG_ID[b.dataset.imgClear]] = ''; writeJSON(LS_SETTINGS, settings); renderImagePreviews(); renderBrand(); renderThumbs(); refresh();
+    sharedDirty = true; imgSay('Removed. It will be removed everywhere when you click Done.');
   });
 
   $('#btnTest').onclick = async () => {
     const st = $('#settingsStatus'); st.className = 'status'; st.textContent = 'Checking…';
-    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}".`; loadLibrary(); loadImages(); }
+    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}".`; loadLibrary(); if (await loadShared()) fillSettings(); }
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
-  renderBrand(); fillForm(); loadLibrary(); loadImages(); syncStatus();
+  renderBrand(); fillForm(); loadLibrary(); loadShared(); syncStatus();
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncStatus(); });
   if (settings.url) loadPhotos();

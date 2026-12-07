@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206i">
+<link rel="stylesheet" href="styles.css?v=20261206k">
 </head>
 <body>
 
@@ -207,6 +207,7 @@
 <dialog id="dlgSettings">
   <form method="dialog" class="dlg">
     <h2>settings</h2>
+    <p class="hint" id="sharedHint">These are shared through the Google Sheet's Settings tab: changes here update the sheet, and changes made in the sheet show up here when the app opens. Only the connection details at the bottom stay in this browser.</p>
     <div class="row two">
       <label>Business name <input type="text" data-s="business"></label>
       <label>Tagline <input type="text" data-s="tagline"></label>
@@ -215,10 +216,11 @@
       <label>Contact email <input type="email" data-s="email"></label>
       <label>Instagram <input type="text" data-s="instagram"></label>
     </div>
-    <label>Replace the logo (optional; a cream or white PNG works best on olive)
-      <input type="file" id="logoFile" accept="image/*">
+    <h3>Images</h3>
+    <label>Logo (optional; a cream or white PNG works best on olive. Leave empty for P-Chan)
+      <input type="file" data-img-setting="logo" accept="image/*">
     </label>
-    <h3>Default images</h3>
+    <div class="footer-preview" data-img-preview="logo"></div>
     <label>Cover image (used on any quote that has no photos of its own)
       <input type="file" data-img-setting="coverImg" accept="image/*">
     </label>
@@ -228,14 +230,20 @@
     </label>
     <div class="footer-preview" data-img-preview="footerImg"></div>
     <div class="img-save">
-      <button type="button" class="pill" id="btnSaveImages">Save &amp; upload images</button>
+      <button type="button" class="pill" id="btnSaveImages">Save to the sheet now</button>
       <span class="status" id="imgStatus"></span>
     </div>
-    <p class="hint">Images show on quotes as soon as you choose them. "Save &amp; upload" also stores them in Google Drive, so they load on any device connected to the sheet.</p>
-    <div class="row two">
-      <label>Default hourly rate <span class="unit"><b>$</b><input type="number" min="0" data-s="rate"></span></label>
-      <label>Default markup <span class="unit"><input type="number" min="0" data-s="markupPct"><i>%</i></span></label>
+    <p class="hint">Images show on quotes as soon as you choose them. Settings and images are saved to the sheet (images to Google Drive) when you click Done, or with the button above.</p>
+    <h3>New quote defaults</h3>
+    <div class="row three">
+      <label>Hourly rate <span class="unit"><b>$</b><input type="number" min="0" data-s="rate"></span></label>
+      <label>Markup <span class="unit"><input type="number" min="0" data-s="markupPct"><i>%</i></span></label>
+      <label>Sales tax <span class="unit"><input type="number" min="0" step="0.01" data-s="taxPct"><i>%</i></span></label>
     </div>
+    <label>Meal choices (comma-separated) <input type="text" data-s="mealPresets"></label>
+    <label>Dietary categories (comma-separated) <input type="text" data-s="dietPresets"></label>
+    <label>Seasonal menu note <textarea rows="2" data-s="seasonalNote"></textarea></label>
+    <h3>Look &amp; wording</h3>
     <label>Top bar animation
       <select data-s="fx">
         <option value="shimmer-spin">Shimmer: the name shimmers, P-Chan spins when hovered</option>
@@ -247,7 +255,7 @@
     </label>
     <label>Note printed on every quote <textarea rows="3" data-s="changeNote"></textarea></label>
     <label>Payment instructions (printed on invoices) <textarea rows="2" data-s="payment"></textarea></label>
-    <h3>Google Sheet connection</h3>
+    <h3>Google Sheet connection (this browser only)</h3>
     <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
     <label>Access key <input type="password" data-s="key"></label>
     <p class="hint">Both come from the one-time Apps Script setup (see README). They are kept in this browser only.</p>
@@ -297,7 +305,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261206i"></script>
-<script src="app.js?v=20261206i"></script>
+<script src="calc.js?v=20261206k"></script>
+<script src="app.js?v=20261206k"></script>
 </body>
 </html>

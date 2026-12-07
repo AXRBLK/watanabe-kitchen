@@ -12,6 +12,7 @@
 const QUOTES_TAB = 'Quotes';
 const INVOICES_TAB = 'Invoices';
 const PHOTO_FOLDER_NAME = 'Watanabe Kitchen quote photos';
+const SETTINGS_TAB = 'Settings';
 const OLIVE = '#2f301f';
 const CREAM = '#ece8df';
 
@@ -171,7 +172,41 @@ const ACTIONS = {
     return { id: file.getId() };
   },
 
-  /** Default cover and footer images for every quote: Drive file ids kept with the script. */
+  /**
+   * Shared app settings live in the Settings tab: Key | Setting | Value | Notes. Edit the Value column
+   * in the sheet and every device picks it up the next time the app opens. "created" tells the app the
+   * tab is new or empty, so it can fill it in from its current settings.
+   */
+  getSettings: function () {
+    const t = settingsTab_(SpreadsheetApp.getActiveSpreadsheet());
+    const values = {};
+    const last = t.sh.getLastRow();
+    if (last >= 2) t.sh.getRange(2, 1, last - 1, 3).getValues().forEach(function (r) {
+      const k = String(r[0]).trim();
+      if (k) values[k] = r[2] instanceof Date ? r[2].toISOString() : r[2];
+    });
+    return { values: values, created: t.created || !Object.keys(values).length };
+  },
+  /** Writes values by key. New keys are added with their label and notes; existing rows only get a new value. */
+  saveSettings: function (req) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const sh = settingsTab_(SpreadsheetApp.getActiveSpreadsheet()).sh;
+      (req.rows || []).forEach(function (r) {
+        const key = String(r.key || '').trim(); if (!key) return;
+        const value = typeof r.value === 'number' ? r.value : txt_(r.value);
+        const row = findRow_(sh, 1, key);
+        if (row) sh.getRange(row, 3).setValue(value);
+        else sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setValues([[key, txt_(r.label || key), value, txt_(r.note || '')]]);
+      });
+      return {};
+    } finally {
+      lock.releaseLock();
+    }
+  },
+
+  /** Default cover and footer images for every quote: Drive file ids kept with the script (older app versions). */
   getBranding: function () {
     const p = PropertiesService.getScriptProperties();
     return { coverId: p.getProperty('COVER_ID') || '', footerId: p.getProperty('FOOTER_ID') || '' };
@@ -318,6 +353,20 @@ function invoicesByQuote_(ss) {
 }
 function invoicesFor_(ss, quoteId) {
   return invoicesByQuote_(ss)[String(quoteId)] || [];
+}
+
+function settingsTab_(ss) {
+  let sh = ss.getSheetByName(SETTINGS_TAB);
+  let created = false;
+  if (!sh) {
+    sh = ss.insertSheet(SETTINGS_TAB, 0);
+    created = true;
+    sh.getRange(1, 1, 1, 4).setValues([['Key', 'Setting', 'Value', 'Notes']]).setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(1, 110); sh.setColumnWidth(2, 240); sh.setColumnWidth(3, 440); sh.setColumnWidth(4, 360);
+    sh.getRange(2, 3, sh.getMaxRows() - 1, 1).setWrap(true);
+  }
+  return { sh: sh, created: created };
 }
 
 function findRow_(sh, col, value) {

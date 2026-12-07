@@ -50,15 +50,31 @@ creates invoices there.
   buttons in place. "By store" regroups the same items for the shop. Items on a
   menu day count once for every time that day is served.
 
+## Shared settings (Settings tab)
+
+Business details, defaults and images are kept in the sheet's **Settings** tab
+(Key | Setting | Value | Notes), so they can be managed in one place:
+
+- Edit the **Value** column in the sheet; every device picks it up the next
+  time the app opens (or when Settings is opened).
+- Changes made in the app's Settings write back to the tab when Done is
+  clicked. Labels and notes you write in the tab are left alone.
+- Settings: business name, tagline, email, Instagram, default hourly rate,
+  markup and sales tax, meal choices and dietary categories (comma-separated),
+  seasonal menu note, the note on every quote, payment instructions, top bar
+  animation, and the logo, default cover and footer images (as Drive file ids;
+  clear one to remove that image everywhere).
+- The first time the app connects to a sheet without a Settings tab, it creates
+  one and fills it in from that browser's settings.
+- Only the web app URL and access key stay in each browser.
+
 ## Images
 
 - Quote photos are kept in the browser until the quote is saved to the sheet,
   then uploaded to the "Watanabe Kitchen quote photos" folder in the Google
   Drive of the account that deployed the Apps Script.
-- Default cover and footer images are set in Settings and used straight away.
-  "Save & upload images" also stores them in the same Drive folder, so any
-  device connected to the sheet loads them. A quote with no photos uses the
-  default cover.
+- The logo and default cover and footer images are set in Settings, saved to the
+  same Drive folder, and listed in the Settings tab by file id.
 
 ## Clients
 
