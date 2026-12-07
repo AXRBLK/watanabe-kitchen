@@ -91,7 +91,7 @@
       markupPct: settings ? settings.markupPct : 20,
       markupOn: { labor: false, groceries: true, extras: false },
       taxPct: Number(settings.taxPct) || 0, taxOn: { service: true, groceries: false, extras: false },
-      headline: 'total', theme: 'dark', showBreakdown: true, showPerMeal: true, containers: '', containerFee: Number(settings.containerFee) || 2, depositPct: Number(settings.depositPct ?? 50),
+      headline: 'total', theme: 'dark', showBreakdown: true, showPerMeal: true, containers: 'client', containerFee: Number(settings.containerFee) || 2, depositPct: Number(settings.depositPct ?? 50),
       menuMode: 'detailed', seasonalNote: settings.seasonalNote || SEASONAL_NOTE,
       shop: [], shopText: '', actuals: [],
       photos: [], notes: '', invoices: [],
