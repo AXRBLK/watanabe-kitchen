@@ -979,7 +979,7 @@
         ${line(headLabel, money(headAmt) + (c.tax > 0 && kk !== 'total' ? ' <small>before tax</small>' : ''), 'tot')}
         ${kk !== 'total' ? sub('Whole job', money(c.total)) : ''}
         ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? sub('Per meal' + (c.tax > 0 ? ', before tax' : ''), money(c.views.meal)) : ''}
-        ${depositOf(c) ? line(`Deposit to book (${depositOf(c).pct}%)`, money(depositOf(c).amount), 'dep') : ''}
+        ${depositOf(c) ? line(`Deposit (${depositOf(c).pct}%)`, money(depositOf(c).amount), 'dep') : ''}
       </div>
       ${(() => { const n = [q.notes, settings.changeNote].filter(Boolean).join('\n\n'); return n ? `<div class="r-notes">${notesHtml(n)}</div>` : ''; })()}
       <div class="r-foot">
@@ -1040,7 +1040,7 @@
         ${breakdown}
         ${c.tax > 0 ? `<div><span>Subtotal</span><span>${money(c.subtotal)}</span></div><div><span>Sales tax ${c.taxPct}%</span><span>${money(c.tax)}</span></div>` : ''}
         <div class="tot"><span>Total</span><span>${money(c.total)}</span></div>
-        ${dep ? `<div class="dep"><span>Deposit to book (${dep.pct}%)</span><span>${money(dep.amount)}</span></div>${dep.pct < 100 ? `<div class="bal"><span>Balance before service</span><span>${money(c.total - dep.amount)}</span></div>` : ''}` : ''}
+        ${dep ? `<div class="dep"><span>Deposit (${dep.pct}%)</span><span>${money(dep.amount)}</span></div>${dep.pct < 100 ? `<div class="bal"><span>Balance before service</span><span>${money(c.total - dep.amount)}</span></div>` : ''}` : ''}
       </div>` : '';
     const tagsOf = (x) => namedGroups().filter((g) => x.safe.indexOf(g.id) >= 0).map((g) => g.name.trim());
     // "Cooking for 5" with each dietary group on its own line underneath: "+ 1 vegetarian".
@@ -2172,7 +2172,7 @@
     ['seasonalNote', 'Simple menu note', 'Starting note for Simple menu quotes'],
     ['changeNote', 'Note printed on every quote', 'Ends every quote PDF; lines starting with • become a list'],
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
-    ['depositPct', 'Deposit to book (%)', 'Starting deposit for new quotes; 0 for none'],
+    ['depositPct', 'Deposit (%)', 'Starting deposit for new quotes; 0 for none'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],

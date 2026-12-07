@@ -873,7 +873,8 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .d-lines .bal { color: var(--soft); font-style: italic; }
 .r-lines .dep { font-size: 12pt; } .r-lines .dep b { font-weight: 600; }
 /* The note printed on every quote, small, before the sign-off */
-.r-notes { font-size: 9.5pt; line-height: 1.35; color: var(--ink); margin-bottom: 0.16in; }
-.r-notes .d-notes { font-style: italic; margin: 0 0 0.06in; white-space: normal; }
+.r-notes { font-family: var(--sans); font-size: 7pt; line-height: 1.5; letter-spacing: 0.02em; color: var(--dim); margin-bottom: 0.16in; } /* same size as the QUOTE · date line */
+.r-notes .d-notes { font-style: normal; margin: 0 0 0.06in; white-space: normal; }
+.r-notes .d-list { font-style: normal; }
 .r-notes .d-list { padding-left: 0.16in; margin: 0 0 0.08in; }
 .r-notes .d-list li { margin: 0.02in 0; }
