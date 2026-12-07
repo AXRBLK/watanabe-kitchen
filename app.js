@@ -573,8 +573,8 @@
     const bad = c.dayTotals.map((d, i) => ({ name: dayName(d, i), issues: d.coverage.issues })).filter((d) => d.issues.length);
     if (c.diet.over) bad.unshift({ name: 'Dietary groups', issues: [`add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}`] });
     return `<h3>Coverage</h3>` + (bad.length
-      ? `<div class="cover warn"><ul>${bad.map((d) => d.issues.map((s) => `<li>${esc(d.name)}: ${esc(s)}</li>`).join('')).join('')}</ul></div>`
-      : `<div class="cover">Every day has all ${plural(c.mealsPerDay, 'meal')} and a portion for everyone.</div>`);
+      ? `<div class="cover warn"><ul class="warn-list">${bad.map((d) => d.issues.map((s) => `<li>${esc(d.name)}: ${esc(s)}</li>`).join('')).join('')}</ul></div>`
+      : `<div class="cover"><p class="ok-line">Every day has all ${plural(c.mealsPerDay, 'meal')} and a portion for everyone.</p></div>`);
   }
 
   /* Which price the PDF leads with. A job counted in days has no per-week price. */
@@ -645,8 +645,8 @@
       // Portions on the menu against people to feed, meal by meal, then anything that falls short.
       const tally = cv.meals.map((m) => `<span class="${m.ok ? 'ok' : 'short'}">${esc(m.label)}: ${plural(m.portions, 'portion')} for ${c.people}</span>`).join('');
       cover.innerHTML = cv.empty ? '' : `<div class="tally">${tally}</div>` + (cv.ok
-        ? `Covered: every meal has a portion for everyone.`
-        : `<ul>${cv.issues.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`);
+        ? `<p class="ok-line">Covered: every meal has a portion for everyone.</p>`
+        : `<ul class="warn-list">${cv.issues.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`);
       const pIn = $('[data-sf="portions"]', node); if (pIn) pIn.placeholder = c.people || '';
       $$('[data-sf-safe]', node).forEach((el) => { const g = c.diet.groups.find((x) => x.id === el.dataset.sfSafe); el.placeholder = g ? g.count : 0; });
       $$('.dish[data-dish]', node).forEach((row) => {
