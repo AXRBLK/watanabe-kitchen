@@ -271,3 +271,6 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   cells can be edited there, and the app picks the edits up next time the quote
   is opened. Everything else (menu, prices) comes from the "Data (do not edit)"
   column, which the app rewrites on every save, so change those in the app.
+- Standard portion sizes are set in Settings (comma-separated, shared through
+  the sheet). Every Portion size field offers them as she types: "8" or "bowl"
+  narrows the list, and she can still type any size of her own.

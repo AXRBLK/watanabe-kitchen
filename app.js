@@ -22,6 +22,12 @@
   const splitList = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boolean);
   const mealPresets = () => { const l = splitList(settings.mealPresets); return l.length ? l : ['Breakfast', 'Lunch', 'Dinner', 'Snack']; };
   const dietPresets = () => splitList(settings.dietPresets);
+  /* Standard portion sizes from Settings, offered on every Portion size field: typing "8" or "bowl" narrows the list, and anything else can still be typed. */
+  function fillPortionList() {
+    let dl = $('#portionList');
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'portionList'; document.body.appendChild(dl); }
+    dl.innerHTML = splitList(settings.portionSizes).map((x) => `<option value="${esc(x)}"></option>`).join('');
+  }
   const SEASONAL_NOTE = "Menus are planned week to week around what's freshest and in season, so the dishes for each day are chosen closer to the time. Every meal is cooked for the people and dietary needs listed above.";
   const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -43,6 +49,7 @@
     seasonalNote: SEASONAL_NOTE,
     mealPresets: 'Breakfast, Lunch, Dinner, Snack',
     dietPresets: 'Gluten-free, Dairy-free, Vegetarian, Vegan, Anti-inflammatory, Postpartum',
+    portionSizes: '4 oz, 6 oz, 8 oz, 12 oz, 16 oz, 1 cup, 2 cups, 1 bowl, 1 plate, 1 piece, 2 pieces, 1 slice, 1 pint, 1 quart',
     changeNote: 'This quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     payment: '',
     url: '',
@@ -377,7 +384,7 @@
         </select>
         <input type="text" data-f="name" list="dishLib" value="${esc(x.name)}" placeholder="Dish" aria-label="Dish name">
         <textarea rows="1" data-f="desc" class="grow" placeholder="Menu description" title="What the client reads on the menu" aria-label="Menu description">${esc(x.desc)}</textarea>
-        <input type="text" data-f="size" value="${esc(x.size)}" placeholder="6 oz, 1 bowl" aria-label="Portion size">
+        <input type="text" data-f="size" list="portionList" autocomplete="off" value="${esc(x.size)}" placeholder="6 oz, 1 bowl" aria-label="Portion size">
         <input type="number" min="0" step="1" data-f="portions" value="${x.portions || ''}" aria-label="Number of portions">
         <span class="unit"><b>$</b><input type="number" min="0" step="0.01" data-f="groceries" value="${x.groceries || ''}" aria-label="Grocery cost for this dish"></span>
         <button type="button" class="x" data-del-dish title="Remove dish" aria-label="Remove dish">&times;</button>
@@ -1592,6 +1599,7 @@
     writeJSON(LS_SETTINGS, settings); renderBrand();
     if (k === 'mealPresets') renderMeals();
     if (k === 'dietPresets') renderGroups();
+    if (k === 'portionSizes') fillPortionList();
     refresh();
   });
   /* Default cover and footer images: used straight away from this browser, and uploaded to Drive with "Save & upload". */
@@ -1615,6 +1623,7 @@
     ['taxPct', 'Default sales tax (%)', 'Starting tax rate for new quotes; 0 for none'],
     ['mealPresets', 'Meal choices', 'Comma-separated; shown under "Meals each day"'],
     ['dietPresets', 'Dietary categories', 'Comma-separated quick picks under "Dietary needs"'],
+    ['portionSizes', 'Portion sizes', 'Comma-separated; offered on every dish\'s Portion size'],
     ['seasonalNote', 'Seasonal menu note', 'Starting note for seasonal-selection quotes'],
     ['changeNote', 'Note printed on every quote', 'Ends every quote PDF'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
@@ -1649,7 +1658,7 @@
     }
     const missing = SHARED.map(([k]) => k).filter((k) => !(k in r.values));
     if (missing.length) pushShared(missing).catch(() => {});
-    if (changed) { writeJSON(LS_SETTINGS, settings); renderBrand(); renderMeals(); renderGroups(); renderImagePreviews(); renderThumbs(); refresh(); }
+    if (changed) { writeJSON(LS_SETTINGS, settings); renderBrand(); renderMeals(); renderGroups(); fillPortionList(); renderImagePreviews(); renderThumbs(); refresh(); }
     return changed;
   }
   async function uploadPendingImages() {
@@ -1699,7 +1708,7 @@
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
-  renderBrand(); fillForm();
+  renderBrand(); fillPortionList(); fillForm();
   // First run with this feature: trust a quote that already has a number; a never-saved draft with content counts as unsaved.
   if (savedSig === null) { if (q.number || !hadDraft) markSaved(); else savedSig = ''; }
   renderSaveFab(); loadLibrary(); loadShared(); syncStatus();
