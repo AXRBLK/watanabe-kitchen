@@ -960,7 +960,7 @@
     const containers = q.containers === 'chef' ? 'Glass containers provided' : q.containers === 'client' ? 'Please have your own glass containers ready' : '';
     const diet = c.diet.groups.map((g) => `${g.count} ${g.name.toLowerCase()}`).join(', ');
     $('#receipt').innerHTML = `<div class="r-paper">
-      <div class="r-brand"><img src="${esc(logoSrc())}" alt="${esc(settings.business || '')}" class="${settings.logo ? 'custom' : 'mono'}"></div>
+      <div class="r-brand"><img src="${esc(settings.logo || 'receipt-logo.png')}" alt="${esc(settings.business || '')}" class="${settings.logo ? 'custom' : 'badge'}"></div>
       <div class="r-who">
         ${cl.name ? `<p class="r-name">${esc(cl.name)}</p>` : ''}
         ${cl.email || cl.phone ? `<p>${esc([cl.email, cl.phone].filter(Boolean).join(' · '))}</p>` : ''}
@@ -997,11 +997,11 @@
     } catch (e) { /* print anyway */ }
     const el = $('#receipt');
     document.documentElement.classList.add('print-receipt'); document.body.classList.add('print-receipt');
-    // A receipt-sized page: 4.25 in wide, as tall as the receipt.
+    // A receipt-sized page: 3.4 in wide, as tall as the receipt.
     el.style.cssText = 'display:block;position:absolute;left:-9999px;top:0'; // measure it off screen
     const h = Math.ceil((el.querySelector('.r-paper').getBoundingClientRect().height / 96) * 100 + 10) / 100;
     el.style.cssText = '';
-    const st = document.createElement('style'); st.id = 'receiptPage'; st.textContent = `@page { size: 4.25in ${Math.max(4, h)}in; margin: 0; }`; document.head.appendChild(st);
+    const st = document.createElement('style'); st.id = 'receiptPage'; st.textContent = `@page { size: 3.4in ${Math.max(4, h)}in; margin: 0; }`; document.head.appendChild(st);
     const old = document.title;
     document.title = ['Quote', q.client.name || q.title, q.number].filter(Boolean).join(' - ');
     const restore = () => { document.documentElement.classList.remove('print-receipt'); document.body.classList.remove('print-receipt'); st.remove(); document.title = old; window.removeEventListener('afterprint', restore); };

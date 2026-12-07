@@ -843,9 +843,9 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 /* ---------- quick quote (receipt): the quote panel's look, on a receipt-sized cream page ---------- */
 #receipt { display: none; }
 .receipt { background: #ece8df; color: #2f301f; }
-.r-paper { --ink: #2f301f; --dim: rgba(47, 48, 31, 0.62); --rule: rgba(47, 48, 31, 0.3); width: 4.25in; box-sizing: border-box; padding: 0.35in 0.34in 0.38in; font-family: var(--serif); font-size: 12pt; line-height: 1.3; background: #ece8df; color: var(--ink); }
-.r-brand { display: flex; justify-content: center; margin-bottom: 0.16in; }
-.r-brand img { height: 0.62in; width: auto; }
+.r-paper { --ink: #2f301f; --dim: rgba(47, 48, 31, 0.62); --rule: rgba(47, 48, 31, 0.3); width: 3.4in; box-sizing: border-box; padding: 0.3in 0.26in 0.34in; font-family: var(--serif); font-size: 12pt; line-height: 1.3; background: #ece8df; color: var(--ink); }
+.r-brand { display: flex; justify-content: center; margin-bottom: 0.32in; }
+.r-brand img { height: 1.1in; width: auto; }
 .r-brand img.mono { filter: brightness(0) invert(0.17); }
 .r-brand img.custom { background: #2f301f; padding: 5px 10px; border-radius: 9px; height: 0.5in; }
 .r-who { margin-bottom: 0.16in; font-style: italic; font-size: 10.5pt; color: var(--dim); }
@@ -861,6 +861,6 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 /* Sign-off: the same type as the full PDF's footer, sized for the receipt. */
 .r-foot { border-top: 1px solid var(--rule); padding-top: 0.14in; }
 .r-foot p { margin: 0; }
-.r-foot .jp { font-family: var(--jp); font-size: 21pt; line-height: 1.2; margin-bottom: 0.05in; }
+.r-foot .jp { font-family: var(--jp); font-size: 22pt; line-height: 1.2; margin-bottom: 0.05in; font-style: italic; -webkit-text-stroke: 0.9px currentColor; paint-order: stroke fill; } /* the full PDF's slanted, chunky look */
 .r-foot .tag { font-family: var(--serif); font-style: italic; font-size: 11.5pt; }
 .r-foot .sm { font-family: var(--sans); font-size: 6.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin-top: 0.06in; }
