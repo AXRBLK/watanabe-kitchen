@@ -910,3 +910,12 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .d-sec .n-label { font-family: var(--sans); font-style: normal; font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; margin: 0.16in 0 0.05in; }
 .r-notes .n-label { font-weight: 600; color: var(--ink); text-transform: uppercase; letter-spacing: 0.12em; margin: 0.1in 0 0.03in; }
 .r-who .r-intro { color: var(--ink); font-size: 11pt; line-height: 1.35; margin-top: 0.12in; white-space: pre-line; }
+
+/* Job type beside "What this job includes" */
+.job-row { display: grid; grid-template-columns: minmax(170px, 0.35fr) 1fr; gap: 18px 24px; align-items: start; margin-top: 16px; }
+.job-row .job-type { flex-direction: column; align-items: flex-start; margin: 0; }
+.job-row .job-type label { flex-direction: column; align-items: flex-start; gap: 6px; }
+.job-row .job-type select { margin-top: 0; }
+.job-row .job-type .hint { font-size: 13px; }
+.job-row .includes { margin: 0; }
+@media (max-width: 700px) { .job-row { grid-template-columns: 1fr; } }
