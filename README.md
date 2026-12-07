@@ -302,7 +302,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   grouped by service start date (quote date if there's no start). It shows Quoted /
   Unpaid / Paid, take-home (labor + markup; with actuals it also counts grocery
   savings or overruns), hours and pay per hour, money by month, where the money goes,
-  per-hour by job against her rate, groceries estimate vs spent, and a jobs table.
+  per-hour by job against her rate, an Upcoming calendar (next 30 / 60 / 90 days: each job on the days it's served, coloured Paid / Invoiced, unpaid / Quoted; click one to open it), groceries estimate vs spent, and a jobs table.
   Closed quotes are left out of the money and listed underneath.
 - Invoices in the quote panel: each invoice shows Paid or Unpaid. "Mark paid" asks for
   the amount received (defaults to the invoice total) and the date; it updates the

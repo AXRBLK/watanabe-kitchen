@@ -157,7 +157,9 @@ const ACTIONS = {
         spent: spentOf_(r),
         closed: r[qc_('Closed')] ? dateStr_(r[qc_('Closed')]) : '', closeReason: String(r[qc_('Close reason')] || ''),
         // For Reports
-        start: ((dataOf_(r) || {}).start) || '', hours: Number(r[qc_('Hours')]) || 0, labor: Number(r[qc_('Labor')]) || 0,
+        // For the Reports calendar: when the job runs.
+        start: ((dataOf_(r) || {}).start) || '', end: ((dataOf_(r) || {}).end) || '',
+        sched: (function (d) { const s = (d && d.schedule) || {}; return { mode: s.mode || 'days', weekdays: s.weekdays || [] }; })(dataOf_(r)), hours: Number(r[qc_('Hours')]) || 0, labor: Number(r[qc_('Labor')]) || 0,
         markup: Number(r[qc_('Markup $')]) || 0, service: Number(r[qc_('Service fee')]) || 0, groceries: Number(r[qc_('Groceries (estimate)')]) || 0,
         extrasSpent: extrasSpentOf_(r).spent, extrasSpentEst: extrasSpentOf_(r).est,
         extras: Number(r[qc_('Materials & misc.')]) || 0, tax: Number(r[qc_('Tax')]) || 0, people: Number(r[qc_('People')]) || 0, meals: Number(r[qc_('Total meals')]) || 0,

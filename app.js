@@ -1981,7 +1981,7 @@
       const paid = sum(js, (j) => j.f.paid), unpaid = sum(js, (j) => Math.max(0, j.f.invoiced - j.f.paid)), quoted = sum(js.filter((j) => !(j.invoices || []).length), (j) => j.total);
       return { k, segs: [['Paid', paid, 's1'], ['Unpaid', unpaid, 's2'], ['Quoted', quoted, 's3']], n: js.length };
     });
-    const monthChart = stackedColumns(byMonth, 'Money by month');
+    void byMonth; // (money by month is now the Upcoming calendar)
 
     // 2. Where each dollar goes (estimates).
     const mix = [['Your labor', sum(jobs, (j) => j.labor), 's1'], ['Markup', sum(jobs, (j) => j.markup), 's2'], ['Groceries (estimate)', sum(jobs, (j) => j.groceries), 's3'], ['Materials & misc.', sum(jobs, (j) => j.extras), 's4']];
@@ -1999,13 +1999,58 @@
 
     $('#repBody').innerHTML = `${tileHtml}
       <div class="rep-grid">
-        <div class="rep-card wide"><h3>Money by month</h3>${monthChart}</div>
+        <div class="rep-card wide"><div class="cal-head"><h3>Upcoming</h3><div class="seg sm" role="group" aria-label="How far ahead" id="calRange">${[30, 60, 90].map((n) => `<button type="button" data-cal="${n}" class="${calDays === n ? 'on' : ''}">${n} days</button>`).join('')}</div></div>${calendarHtml(savedQuotes || [])}</div>
         <div class="rep-card"><h3>Where the money goes <span class="sub">estimates</span></h3>${mixChart}</div>
         <div class="rep-card"><h3>Per hour, by job</h3>${rateChart}</div>
         <div class="rep-card wide"><h3>Groceries: estimate vs spent</h3>${grocChart}</div>
         <div class="rep-card wide"><h3>Jobs</h3>${table}${closed.length ? `<p class="hint">${plural(closed.length, 'closed quote')} left out (${money(sum(closed, (s) => s.total))}): ${closed.map((s) => esc(s.number + (s.closeReason ? ' – ' + s.closeReason : ''))).join(', ')}.</p>` : ''}</div>
       </div>`;
   }
+  /* ---------- Upcoming calendar: the next 30, 60 or 90 days, each job on the days it's served, coloured by status ---------- */
+  let calDays = 30;
+  const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dateOf = (iso) => { const [y, m, d] = String(iso).split('-').map(Number); return new Date(y, m - 1, d); };
+  // The days a saved job is served: weekly jobs on their weekdays between start and end, otherwise every day from start to end.
+  function serviceDates(s) {
+    const start = s.start || ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return [];
+    const end = /^\d{4}-\d{2}-\d{2}$/.test(s.end || '') && s.end >= start ? s.end : start;
+    const wds = s.sched && s.sched.mode === 'weeks' ? (s.sched.weekdays || []) : null; // 0 = Monday
+    const out = []; const d = dateOf(start); const last = dateOf(end);
+    for (let i = 0; d <= last && i < 400; i++, d.setDate(d.getDate() + 1)) { if (!wds || !wds.length || wds.indexOf((d.getDay() + 6) % 7) >= 0) out.push(isoOf(d)); }
+    return out;
+  }
+  function jobStatus(s) {
+    const invs = s.invoices || [];
+    if (quotePaid(s)) return { cls: 's1', label: 'Paid' };
+    if (invs.length) return { cls: 's2', label: invs.some(isPartly) ? 'Partly paid' : 'Invoiced, unpaid' };
+    return { cls: 's3', label: 'Quoted' };
+  }
+  function calendarHtml(list) {
+    const from = new Date(); from.setHours(0, 0, 0, 0); const to = new Date(from); to.setDate(to.getDate() + calDays - 1);
+    const fromIso = isoOf(from), toIso = isoOf(to);
+    const byDay = {};
+    list.filter((s) => !s.closed).forEach((s) => serviceDates(s).forEach((iso) => { if (iso >= fromIso && iso <= toIso) (byDay[iso] = byDay[iso] || []).push(s); }));
+    const n = Object.values(byDay).reduce((t, x) => t + x.length, 0);
+    const jobs = new Set(Object.values(byDay).flat().map((s) => s.id)).size;
+    // Whole weeks (Sunday first) from this week to the week of the last day.
+    const first = new Date(from); first.setDate(first.getDate() - first.getDay());
+    const cells = []; const d = new Date(first);
+    while (d <= to || d.getDay() !== 0) {
+      const iso = isoOf(d); const inRange = iso >= fromIso && iso <= toIso; const evs = inRange ? byDay[iso] || [] : [];
+      const monthTag = d.getDate() === 1 || iso === fromIso ? `<span class="cal-mon">${d.toLocaleDateString('en-US', { month: 'short' })}</span>` : '';
+      cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === fromIso ? ' today' : ''}"><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map((s) => { const st = jobStatus(s);
+        return `<button type="button" class="cal-ev ${st.cls}" data-open="${esc(s.id)}" data-tt="${esc(`<b>${s.client || 'No client'}</b>${s.title ? '<br>' + s.title : ''}<br>${s.number} · ${money(s.total)}<br><i class="sw ${st.cls}"></i>${st.label}<br><small>Click to open</small>`)}">${esc(s.client || s.title || s.number)}</button>`; }).join('')}</div>`);
+      d.setDate(d.getDate() + 1);
+      if (cells.length > 7 * 16) break;
+    }
+    return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3']])}
+      <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')} in the next ${calDays} days.` : `Nothing booked in the next ${calDays} days.`}</p>
+      <div class="cal"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>`;
+  }
+  $('#repBody').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-cal]'); if (r) { calDays = Number(r.dataset.cal); renderReports(); return; }
+    const ev = e.target.closest('[data-open]'); if (ev) openSavedById(ev.dataset.open);
+  });
   const legend = (items) => `<div class="rep-legend">${items.map(([name, , cls]) => `<span><i class="sw ${cls}"></i>${esc(name)}</span>`).join('')}</div>`;
   function stackedColumns(rows, title) {
     const W = 1100, H = 280, L = 50, B = 28, T = 10;
@@ -2167,6 +2212,15 @@
       if (!$('#savedPanel').hidden) renderSavedList();
       say(closed ? `${esc(q.number)} closed.` : `${esc(q.number)} reopened.`, false, true);
     } catch (err) { done(); closeFormOpen = false; refresh(); say(err.message, true); }
+  }
+  // Open a saved quote from anywhere (the Reports calendar uses this).
+  async function openSavedById(id) {
+    if (!(await okToLeave('open that quote'))) return;
+    busy('Opening the quote…');
+    try {
+      const r = await api('getQuote', { id }); q = migrate(r.quote); if (r.invoices) setInvoices(r.invoices);
+      done(); closeSaved(); setView('build'); fillForm(); markSaved(); loadLibrary();
+    } catch (err) { done(); say(isNetErr(err) ? "Couldn't reach the sheet. Try again." : err.message, true); }
   }
   $('#savedList').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-id]'); if (!b) return;
