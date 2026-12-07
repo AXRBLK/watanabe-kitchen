@@ -26,6 +26,19 @@ creates invoices there.
 - Sales tax is optional (0% by default) and applies only to the lines ticked.
 - Per meal / person / day / week figures divide the pre-tax subtotal.
 
+## Coverage and dietary needs
+
+- Each dish is given a meal (Breakfast, Dinner, or any label). Dishes sharing a
+  meal on a day are eaten together.
+- Dietary groups are named subsets of the headcount (presets: gluten-free,
+  dairy-free, vegetarian, vegan, anti-inflammatory, postpartum; or any name).
+  Each person is in at most one group. Each dish is marked with the groups it
+  is safe for; those labels print on the PDF.
+- A day is covered when it has at least "meals per person per day" meals and, at
+  every meal, each person can get a portion of something they can eat. People
+  in a group are fed only from dishes marked safe for it.
+- Coverage is a warning only. It never changes a price or blocks an export.
+
 ## Reusing past work
 
 Once the sheet is connected, dishes and days from saved quotes can be reused:

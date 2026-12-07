@@ -53,4 +53,45 @@ c = calc({ ...base, taxOn: { service: true, groceries: true, extras: true }, tax
 assert.strictEqual(c.tax, 342);
 assert.strictEqual(c.total, 3762);
 
+// ---------- coverage ----------
+const cov = (q) => calc(q).dayTotals[0].coverage;
+const d = (meal, name, extra) => Object.assign({ id: name, meal, name, groceries: 10 }, extra);
+const four = { people: 4, mealsPerDay: 2, weeks: 1, rate: 50 };
+
+// two meals, default portions (one per person): covered
+let v = cov({ ...four, days: [{ id: 'a', dishes: [d('Breakfast', 'Okayu'), d('Breakfast', 'Miso soup'), d('Dinner', 'Short rib')] }] });
+assert.deepStrictEqual([v.ok, v.planned, v.needed, v.issues], [true, 2, 2, []]);
+
+// one meal planned of two; a dish with no meal label
+v = cov({ ...four, days: [{ id: 'a', dishes: [d('Dinner', 'Short rib'), d('', 'Pickles')] }] });
+assert.deepStrictEqual(v.issues, ['1 of 2 meals planned', '1 dish not assigned to a meal']);
+
+// too few portions at a meal
+v = cov({ ...four, mealsPerDay: 1, days: [{ id: 'a', dishes: [d('Dinner', 'Short rib', { portions: 3 })] }] });
+assert.deepStrictEqual(v.issues, ['Dinner: 3 portions for 4 people']);
+
+// dietary groups: 1 vegetarian of 4
+const veg = { ...four, mealsPerDay: 1, groups: [{ id: 'v', name: 'Vegetarian', count: 1 }] };
+v = cov({ ...veg, days: [{ id: 'a', dishes: [d('Dinner', 'Short rib')] }] });
+assert.deepStrictEqual(v.issues, ['Dinner: nothing marked safe for Vegetarian']);
+// a safe dish for everyone covers it
+v = cov({ ...veg, days: [{ id: 'a', dishes: [d('Dinner', 'Tofu', { safe: ['v'] })] }] });
+assert.strictEqual(v.ok, true);
+// meat for 3 plus a vegetarian plate for 1 covers all 4
+v = cov({ ...veg, days: [{ id: 'a', dishes: [d('Dinner', 'Short rib', { portions: 3 }), d('Dinner', 'Tofu', { portions: 1, safe: ['v'] })] }] });
+assert.strictEqual(v.ok, true);
+// 2 vegetarians but one safe portion
+v = cov({ ...veg, groups: [{ id: 'v', name: 'Vegetarian', count: 2 }], days: [{ id: 'a', dishes: [d('Dinner', 'Short rib'), d('Dinner', 'Tofu', { portions: 1, safe: ['v'] })] }] });
+assert.deepStrictEqual(v.issues, ['Dinner: 1 safe portion for 2 Vegetarian']);
+// each group has enough safe portions on its own, but they share one dish that cannot feed both
+v = cov({ people: 2, mealsPerDay: 1, weeks: 1, groups: [{ id: 'v', name: 'Vegan', count: 1 }, { id: 'g', name: 'Gluten-free', count: 1 }],
+  days: [{ id: 'a', dishes: [d('Dinner', 'Rice bowl', { portions: 1, safe: ['v', 'g'] })] }] });
+assert.deepStrictEqual(v.issues, ['Dinner: 1 portion for 2 people']);
+// groups larger than the headcount are reported; a day with no dishes is neither ok nor an issue
+let cc = calc({ ...veg, people: 1, groups: [{ id: 'v', name: 'Vegetarian', count: 3 }], days: [{ id: 'a', dishes: [] }] });
+assert.strictEqual(cc.diet.over, true);
+assert.deepStrictEqual([cc.dayTotals[0].coverage.empty, cc.dayTotals[0].coverage.issues], [true, []]);
+// coverage never changes a price
+assert.strictEqual(calc({ ...veg, days: [{ id: 'a', prep: 1, cook: 1, dishes: [d('Dinner', 'Short rib')] }] }).total, 110);
+
 console.log('calc: all assertions passed');

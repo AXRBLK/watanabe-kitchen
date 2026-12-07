@@ -53,11 +53,19 @@
           <label>Repeat the menu for <span class="unit"><input type="number" min="1" step="1" data-k="weeks"><i>weeks</i></span></label>
         </div>
         <p class="hint" id="servingsHint"></p>
+        <h3>Dietary needs</h3>
+        <p class="hint">Pick a category or add your own, then say how many of the people above are in it. Each person belongs to one group; give a combined need its own group ("vegan + nut-free"). Then mark which dishes are safe for each group.</p>
+        <div class="presets" id="presets"></div>
+        <div id="groups"></div>
+        <button type="button" class="ghost" id="addGroup">+ Add another group</button>
+        <p class="hint" id="groupHint"></p>
+        <datalist id="dietLib"></datalist>
+        <datalist id="mealLib"></datalist>
       </section>
 
       <section>
         <h2>the menu, day by day</h2>
-        <p class="hint">Build each cooking day: its dishes, then your hours for that day. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
+        <p class="hint">Build each cooking day: its dishes, then your hours for that day. Give each dish a meal (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
         <div id="days"></div>
         <button type="button" class="ghost" id="addDay">+ Add a cooking day</button>
         <button type="button" class="ghost" id="addPastDay">+ Add a day from a past quote</button>
