@@ -99,7 +99,8 @@ body[class*='fx-'] .brand { animation: wk-pop 0.7s cubic-bezier(0.34, 1.5, 0.5, 
   background: none; color: var(--cream); border: 0; padding: 9px 20px; cursor: pointer;
 }
 .tab.on { background: var(--hi); color: var(--on-hi); }
-.top-actions { display: flex; gap: 18px; justify-self: end; flex-wrap: wrap; justify-content: flex-end; }
+.top-actions { grid-column: 3; display: flex; gap: 18px; justify-self: end; flex-wrap: wrap; justify-content: flex-end; } /* stays right even when Build | Preview is hidden */
+.top .tabs { grid-column: 2; }
 @media (max-width: 900px) { .top { display: flex; flex-wrap: wrap; } }
 .link {
   background: none; border: 0; color: var(--cream); font-family: var(--serif); font-style: italic;
@@ -886,3 +887,21 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .job-type .hint { margin: 0; font-size: 14px; }
 .includes { margin-bottom: 4px; }
 #includesHint .mini { margin-left: 8px; }
+
+/* ---------- under the header: what would you like to do? ---------- */
+.startbar { padding: 22px 32px 0; }
+.start-q { margin: 6px 0 14px; }
+.start-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.pill-btn { font-family: var(--sans); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; padding: 12px 22px; border-radius: 999px; border: 1px solid var(--cream); background: none; color: var(--cream); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.pill-btn:hover, .pill-btn.on { background: var(--hi); color: var(--on-hi); border-color: var(--hi); }
+.pill-btn.soft { border-style: dashed; text-transform: none; letter-spacing: 0.02em; font-size: 13px; }
+.pill-btn small { opacity: 0.7; font-size: 11px; }
+.pill-btn .chev { width: 8px; height: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 0.2s; }
+.pill-btn[aria-expanded='true'] .chev { transform: rotate(-135deg) translateY(-1px); }
+.saved-panel { margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px 18px; max-width: 980px; }
+.saved-panel .saved-list { max-height: 52vh; overflow: auto; }
+body.home .save-fab { display: none !important; }
+body.home .startbar { padding-top: 48px; padding-bottom: 40px; }
+body.home .start-q { font-size: 42px; }
+body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
+@media (max-width: 640px) { .startbar { padding: 16px 16px 0; } }

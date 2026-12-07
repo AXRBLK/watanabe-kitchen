@@ -11,25 +11,40 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261210a">
+<link rel="stylesheet" href="styles.css?v=20261210c">
 </head>
 <body>
 
 <div class="app">
   <header class="top">
     <div class="brand" id="brand"></div>
-    <nav class="tabs" role="tablist">
+    <nav class="tabs" role="tablist" id="viewTabs">
       <button class="tab on" data-view="build" role="tab">Build</button>
       <button class="tab" data-view="preview" role="tab">Preview</button>
     </nav>
     <div class="top-actions">
-      <button class="link" id="btnNew">New quote</button>
-      <button class="link" id="btnSaved">Saved quotes</button>
       <button class="link" id="btnReports">Reports</button>
       <button class="link" id="btnSettings">Settings</button>
       <button class="link theme-toggle" id="btnTheme" aria-label="Switch light or dark"></button>
     </div>
   </header>
+
+  <!-- Under the header: what she wants to do. Saved quotes open right here, under the button. -->
+  <div class="startbar" id="startbar">
+    <h2 class="start-q" id="startQ">what are we cooking up?</h2>
+    <div class="start-pills">
+      <button type="button" class="pill-btn" id="btnNew">New quote</button>
+      <button type="button" class="pill-btn" id="btnSaved" aria-expanded="false" aria-controls="savedPanel">Saved quotes <span class="chev" aria-hidden="true"></span></button>
+      <button type="button" class="pill-btn soft" id="btnContinue" hidden></button>
+    </div>
+    <section class="saved-panel" id="savedPanel" hidden>
+      <div class="saved-bar">
+        <label class="switch" id="showDoneWrap" hidden><input type="checkbox" role="switch" id="showDone"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Show paid &amp; closed<span id="showDoneN"></span></span></label>
+      </div>
+      <div id="savedList" class="saved-list"></div>
+      <div class="saved-totals" id="savedTotals" hidden></div>
+    </section>
+  </div>
 
   <main class="grid" id="buildView">
     <form class="form" id="form" autocomplete="off" onsubmit="return false">
@@ -333,19 +348,6 @@
   </form>
 </dialog>
 
-<dialog id="dlgSaved">
-  <form method="dialog" class="dlg">
-    <h2 id="savedTitle">saved quotes</h2>
-    <p class="hint" id="savedHint" hidden></p>
-    <div class="saved-bar">
-      <label class="switch" id="showDoneWrap" hidden><input type="checkbox" role="switch" id="showDone"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Show paid &amp; closed<span id="showDoneN"></span></span></label>
-    </div>
-    <div id="savedList" class="saved-list"></div>
-    <div class="saved-totals" id="savedTotals" hidden></div>
-    <div class="dlg-actions"><button class="pill" value="close">Close</button></div>
-  </form>
-</dialog>
-
 <dialog id="dlgUnsaved">
   <form method="dialog" class="dlg">
     <h2>unsaved changes</h2>
@@ -394,7 +396,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261210a"></script>
-<script src="app.js?v=20261210a"></script>
+<script src="calc.js?v=20261210c"></script>
+<script src="app.js?v=20261210c"></script>
 </body>
 </html>

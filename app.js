@@ -1755,7 +1755,14 @@
   });
 
   /* Views: Build and Preview are the tabs; Reports opens from the link in the top bar. */
+  /* Views: home (what would you like to do?), build, preview, reports. Build | Preview only show while working on a quote. */
   function setView(view) {
+    const home = view === 'home';
+    document.body.classList.toggle('home', home);
+    $('#buildView').hidden = view !== 'build' && view !== 'preview'; // Preview still needs the build view's quote panel hidden by CSS
+    $('#viewTabs').hidden = view !== 'build' && view !== 'preview';
+    $('#startQ').hidden = !home;
+    if (home || view === 'reports') renderContinue(); else $('#btnContinue').hidden = true; // a way back to the quote from home and Reports
     $$('.tab').forEach((x) => x.classList.toggle('on', x.dataset.view === view));
     $('#btnReports').classList.toggle('on', view === 'reports');
     document.body.classList.toggle('preview', view === 'preview');
@@ -1766,7 +1773,15 @@
     window.scrollTo(0, 0);
   }
   $$('.tab').forEach((t) => (t.onclick = () => setView(t.dataset.view)));
-  $('#btnReports').onclick = () => setView('reports');
+  $('#btnReports').onclick = () => { closeSaved(); setView('reports'); };
+  // Home: pick up the draft she was working on.
+  function hasContent() { return !!(q.number || (q.client.name || '').trim() || (q.title || '').trim() || q.days.some((d) => d.dishes.some((x) => (x.name || '').trim()))); }
+  function renderContinue() {
+    const b = $('#btnContinue'); const show = hasContent(); b.hidden = !show; if (!show) return;
+    const who = (q.client.name || '').trim() || (q.title || '').trim() || 'your draft';
+    b.innerHTML = `Continue: ${esc(who)}${q.number ? ' · ' + esc(q.number) : ''}${isDirty() ? ' <small>(unsaved changes)</small>' : ''}`;
+  }
+  $('#btnContinue').onclick = () => { closeSaved(); setView('build'); };
 
   // Summary buttons are re-rendered on every change, so listen on the container.
   $('#summary').addEventListener('click', async (e) => {
@@ -1865,8 +1880,9 @@
   };
 
   $('#btnNew').onclick = async () => {
-    if (settings.url && isDirty() ? !(await okToLeave('start a new quote')) : !confirm('Start a new quote? This clears the form.')) return;
-    q = blankQuote(); setView('build'); fillForm(); markSaved();
+    // Unsaved work: save / clear / keep editing. Not connected yet: a plain confirm, since the draft only lives here.
+    if (settings.url ? !(await okToLeave('start a new quote')) : hasContent() && !confirm('Start a new quote? This clears the current one.')) return;
+    closeSaved(); q = blankQuote(); setView('build'); fillForm(); markSaved();
   };
 
   /* ---------- reports: revenue, costs and hours across saved quotes, estimated and actual ---------- */
@@ -2097,8 +2113,11 @@
     savedQuotes.sort((x, y) => (x.date === y.date ? (y.saved || 0) - (x.saved || 0) : x.date < y.date ? 1 : -1)); // newest quote date first
     return savedQuotes;
   }
+  /* Saved quotes fan out under their button (no pop-up). */
+  function closeSaved() { $('#savedPanel').hidden = true; $('#btnSaved').setAttribute('aria-expanded', 'false'); $('#btnSaved').classList.remove('on'); }
   $('#btnSaved').onclick = async () => {
-    const list = $('#savedList'); $('#dlgSaved').showModal();
+    if (!$('#savedPanel').hidden) { closeSaved(); return; }
+    const list = $('#savedList'); $('#savedPanel').hidden = false; $('#btnSaved').setAttribute('aria-expanded', 'true'); $('#btnSaved').classList.add('on');
     $('#savedTotals').hidden = true; $('#showDoneWrap').hidden = true;
     if (!settings.url) { list.innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see saved quotes.</p>'; return; }
     list.innerHTML = LOADER('Loading saved quotes from the sheet…');
@@ -2112,7 +2131,7 @@
       const s = (savedQuotes || []).find((x) => x.id === id); if (s) Object.assign(s, { closed: r.closed, closeReason: r.closeReason });
       if (q.id === id) q.closed = r.closed ? { on: r.closed, reason: r.closeReason } : null;
       closeFormOpen = false; done(); refresh(); saveDraft();
-      if ($('#dlgSaved').open) renderSavedList();
+      if (!$('#savedPanel').hidden) renderSavedList();
       say(closed ? `${esc(q.number)} closed.` : `${esc(q.number)} reopened.`, false, true);
     } catch (err) { done(); closeFormOpen = false; refresh(); say(err.message, true); }
   }
@@ -2135,7 +2154,7 @@
         q.shop.forEach((x) => (x.got = false));
       }
       const spend = spending;
-      done(); $('#dlgSaved').close(); setView('build'); fillForm(); if (!b.hasAttribute('data-copy')) markSaved(); else renderSaveFab(); loadPhotos(); loadLibrary();
+      done(); closeSaved(); setView('build'); fillForm(); if (!b.hasAttribute('data-copy')) markSaved(); else renderSaveFab(); loadPhotos(); loadLibrary();
       if (spend) startSpending();
     } catch (err) {
       done(); $$('#savedList .rowbtn').forEach((x) => x.classList.remove('loading')); $$('#savedList .opening').forEach((x) => x.remove());
@@ -2291,6 +2310,7 @@
   // First run with this feature: trust a quote that already has a number; a never-saved draft with content counts as unsaved.
   if (savedSig === null) { if (q.number || !hadDraft) markSaved(); else savedSig = ''; }
   renderSaveFab(); loadLibrary(); loadShared(); syncStatus();
+  setView('home'); // start by asking what she wants to do
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncStatus(); });
   if (settings.url) loadPhotos();

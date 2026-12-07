@@ -337,3 +337,14 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   than one cooking day = recurring) until she picks one. It chooses which note prints
   in "the details": "Note for recurring plans" (Settings) or, for a one-off, the
   "What this job includes" text written on that quote, followed by the quote's own terms and the note printed on every quote.
+
+## Home screen
+
+- The app opens on "what are we cooking up?" with pill buttons under the header:
+  New quote, Saved quotes, and Continue (the quote she was last working on).
+- Saved quotes opens right there under its button (no pop-up); opening a quote from it
+  goes to Build.
+- Build | Preview only show while working on a quote. Reports and Settings stay top right.
+- Job type and "What this job includes" sit under the deposit in "on the pdf". Recurring
+  quotes start with the standard note from Settings; typing in the box changes it for
+  that quote only ("Use the standard note" puts it back).
