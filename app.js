@@ -927,8 +927,10 @@
   /* "the details": everything known about the client, then her notes and the renegotiation note. */
   /* One-off or recurring: picked at the top of the quote, or worked out from the schedule (more than one cooking day = recurring). */
   const jobType = (c) => q.jobType || ((c || lastCalc || WKCalc.calc(q)).serviceDays > 1 ? 'recurring' : 'one-off');
+  // "What this job includes": a one-off quote's own text, or the recurring note from Settings unless she's typed over it for this quote.
+  const includesText = () => (jobType() === 'recurring' ? (typeof q.recurringNote === 'string' ? q.recurringNote : settings.recurringNote) : q.oneOffNote || '');
   // What prints in "the details": the note for this kind of job, the quote's own terms, then the note on every quote.
-  const quoteNotes = () => [jobType() === 'recurring' ? settings.recurringNote : q.oneOffNote, q.notes, settings.changeNote].filter((x) => String(x || '').trim()).join('\n\n');
+  const quoteNotes = () => [includesText(), q.notes, settings.changeNote].filter((x) => String(x || '').trim()).join('\n\n');
   // Notes: lines starting with • or - become a list; everything else stays as paragraphs.
   function notesHtml(text) {
     const out = []; let list = [];
@@ -1291,7 +1293,12 @@
     $('#containerNote').textContent = q.containers === 'chef' ? (c.containerLine ? `${money(c.containerLine.amount)} for ${plural(c.servings, 'meal')}, added to materials & misc.` : 'Set a charge per meal.') : q.containers === 'client' ? 'The quote asks the client to have glass containers ready.' : 'Not stated on the quote yet.';
     const jt = $('[data-k="jobType"]'); if (jt && document.activeElement !== jt) jt.value = jobType(c);
     $('#jobTypeHint').textContent = q.jobType ? '' : 'Set from the schedule. Pick one to override.';
-    $('#oneOffWrap').hidden = jobType(c) !== 'one-off';
+    const inc = $('#includesNote'); const rec = jobType(c) === 'recurring';
+    if (document.activeElement !== inc) inc.value = includesText();
+    const own = rec && typeof q.recurringNote === 'string';
+    $('#includesHint').innerHTML = rec
+      ? (own ? 'Changed for this quote. <button type="button" class="mini" id="includesReset">Use the standard note</button>' : 'Your standard recurring note from Settings. Type in the box to change it for this quote.')
+      : 'Write what this one-off job includes. It prints in the details on the quote.';
     const single = c.serviceDays <= 1;
     $$('#days [data-dup]').forEach((b) => (b.hidden = single));
     // One cooking day: no extra days to add; a past day fills this one instead.
@@ -1715,6 +1722,8 @@
     q.extras = q.extras.filter((o) => o.id !== e.target.closest('[data-id]').dataset.id);
     renderExtras(); refresh();
   });
+  $('#includesNote').addEventListener('input', (e) => { if (jobType() === 'recurring') q.recurringNote = e.target.value; else q.oneOffNote = e.target.value; refresh(); });
+  $('#includesHint').addEventListener('click', (e) => { if (e.target.id === 'includesReset') { delete q.recurringNote; refresh(); } });
   $$('#containersSeg [data-cont]').forEach((b) => (b.onclick = () => { q.containers = q.containers === b.dataset.cont ? '' : b.dataset.cont; refresh(); }));
   $('#addExtra').onclick = () => { q.extras.push({ id: uid(), label: '', amount: 0 }); renderExtras(); refresh(); };
 

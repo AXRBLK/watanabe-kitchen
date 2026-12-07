@@ -880,7 +880,9 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .r-notes .d-list li { margin: 0.02in 0; }
 
 /* Job type at the top of the quote */
-.job-type { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 14px; }
+.job-type { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 16px 0 10px; }
 .job-type label { display: flex; align-items: center; gap: 12px; margin: 0; }
 .job-type select { width: auto; margin: 0; font-family: var(--sans); font-size: 14px; padding: 7px 10px; }
 .job-type .hint { margin: 0; font-size: 14px; }
+.includes { margin-bottom: 4px; }
+#includesHint .mini { margin-left: 8px; }
