@@ -263,6 +263,9 @@
       let scope = groceries;
       if (covers.indexOf('week:') === 0) scope = weeks ? cents(groceries / weeks) : 0;
       else if (covers.indexOf('day:') === 0) scope = (dayTotals.find((d) => 'day:' + d.id === covers) || { groceries: 0 }).groceries;
+      // With one menu for every day: "Day 3" is one cooking day; "Mondays" is every Monday in the job.
+      else if (covers.indexOf('n:') === 0) scope = dayTotals[0] ? dayTotals[0].groceries : 0;
+      else if (covers.indexOf('wd:') === 0) scope = dayTotals[0] ? cents(dayTotals[0].groceries * (mode === 'weeks' ? weeks : 1)) : 0;
       return { id: a.id, covers, amount: cents(num(a.amount)), scope };
     }));
     const actualLines = groc.lines, actualTotal = groc.total, actualEstimate = groc.estimate;

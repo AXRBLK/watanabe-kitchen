@@ -173,6 +173,14 @@
     const opts = [{ v: 'job', label: 'Whole job' }];
     if (weeks > 1) for (let w = 1; w <= weeks; w++) opts.push({ v: 'week:' + w, label: 'Week ' + w });
     if (q.days.length > 1) q.days.forEach((d, i) => opts.push({ v: 'day:' + d.id, label: dayName(d, i) }));
+    else {
+      // One menu for every cooking day: still offer the days she serves, so receipts can be grouped by day.
+      const c = lastCalc || WKCalc.calc(q);
+      if (c.serviceDays > 1) {
+        if (q.schedule.mode === 'weeks') q.schedule.weekdays.slice().sort((x, y) => x - y).forEach((w) => opts.push({ v: 'wd:' + w, label: WEEKDAYS[w] + (weeks > 1 ? 's' : '') }));
+        else for (let n = 1; n <= Math.min(c.serviceDays, 31); n++) opts.push({ v: 'n:' + n, label: 'Day ' + n });
+      }
+    }
     return opts;
   }
   function categoryOptions() {
