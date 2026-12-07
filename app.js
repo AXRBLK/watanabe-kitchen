@@ -1084,7 +1084,7 @@
       ? `${q.seasonalNote ? `<p class="d-intro">${esc(q.seasonalNote)}</p>` : ''}${q.meals.length ? `<p class="d-meal">Each day: ${esc(q.meals.join(', '))}</p>` : ''}${seasonalDays.map((d) => `
         <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}<p class="d-note">${esc(d.note)}</p></div>`).join('')}`
       : menuDays.map((d) => `
-        <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}${dayDishes(d.dishes)}</div>`).join('');
+        <div class="d-day">${q.days.length > 1 ? `<h4>${esc(d.name)}</h4>` : ''}${d.dishes.some((x) => (x.size || '').trim()) ? '<div class="d-cols"><span>Portion size</span></div>' : ''}${dayDishes(d.dishes)}</div>`).join('');
     const menu = (c.seasonal ? (q.seasonalNote || seasonalDays.length || q.meals.length) : menuDays.length) ? `<section class="d-sec"><h2>the menu</h2>${menuInner}
         ${c.mode === 'weeks' && c.weeks > 1 ? `<p class="d-repeat">Served every ${esc(q.schedule.weekdays.map((w) => WEEKDAYS[w]).filter(Boolean).join(', '))} for ${plural(c.weeks, 'week')}.</p>` : ''}
         ${c.mode === 'days' && c.built > 1 && c.serviceDays > c.built ? `<p class="d-repeat">These menus rotate over ${plural(c.serviceDays, 'cooking day')}.</p>` : ''}
