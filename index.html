@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
 <script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261208a">
+<link rel="stylesheet" href="styles.css?v=20261208c">
 </head>
 <body>
 
@@ -75,8 +75,10 @@
           <div class="presets" id="weekdays"></div>
         </div>
         <h3>Meals each day <span class="info" tabindex="0" role="img" aria-label="The meals this job includes. Each dish gets one of these, and every cooking day is checked to make sure each meal is covered." data-tip="The meals this job includes. Each dish gets one of these, and every cooking day is checked to make sure each meal is covered.">i</span></h3>
-        <div class="presets" id="meals"></div>
-        <div class="add-meal"><input type="text" id="newMeal" placeholder="Add your own, e.g. Broth, Afternoon tea" aria-label="Add your own meal"><button type="button" class="mini" id="addMeal">Add</button></div>
+        <div class="meal-row">
+          <div class="presets" id="meals"></div>
+          <div class="add-meal"><input type="text" id="newMeal" placeholder="Add your own" aria-label="Add your own meal, e.g. Broth or Afternoon tea" title="e.g. Broth, Afternoon tea"><button type="button" class="mini" id="addMeal">Add</button></div>
+        </div>
         <p class="hint" id="servingsHint"></p>
         <h3>Dietary needs <span class="info" tabindex="0" role="img" aria-label="Add a group and how many people are in it. Each person counts in one group only, so give a combined need its own group (e.g. vegan + nut-free). Then mark which dishes are safe for each group." data-tip="Add a group and how many people are in it. Each person counts in one group only, so give a combined need its own group (e.g. vegan + nut-free). Then mark which dishes are safe for each group.">i</span></h3>
         <div class="presets" id="presets"></div>
@@ -87,7 +89,7 @@
       </section>
 
       <section>
-        <h2>the menu <span class="info" tabindex="0" role="img" aria-label="Simple: one grocery amount and portion count per day, with dishes decided later. Detailed: list each dish with its meal, portions and grocery cost. Every day is checked against the meals and people above. Press Enter in a dish to add the next one." data-tip="Simple: one grocery amount and portion count per day, with dishes decided later. Detailed: list each dish with its meal, portions and grocery cost. Every day is checked against the meals and people above. Press Enter in a dish to add the next one.">i</span></h2>
+        <h2>the menu <span class="info" tabindex="0" role="img" aria-label="Simple: one grocery amount and portion count per day. Choose dishes later.&#10;&#10;Detailed: list each dish with its meal, portions and grocery cost.&#10;&#10;Each day is checked against your meals and headcount. Press Enter in a dish to add the next one." data-tip="Simple: one grocery amount and portion count per day. Choose dishes later.&#10;&#10;Detailed: list each dish with its meal, portions and grocery cost.&#10;&#10;Each day is checked against your meals and headcount. Press Enter in a dish to add the next one.">i</span></h2>
         <div class="seg seg-wide" role="group" aria-label="Menu style" id="menuMode">
           <button type="button" data-menu="seasonal">Simple</button>
           <button type="button" data-menu="detailed">Detailed</button>
@@ -345,7 +347,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261208a"></script>
-<script src="app.js?v=20261208a"></script>
+<script src="calc.js?v=20261208c"></script>
+<script src="app.js?v=20261208c"></script>
 </body>
 </html>

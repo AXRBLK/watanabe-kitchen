@@ -1016,7 +1016,7 @@
       ? esc(`You've built ${plural(c.built, 'menu day')} but the job has ${plural(c.serviceDays, 'cooking day')}, so ${plural(c.unserved, 'day')} won't be served or priced. Raise the number of days above.`)
       : esc(rotationText(c)) + (c.mode === 'days' && c.built > 1 && c.serviceDays > c.built ? ` <button type="button" class="linkbtn" data-copy-forward>Give each of the ${c.serviceDays} days its own menu</button>` : '');
     $('#servingsHint').textContent = c.mealsPerDay
-      ? `${plural(c.mealsPerDay, 'meal')} per person a day: ${plural(c.serviceDays, 'cooking day')} and ${plural(c.servings, 'meal')} in all.`
+      ? `${plural(c.mealsPerDay, 'meal')} per person a day (${q.meals.join(', ')}): ${plural(c.serviceDays, 'cooking day')} and ${plural(c.servings, 'meal')} in all.`
       : 'Tick at least one meal so the per-meal price and the coverage check can work.';
     const gh = $('#groupHint'); gh.className = 'hint';
     if (c.diet.over) { gh.className = 'status err'; gh.textContent = `The groups add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}.`; }
