@@ -864,3 +864,16 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .r-foot .jp { font-family: var(--jp); font-size: 22pt; line-height: 1.2; margin-bottom: 0.05in; font-style: italic; -webkit-text-stroke: 0.9px currentColor; paint-order: stroke fill; } /* the full PDF's slanted, chunky look */
 .r-foot .tag { font-family: var(--serif); font-style: italic; font-size: 11.5pt; }
 .r-foot .sm { font-family: var(--sans); font-size: 6.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); margin-top: 0.06in; }
+
+/* Deposit to book */
+.deposit { display: flex; align-items: center; gap: 10px; font-size: 15px; margin: 4px 0 0; }
+.deposit .unit { width: 90px; } .deposit input { margin-top: 0; padding: 6px 8px; }
+.deposit small { font-family: var(--sans); font-size: 11px; color: var(--cream-dim); }
+.d-lines .dep span { font-weight: 600; }
+.d-lines .bal { color: var(--soft); font-style: italic; }
+.r-lines .dep { font-size: 12pt; } .r-lines .dep b { font-weight: 600; }
+/* The note printed on every quote, small, before the sign-off */
+.r-notes { font-size: 9.5pt; line-height: 1.35; color: var(--ink); margin-bottom: 0.16in; }
+.r-notes .d-notes { font-style: italic; margin: 0 0 0.06in; white-space: normal; }
+.r-notes .d-list { padding-left: 0.16in; margin: 0 0 0.08in; }
+.r-notes .d-list li { margin: 0.02in 0; }

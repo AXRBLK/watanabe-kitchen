@@ -328,3 +328,8 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   (4.25 in wide) with P-Chan, the client, dates, people and meals, and the cost lines.
   It follows the full PDF's choices: breakdown on or off, the price shown on the quote,
   and price per meal.
+- Deposit to book: set under "on the pdf" (50% by default; Settings has the starting
+  value; 0 for none). The full PDF shows the deposit and the balance before service
+  under the total; the quick quote shows the deposit line.
+- The quick quote also prints the note from Settings (and the quote's own terms note)
+  before the sign-off.

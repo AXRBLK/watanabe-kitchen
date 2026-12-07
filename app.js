@@ -51,6 +51,7 @@
     dietPresets: 'Gluten-free, Dairy-free, Vegetarian, Vegan, Anti-inflammatory, Postpartum',
     portionSizes: '4 oz, 6 oz, 8 oz, 12 oz, 16 oz, 1 cup, 2 cups, 1 bowl, 1 plate, 1 piece, 2 pieces, 1 slice, 1 pint, 1 quart',
     containerFee: 2,
+    depositPct: 50,
     changeNote: 'Every plan includes:\n• Meals packed for your fridge (how many depends on your plan)\n• Grocery sourcing for premium, local and seasonal ingredients\n• Specialized diet support (iron-rich meals, lactation-friendly broths and more) on request\n• A custom weekly menu, labeled meals, and a PDF of each ingredient\'s benefits\n• Kitchen cleanup\n\nThis quote is based on the dates, number of people, meals, menu and dietary needs listed above. If any part of the arrangement changes, the price and terms will need to be renegotiated.',
     payment: '',
     url: '',
@@ -89,7 +90,7 @@
       markupPct: settings ? settings.markupPct : 20,
       markupOn: { labor: false, groceries: true, extras: false },
       taxPct: Number(settings.taxPct) || 0, taxOn: { service: true, groceries: false, extras: false },
-      headline: 'total', theme: 'dark', showBreakdown: true, showPerMeal: true, containers: '', containerFee: Number(settings.containerFee) || 2,
+      headline: 'total', theme: 'dark', showBreakdown: true, showPerMeal: true, containers: '', containerFee: Number(settings.containerFee) || 2, depositPct: Number(settings.depositPct ?? 50),
       menuMode: 'detailed', seasonalNote: settings.seasonalNote || SEASONAL_NOTE,
       shop: [], shopText: '', actuals: [],
       photos: [], notes: '', invoices: [],
@@ -119,6 +120,7 @@
     if (!Array.isArray(out.schedule.weekdays)) out.schedule.weekdays = [];
     out.meals = Array.isArray(out.meals) ? out.meals : ['Breakfast', 'Lunch', 'Dinner'];
     out.extras = Array.isArray(out.extras) ? out.extras : [];
+    if (out.depositPct === undefined) out.depositPct = Number(settings.depositPct ?? 50);
     if (out.containerFee === undefined) out.containerFee = Number(settings.containerFee) || 2;
     if (out.showPerMeal === undefined) out.showPerMeal = true; // price per meal on the PDF unless she hides it
     out.client = Object.assign({ name: '', email: '', phone: '', address: '' }, out.client || {});
@@ -942,6 +944,8 @@
     if (!rows.length && !notes) return '';
     return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${notes ? notesHtml(notes) : ''}</section>`;
   }
+  // Deposit to book: a share of the whole job, shown on both quotes when it's above 0%.
+  const depositOf = (c) => { const p = Math.min(100, Math.max(0, Number(q.depositPct) || 0)); return p ? { pct: p, amount: WKCalc.cents((c.total * p) / 100) } : null; };
   /* ---------- quick quote: a short receipt-style page for the client, same visibility choices as the full PDF ---------- */
   function renderReceipt(c) {
     const k = q.headline; const kk = k === 'week' && c.mode !== 'weeks' ? 'total' : k;
@@ -975,7 +979,9 @@
         ${line(headLabel, money(headAmt) + (c.tax > 0 && kk !== 'total' ? ' <small>before tax</small>' : ''), 'tot')}
         ${kk !== 'total' ? sub('Whole job', money(c.total)) : ''}
         ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? sub('Per meal' + (c.tax > 0 ? ', before tax' : ''), money(c.views.meal)) : ''}
+        ${depositOf(c) ? line(`Deposit to book (${depositOf(c).pct}%)`, money(depositOf(c).amount), 'dep') : ''}
       </div>
+      ${(() => { const n = [q.notes, settings.changeNote].filter(Boolean).join('\n\n'); return n ? `<div class="r-notes">${notesHtml(n)}</div>` : ''; })()}
       <div class="r-foot">
         <p class="jp">いただきます!</p>
         ${settings.tagline ? `<p class="tag">${esc(settings.tagline)}</p>` : ''}
@@ -1028,11 +1034,13 @@
         <div><span>Chef service: menu planning, shopping, prep and cooking</span><span>${money(c.service)}</span></div>
         ${c.groceries > 0 ? `<div><span>Groceries (estimate)</span><span>${money(c.groceries)}</span></div>` : ''}
         ${extrasLines}` : '';
-    const lines = (breakdown || c.tax > 0 || k !== 'total') ? `
+    const dep = depositOf(c);
+    const lines = (breakdown || c.tax > 0 || k !== 'total' || dep) ? `
       <div class="d-lines">
         ${breakdown}
         ${c.tax > 0 ? `<div><span>Subtotal</span><span>${money(c.subtotal)}</span></div><div><span>Sales tax ${c.taxPct}%</span><span>${money(c.tax)}</span></div>` : ''}
         <div class="tot"><span>Total</span><span>${money(c.total)}</span></div>
+        ${dep ? `<div class="dep"><span>Deposit to book (${dep.pct}%)</span><span>${money(dep.amount)}</span></div>${dep.pct < 100 ? `<div class="bal"><span>Balance before service</span><span>${money(c.total - dep.amount)}</span></div>` : ''}` : ''}
       </div>` : '';
     const tagsOf = (x) => namedGroups().filter((g) => x.safe.indexOf(g.id) >= 0).map((g) => g.name.trim());
     // "Cooking for 5" with each dietary group on its own line underneath: "+ 1 vegetarian".
@@ -2164,6 +2172,7 @@
     ['seasonalNote', 'Simple menu note', 'Starting note for Simple menu quotes'],
     ['changeNote', 'Note printed on every quote', 'Ends every quote PDF; lines starting with • become a list'],
     ['containerFee', 'Container charge per meal ($)', 'Added when you bring the containers'],
+    ['depositPct', 'Deposit to book (%)', 'Starting deposit for new quotes; 0 for none'],
     ['payment', 'Payment instructions', 'Printed on invoices'],
     ['fx', 'Top bar animation', 'shimmer-spin, wave-wiggle, steam-bob, sparkle-hop or none'],
     ['logoId', 'Logo (Drive file id)', 'Set from the app; clear it to use P-Chan'],
