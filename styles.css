@@ -437,6 +437,7 @@ body.preview #doc {
 
 .doc { --bg: var(--brand-olive); --ink: var(--brand-cream); --rule: rgba(236, 232, 223, 0.45); --soft: rgba(236, 232, 223, 0.7); background: var(--bg); color: var(--ink); font-size: 15pt; }
 .doc.light { --bg: #f4f1ea; --ink: #2f301f; --rule: rgba(47, 48, 31, 0.4); --soft: rgba(47, 48, 31, 0.72); }
+.doc.pale { --bg: #eaedc7; } /* the badge's pale lime */
 .doc-frame { width: 100%; border-collapse: collapse; }
 .doc-frame td { padding: 0 0.7in; }
 .doc-frame .pad { height: 0.6in; }
@@ -582,6 +583,7 @@ body.preview #doc {
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   html, body { background: var(--brand-olive) !important; }
   body.paper-light, html.paper-light { background: #f4f1ea !important; }
+  body.paper-pale, html.paper-pale { background: #eaedc7 !important; }
   .app, dialog, .save-fab { display: none !important; }
   #doc, body.preview #doc { display: block !important; width: auto; max-width: none; margin: 0; border: 0; box-shadow: none; }
   /* printing the prep sheet instead of the client PDF */
@@ -923,5 +925,5 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 /* Quote paper: two coloured circles beside Build | Preview */
 .paper-dots { display: flex; gap: 8px; }
 .paper-dots .dot { width: 22px; height: 22px; border-radius: 50%; padding: 0; cursor: pointer; border: 1px solid var(--line); box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.15s; }
-.paper-dots .dot.olive { background: #2f301f; } .paper-dots .dot.cream { background: #ece8df; }
+.paper-dots .dot.olive { background: #2f301f; } .paper-dots .dot.pale { background: #e3e6c2; } .paper-dots .dot.cream { background: #ece8df; }
 .paper-dots .dot.on { box-shadow: 0 0 0 2px var(--olive), 0 0 0 4px var(--hi); }

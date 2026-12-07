@@ -1031,10 +1031,13 @@
   }
   function renderDoc(c) {
     const doc = $('#doc');
-    doc.className = 'doc' + (q.theme === 'light' ? ' light' : '');
-    $$('.paper-dots [data-paper]').forEach((b) => { const on = (q.theme === 'light' ? 'light' : 'dark') === b.dataset.paper; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    // Paper: olive (dark), pale lime like the badge (pale), or cream (light). Pale uses the cream paper's dark ink.
+    doc.className = 'doc' + (q.theme === 'light' ? ' light' : q.theme === 'pale' ? ' light pale' : '');
+    $$('.paper-dots [data-paper]').forEach((b) => { const on = (q.theme === 'light' || q.theme === 'pale' ? q.theme : 'dark') === b.dataset.paper; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     document.documentElement.classList.toggle('paper-light', q.theme === 'light');
     document.body.classList.toggle('paper-light', q.theme === 'light');
+    document.documentElement.classList.toggle('paper-pale', q.theme === 'pale');
+    document.body.classList.toggle('paper-pale', q.theme === 'pale');
     const shown = q.photos.filter((p) => p.dataUrl);
     const useDefault = defaultCoverOn();
     const hero = useDefault ? { dataUrl: settings.coverImg } : shown[0]; const rest = useDefault ? shown : shown.slice(1);
