@@ -1930,7 +1930,7 @@
     if (!settings.url) { $('#repBody').innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see reports.</p>'; return; }
     if (!savedQuotes) {
       $('#repBody').innerHTML = LOADER('Loading quotes from the sheet…');
-      try { await loadSaved(); } catch (err) { $('#repBody').innerHTML = `<p class="status err">${esc(err.message)}</p>`; return; }
+      try { await loadSaved(); } catch (err) { $('#repBody').innerHTML = retryHtml(err, 'repRetry'); return; }
     }
     renderReports();
   }
@@ -2133,6 +2133,12 @@
     savedQuotes.sort((x, y) => (x.date === y.date ? (y.saved || 0) - (x.saved || 0) : x.date < y.date ? 1 : -1)); // newest quote date first
     return savedQuotes;
   }
+  /* When the sheet can't be reached: a Retry button instead of the browser's "Failed to fetch". Other errors still say what went wrong. */
+  const RETRY_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
+  const isNetErr = (err) => err instanceof TypeError || /failed to fetch|network|load failed|timed out|abort/i.test(String(err && err.message));
+  function retryHtml(err, id) {
+    return `<div class="retry">${isNetErr(err) ? '' : `<p class="status err">${esc(err.message)}</p>`}<button type="button" class="pill-btn retry-btn" id="${id}">${RETRY_ICON} Retry</button></div>`;
+  }
   /* Saved quotes fan out under their button (no pop-up). */
   function closeSaved() { $('#savedPanel').hidden = true; $('#btnSaved').setAttribute('aria-expanded', 'false'); $('#btnSaved').classList.remove('on'); }
   $('#btnSaved').onclick = async () => {
@@ -2141,8 +2147,12 @@
     $('#savedTotals').hidden = true; $('#showDoneWrap').hidden = true;
     if (!settings.url) { list.innerHTML = '<p class="hint">Connect the Google Sheet in Settings to see saved quotes.</p>'; return; }
     list.innerHTML = LOADER('Loading saved quotes from the sheet…');
-    try { await loadSaved(); renderSavedList(); } catch (err) { list.innerHTML = `<p class="status err">${esc(err.message)}</p>`; }
+    try { await loadSaved(); renderSavedList(); } catch (err) { list.innerHTML = retryHtml(err, 'savedRetry'); }
   };
+  document.addEventListener('click', (e) => {
+    const r = e.target.closest('#savedRetry, #repRetry'); if (!r) return;
+    if (r.id === 'savedRetry') { closeSaved(); $('#btnSaved').click(); } else showReports();
+  });
   $('#showDone').addEventListener('change', (e) => { showDone = e.target.checked; renderSavedList(); });
   async function setClosed(id, closed, reason) {
     busy(closed ? 'Closing the quote…' : 'Reopening the quote…');
@@ -2178,7 +2188,7 @@
       if (spend) startSpending();
     } catch (err) {
       done(); $$('#savedList .rowbtn').forEach((x) => x.classList.remove('loading')); $$('#savedList .opening').forEach((x) => x.remove());
-      $('#savedList').insertAdjacentHTML('afterbegin', `<p class="status err">${esc(err.message)}</p>`);
+      $('#savedList').insertAdjacentHTML('afterbegin', isNetErr(err) ? '<p class="status err">Couldn\'t reach the sheet. Click the quote again to retry.</p>' : `<p class="status err">${esc(err.message)}</p>`);
     }
   });
 
