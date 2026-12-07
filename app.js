@@ -985,6 +985,7 @@
         <p>${esc([q.title, range].filter(Boolean).join(' · '))}</p>
         <p>${esc([plural(c.people, 'person', 'people') + (diet ? ` (${diet})` : ''), sched, `${plural(c.servings, 'serving')}${q.meals.length ? ' (' + q.meals.join(', ') + ')' : ''}`].join(' · '))}</p>
         <p class="r-qno">${esc(['Quote', q.number, niceDate(q.date)].filter(Boolean).join(' · '))}</p>
+        ${String(q.intro || '').trim() ? `<p class="r-intro">${esc(q.intro.trim())}</p>` : ''}
       </div>
       <div class="r-lines">
         ${costs.join('')}

@@ -909,3 +909,4 @@ body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 .d-cont { font-weight: 600; margin: 0 0 0.12in; }
 .d-sec .n-label { font-family: var(--sans); font-style: normal; font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; margin: 0.16in 0 0.05in; }
 .r-notes .n-label { font-weight: 600; color: var(--ink); text-transform: uppercase; letter-spacing: 0.12em; margin: 0.1in 0 0.03in; }
+.r-who .r-intro { color: var(--ink); font-size: 11pt; line-height: 1.35; margin-top: 0.12in; white-space: pre-line; }
