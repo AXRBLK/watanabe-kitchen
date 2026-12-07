@@ -47,11 +47,14 @@
 
       <section>
         <h2>how many</h2>
-        <div class="row three">
+        <div class="row two">
           <label>People <input type="number" min="0" step="1" data-k="people"></label>
-          <label>Meals per person, per day <input type="number" min="0" step="1" data-k="mealsPerDay"></label>
           <label>Repeat the menu for <span class="unit"><input type="number" min="1" step="1" data-k="weeks"><i>weeks</i></span></label>
         </div>
+        <h3>Meals each day</h3>
+        <p class="hint">Tick the meals this job includes. These are the choices in each dish's Meal dropdown, and every cooking day is checked for each one.</p>
+        <div class="presets" id="meals"></div>
+        <div class="add-meal"><input type="text" id="newMeal" placeholder="Add your own, e.g. Broth, Afternoon tea" aria-label="Add your own meal"><button type="button" class="mini" id="addMeal">Add</button></div>
         <p class="hint" id="servingsHint"></p>
         <h3>Dietary needs</h3>
         <p class="hint">Pick a category or add your own, then say how many of the people above are in it. Each person belongs to one group; give a combined need its own group ("vegan + nut-free"). Then mark which dishes are safe for each group.</p>
@@ -60,12 +63,11 @@
         <button type="button" class="ghost" id="addGroup">+ Add another group</button>
         <p class="hint" id="groupHint"></p>
         <datalist id="dietLib"></datalist>
-        <datalist id="mealLib"></datalist>
       </section>
 
       <section>
         <h2>the menu, day by day</h2>
-        <p class="hint">Build each cooking day: its dishes, then your hours for that day. Give each dish a meal (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
+        <p class="hint">Build each cooking day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
         <div id="days"></div>
         <button type="button" class="ghost" id="addDay">+ Add a cooking day</button>
         <button type="button" class="ghost" id="addPastDay">+ Add a day from a past quote</button>

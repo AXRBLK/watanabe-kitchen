@@ -8,10 +8,11 @@
  *    the math, but the cost per portion is reported back as a sanity check.
  *  - A day's groceries are the sum of its dishes.
  *  - Coverage check (warnings only, never changes a price). Each dish is
- *    assigned to a meal by a label (Breakfast, Dinner...); dishes sharing a
- *    label on a day are one meal. A day is covered when it has at least
- *    "meals per person per day" distinct meals and, at every meal, each
- *    person can get at least one portion of a dish they can eat.
+ *    assigned to one of the meals chosen for the job (Breakfast, Dinner...);
+ *    dishes sharing a meal on a day are eaten together. The number of meals
+ *    chosen is "meals per person per day". A day is covered when every chosen
+ *    meal has a dish and, at every meal, each person can get at least one
+ *    portion of a dish they can eat.
  *  - Dietary groups are non-overlapping subsets of the headcount; everyone
  *    else has no restrictions and can eat any dish. A dish lists the groups
  *    it is safe for; people in a group can only be fed from those dishes.
@@ -43,22 +44,29 @@
     return { groups, restricted, open: Math.max(0, people - restricted), over: restricted > people };
   }
 
-  function coverage(day, people, mealsPerDay, diet) {
+  /* mealList: the meals chosen for the job, or null for quotes that only carry a count. */
+  function coverage(day, people, mealsPerDay, diet, mealList) {
     const dishes = (Array.isArray(day.dishes) ? day.dishes : []).filter((x) => (x.name || '').trim());
     const meals = new Map();
+    const known = mealList ? mealList.map((m) => m.toLowerCase()) : null;
     let unassigned = 0;
     dishes.forEach((x) => {
       const label = (x.meal || '').trim();
-      if (!label) { unassigned += 1; return; }
+      if (!label || (known && known.indexOf(label.toLowerCase()) < 0)) { unassigned += 1; return; }
       const key = label.toLowerCase();
       if (!meals.has(key)) meals.set(key, { label, dishes: [] });
       meals.get(key).dishes.push({ portions: num(x.portions) || people, safe: Array.isArray(x.safe) ? x.safe : [] });
     });
 
     const issues = [];
+    const tally = [];
     // Everyone to feed at a meal: each dietary group, then the people with no restrictions (id null).
     const eaters = diet.groups.concat(diet.open > 0 ? [{ id: null, count: diet.open }] : []);
     meals.forEach((m) => {
+      const before = issues.length;
+      const row = { label: m.label, dishes: m.dishes.length, portions: m.dishes.reduce((s, d) => s + d.portions, 0), people, ok: true };
+      tally.push(row);
+      const done = () => { row.ok = issues.length === before; };
       let flagged = false;
       diet.groups.forEach((g) => {
         const have = m.dishes.reduce((s, d) => s + (d.safe.indexOf(g.id) >= 0 ? d.portions : 0), 0);
@@ -68,7 +76,7 @@
           ? `${m.label}: nothing marked safe for ${g.name}`
           : `${m.label}: ${plural(have, 'safe portion')} for ${g.count} ${g.name}`);
       });
-      if (flagged || eaters.length > 12) return;
+      if (flagged || eaters.length > 12) return done();
       // Can every person get a portion they can eat? True when no set of groups
       // needs more portions than the dishes open to that set can supply.
       for (let mask = 1; mask < 1 << eaters.length; mask++) {
@@ -83,15 +91,18 @@
           break;
         }
       }
+      done();
     });
-    if (dishes.length && meals.size < mealsPerDay) issues.push(`${meals.size} of ${plural(mealsPerDay, 'meal')} planned`);
+    if (dishes.length && mealList) mealList.forEach((m) => { if (!meals.has(m.toLowerCase())) issues.push(`No ${m} planned`); });
+    else if (dishes.length && meals.size < mealsPerDay) issues.push(`${meals.size} of ${plural(mealsPerDay, 'meal')} planned`);
     if (unassigned) issues.push(`${plural(unassigned, 'dish').replace('dishs', 'dishes')} not assigned to a meal`);
-    return { planned: meals.size, needed: mealsPerDay, unassigned, issues, empty: dishes.length === 0, ok: dishes.length > 0 && issues.length === 0 };
+    return { planned: meals.size, needed: mealsPerDay, unassigned, issues, meals: tally, empty: dishes.length === 0, ok: dishes.length > 0 && issues.length === 0 };
   }
 
   function calc(q) {
     const people = num(q.people);
-    const mealsPerDay = num(q.mealsPerDay);
+    const mealList = Array.isArray(q.meals) ? q.meals.map((m) => String(m || '').trim()).filter(Boolean) : null;
+    const mealsPerDay = mealList ? mealList.length : num(q.mealsPerDay);
     const weeks = num(q.weeks) || 1;
     const days = Array.isArray(q.days) ? q.days : [];
     const daysPerWeek = days.length;
@@ -114,7 +125,7 @@
       const prep = num(d.prep);
       const cook = num(d.cook);
       const hours = prep + cook;
-      return { id: d.id, label: d.label || '', dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k), coverage: coverage(d, people, mealsPerDay, diet) };
+      return { id: d.id, label: d.label || '', dishes, groceries, prep, cook, hours, price: cents(groceries + hours * rate * k), coverage: coverage(d, people, mealsPerDay, diet, mealList) };
     });
 
     const prepHours = cents(dayTotals.reduce((s, d) => s + d.prep, 0) * weeks);

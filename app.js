@@ -19,6 +19,8 @@
   const DEFAULT_LOGO = 'logo.png';
   const logoSrc = () => settings.logo || DEFAULT_LOGO;
 
+  const MEAL_PRESETS = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+
   const defaultSettings = {
     business: 'Watanabe Kitchen',
     tagline: 'home cooked japanese meals for those you call family.',
@@ -46,7 +48,7 @@
     return {
       id: uid(), number: '', date: today(), validDays: 14,
       client: { name: '', email: '' }, title: '', intro: '',
-      people: 2, mealsPerDay: 3, weeks: 1,
+      people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'], weeks: 1,
       groups: [],
       days: [blankDay(1)],
       rate: settings ? settings.rate : 75,
@@ -68,6 +70,13 @@
     }
     if (!out.days.length) out.days = [blankDay(1)];
     out.groups = Array.isArray(out.groups) ? out.groups : [];
+    if (saved && !Array.isArray(saved.meals)) {
+      // Older quotes had a number of meals and free-typed labels: keep the labels, then top up to the number.
+      const used = [];
+      (out.days || []).forEach((d) => (d.dishes || []).forEach((x) => { const m = (x.meal || '').trim(); if (m && !used.some((u) => u.toLowerCase() === m.toLowerCase())) used.push(m); }));
+      MEAL_PRESETS.forEach((m) => { if (used.length < (Number(saved.mealsPerDay) || 0) && !used.some((u) => u.toLowerCase() === m.toLowerCase())) used.push(m); });
+      out.meals = used;
+    }
     out.days.forEach((d) => {
       if (!Array.isArray(d.dishes)) d.dishes = [];
       d.dishes.forEach((x) => { x.meal = x.meal || ''; x.safe = Array.isArray(x.safe) ? x.safe : []; });
@@ -92,7 +101,30 @@
   }
   function fillForm() {
     $$('#form [data-k]').forEach((el) => fillInput(el, getPath(q, el.dataset.k)));
-    renderGroups(); renderDays(); renderExtras(); renderThumbs(); refresh();
+    renderMeals(); renderGroups(); renderDays(); renderExtras(); renderThumbs(); refresh();
+  }
+
+  /* ---------- meals for the job ---------- */
+  const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const mealInList = (m) => q.meals.find((x) => sameText(x, m)) || '';
+  function renderMeals() {
+    const custom = q.meals.filter((m) => !MEAL_PRESETS.some((p) => sameText(p, m)));
+    $('#meals').innerHTML = MEAL_PRESETS.concat(custom).map((m) => {
+      const on = !!mealInList(m);
+      return `<button type="button" class="chip${on ? ' on' : ''}" data-meal="${esc(m)}" aria-pressed="${on}">${esc(m)}</button>`;
+    }).join('');
+  }
+  function setMeal(name, on) {
+    name = String(name || '').trim(); if (!name) return;
+    if (on && !mealInList(name)) {
+      // Keep the usual order: presets first, then her own in the order added.
+      const order = MEAL_PRESETS.concat(q.meals.filter((m) => !MEAL_PRESETS.some((p) => sameText(p, m))), [name]);
+      q.meals = order.filter((m, i) => order.findIndex((o) => sameText(o, m)) === i && (mealInList(m) || sameText(m, name)));
+    } else if (!on) {
+      q.meals = q.meals.filter((m) => !sameText(m, name));
+      q.days.forEach((d) => d.dishes.forEach((x) => { if (sameText(x.meal, name)) x.meal = ''; }));
+    }
+    renderMeals(); renderDays(); refresh();
   }
 
   /* ---------- dietary groups ---------- */
@@ -116,7 +148,10 @@
   function dishRow(x) {
     return `
       <div class="dish" data-dish="${esc(x.id)}">
-        <input type="text" data-f="meal" list="mealLib" value="${esc(x.meal)}" placeholder="Meal" aria-label="Meal this dish belongs to">
+        <select data-f="meal" class="${mealInList(x.meal) ? '' : 'unset'}" aria-label="Meal this dish belongs to">
+          <option value="">Choose…</option>
+          ${q.meals.map((m) => `<option value="${esc(m)}"${sameText(m, x.meal) ? ' selected' : ''}>${esc(m)}</option>`).join('')}
+        </select>
         <input type="text" data-f="name" list="dishLib" value="${esc(x.name)}" placeholder="Dish" aria-label="Dish name">
         <input type="text" data-f="desc" value="${esc(x.desc)}" placeholder="What the client reads on the menu" aria-label="Description">
         <input type="text" data-f="size" value="${esc(x.size)}" placeholder="6 oz, 1 bowl" aria-label="Portion size">
@@ -127,8 +162,6 @@
       </div>`;
   }
   function renderDays() {
-    const used = q.days.flatMap((d) => d.dishes.map((x) => (x.meal || '').trim())).filter(Boolean);
-    $('#mealLib').innerHTML = Array.from(new Set(['Breakfast', 'Lunch', 'Dinner', 'Snack'].concat(used))).map((m) => `<option value="${esc(m)}">`).join('');
     $('#days').innerHTML = q.days.map((d) => `
       <div class="day" data-day="${esc(d.id)}">
         <div class="day-head">
@@ -200,7 +233,7 @@
     const hit = lib.dishes.find((d) => d.name.toLowerCase() === (dish.name || '').trim().toLowerCase());
     if (!hit || dish.desc || dish.size || dish.groceries) return false;
     dish.name = hit.name; dish.desc = hit.desc; dish.size = hit.size; dish.groceries = scaled(hit.perPortion, dish.portions);
-    if (!dish.meal) dish.meal = hit.meal;
+    if (!dish.meal) dish.meal = mealInList(hit.meal);
     if (!dish.safe.length) dish.safe = safeIds(hit.safeNames);
     ['meal', 'name', 'desc', 'size', 'groceries'].forEach((f) => fillInput($(`[data-f="${f}"]`, row), dish[f]));
     $$('.chip', row).forEach((c) => c.classList.toggle('on', dish.safe.indexOf(c.dataset.safe) >= 0));
@@ -210,7 +243,7 @@
     const src = lib.days.find((d) => d.key === key); if (!src) return;
     q.days.push({
       id: uid(), label: src.label, prep: src.prep, cook: src.cook,
-      dishes: src.items.map((it) => ({ id: uid(), meal: it.meal, name: it.name, desc: it.desc, size: it.size, portions: '', groceries: scaled(it.perPortion, ''), safe: safeIds(it.safeNames) })),
+      dishes: src.items.map((it) => ({ id: uid(), meal: mealInList(it.meal), name: it.name, desc: it.desc, size: it.size, portions: '', groceries: scaled(it.perPortion, ''), safe: safeIds(it.safeNames) })),
     });
     renderDays(); refresh();
   }
@@ -283,7 +316,7 @@
     if (c.diet.over) bad.unshift({ name: 'Dietary groups', issues: [`add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}`] });
     return `<h3>Coverage</h3>` + (bad.length
       ? `<div class="cover warn"><ul>${bad.map((d) => d.issues.map((s) => `<li>${esc(d.name)}: ${esc(s)}</li>`).join('')).join('')}</ul></div>`
-      : `<div class="cover">Every day has ${plural(c.mealsPerDay, 'meal')} planned and a portion for everyone.</div>`);
+      : `<div class="cover">Every day has all ${plural(c.mealsPerDay, 'meal')} and a portion for everyone.</div>`);
   }
 
   function renderSummary(c) {
@@ -327,9 +360,11 @@
       $('.day-sum', node).textContent = `${money(t.groceries)} groceries · ${t.hours} hrs · ${money(t.price)} for the day`;
       const cv = t.coverage; const cover = $('.cover', node);
       cover.className = 'cover' + (cv.ok ? '' : ' warn');
-      cover.innerHTML = cv.empty ? '' : cv.ok
-        ? `Covered: ${plural(cv.planned, 'meal')} planned, a portion for everyone at each.`
-        : `<ul>${cv.issues.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`;
+      // Portions on the menu against people to feed, meal by meal, then anything that falls short.
+      const tally = cv.meals.map((m) => `<span class="${m.ok ? 'ok' : 'short'}">${esc(m.label)}: ${plural(m.portions, 'portion')} for ${c.people}</span>`).join('');
+      cover.innerHTML = cv.empty ? '' : `<div class="tally">${tally}</div>` + (cv.ok
+        ? `Covered: every meal has a portion for everyone.`
+        : `<ul>${cv.issues.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`);
       $$('.dish[data-dish]', node).forEach((row) => {
         const x = t.dishes.find((d) => d.id === row.dataset.dish); if (!x) return;
         $('[data-f="portions"]', row).placeholder = c.people || '';
@@ -413,7 +448,9 @@
   let lastCalc = null;
   function refresh() {
     const c = (lastCalc = WKCalc.calc(q));
-    $('#servingsHint').textContent = `${plural(c.serviceDays, 'cooking day')} and ${plural(c.servings, 'meal')} in all.`;
+    $('#servingsHint').textContent = c.mealsPerDay
+      ? `${plural(c.mealsPerDay, 'meal')} per person a day: ${plural(c.serviceDays, 'cooking day')} and ${plural(c.servings, 'meal')} in all.`
+      : 'Tick at least one meal so the per-meal price and the coverage check can work.';
     const gh = $('#groupHint'); gh.className = 'hint';
     if (c.diet.over) { gh.className = 'status err'; gh.textContent = `The groups add up to ${c.diet.restricted}, more than ${plural(c.people, 'person', 'people')}.`; }
     else gh.textContent = c.diet.groups.length ? `${plural(c.diet.open, 'person', 'people')} with no restrictions.` : '';
@@ -453,7 +490,7 @@
   }
   /* The copy stored in the sheet: no image data, and the day count the sheet's columns expect. */
   function leanQuote() {
-    return Object.assign({}, q, { daysPerWeek: q.days.length, photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
+    return Object.assign({}, q, { daysPerWeek: q.days.length, mealsPerDay: q.meals.length, photos: q.photos.map((p) => ({ id: p.id, driveId: p.driveId, caption: p.caption })) });
   }
   async function saveToSheet() {
     const todo = q.photos.filter((p) => p.dataUrl && !p.driveId);
@@ -489,6 +526,7 @@
     if (row && e.target.dataset.f) {
       const dish = day.dishes.find((x) => x.id === row.dataset.dish);
       if (dish) dish[e.target.dataset.f] = e.target.dataset.f === 'portions' ? (e.target.value === '' ? '' : parseFloat(e.target.value)) : readInput(e.target);
+      if (e.target.dataset.f === 'meal') e.target.classList.toggle('unset', !e.target.value);
       // Picking a suggestion (not ordinary typing) pulls in the rest of that dish.
       if (dish && e.target.dataset.f === 'name' && e.inputType !== 'insertText' && !/^delete/.test(e.inputType || '')) fillFromLibrary(dish, row);
     } else if (e.target.dataset.df) {
@@ -505,10 +543,18 @@
   });
   daysEl.addEventListener('keydown', (e) => {
     // Enter in a dish row starts the next dish.
-    if (e.key !== 'Enter' || !e.target.closest('[data-dish]')) return;
+    if (e.key !== 'Enter' || !e.target.closest('[data-dish]') || e.target.tagName === 'SELECT') return;
     e.preventDefault();
     addDish(findDay(e.target), e.target.closest('[data-dish]').dataset.dish);
   });
+  $('#meals').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-meal]'); if (!b) return;
+    setMeal(b.dataset.meal, !mealInList(b.dataset.meal));
+  });
+  const addOwnMeal = () => { const el = $('#newMeal'); setMeal(el.value, true); el.value = ''; };
+  $('#addMeal').onclick = addOwnMeal;
+  $('#newMeal').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addOwnMeal(); } });
+
   const groupsEl = $('#groups');
   groupsEl.addEventListener('input', (e) => {
     const row = e.target.closest('[data-group]'); const g = row && q.groups.find((o) => o.id === row.dataset.group);

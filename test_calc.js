@@ -87,8 +87,24 @@ assert.deepStrictEqual(v.issues, ['Dinner: 1 safe portion for 2 Vegetarian']);
 v = cov({ people: 2, mealsPerDay: 1, weeks: 1, groups: [{ id: 'v', name: 'Vegan', count: 1 }, { id: 'g', name: 'Gluten-free', count: 1 }],
   days: [{ id: 'a', dishes: [d('Dinner', 'Rice bowl', { portions: 1, safe: ['v', 'g'] })] }] });
 assert.deepStrictEqual(v.issues, ['Dinner: 1 portion for 2 people']);
+// meals chosen for the job: the count comes from the list, and a missing meal is named
+let cc = calc({ people: 4, meals: ['Breakfast', 'Lunch', 'Dinner'], weeks: 1, rate: 50,
+  days: [{ id: 'a', dishes: [d('Breakfast', 'Okayu'), d('dinner', 'Short rib'), d('Brunch', 'Tamago')] }] });
+assert.deepStrictEqual([cc.mealsPerDay, cc.servings], [3, 12]);
+assert.deepStrictEqual(cc.dayTotals[0].coverage.issues, ['No Lunch planned', '1 dish not assigned to a meal']);
+cc = calc({ people: 4, meals: ['Dinner'], weeks: 1, days: [{ id: 'a', dishes: [d('Dinner', 'Short rib')] }] });
+assert.strictEqual(cc.dayTotals[0].coverage.ok, true);
+// the per-meal tally the day card shows: portions on the menu against people to feed
+cc = calc({ people: 7, meals: ['Breakfast', 'Snack'], weeks: 1,
+  days: [{ id: 'a', dishes: [d('Breakfast', 'A', { portions: 4 }), d('Breakfast', 'B', { portions: 4 }), d('Snack', 'C', { portions: 5 })] }] });
+assert.deepStrictEqual(cc.dayTotals[0].coverage.meals, [
+  { label: 'Breakfast', dishes: 2, portions: 8, people: 7, ok: true },
+  { label: 'Snack', dishes: 1, portions: 5, people: 7, ok: false },
+]);
+assert.deepStrictEqual(cc.dayTotals[0].coverage.issues, ['Snack: 5 portions for 7 people']);
+
 // groups larger than the headcount are reported; a day with no dishes is neither ok nor an issue
-let cc = calc({ ...veg, people: 1, groups: [{ id: 'v', name: 'Vegetarian', count: 3 }], days: [{ id: 'a', dishes: [] }] });
+cc = calc({ ...veg, people: 1, groups: [{ id: 'v', name: 'Vegetarian', count: 3 }], days: [{ id: 'a', dishes: [] }] });
 assert.strictEqual(cc.diet.over, true);
 assert.deepStrictEqual([cc.dayTotals[0].coverage.empty, cc.dayTotals[0].coverage.issues], [true, []]);
 // coverage never changes a price

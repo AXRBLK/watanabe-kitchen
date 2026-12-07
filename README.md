@@ -28,14 +28,16 @@ creates invoices there.
 
 ## Coverage and dietary needs
 
-- Each dish is given a meal (Breakfast, Dinner, or any label). Dishes sharing a
-  meal on a day are eaten together.
+- The meals a job includes (Breakfast, Lunch, Dinner, Snack, or her own) are
+  ticked under "how many". That list is the Meal dropdown on every dish, and its
+  length is "meals per person per day".
 - Dietary groups are named subsets of the headcount (presets: gluten-free,
   dairy-free, vegetarian, vegan, anti-inflammatory, postpartum; or any name).
   Each person is in at most one group. Each dish is marked with the groups it
   is safe for; those labels print on the PDF.
-- A day is covered when it has at least "meals per person per day" meals and, at
-  every meal, each person can get a portion of something they can eat. People
+- A day is covered when every ticked meal has a dish and, at every meal, each
+  person can get a portion of something they can eat. Each day card shows the
+  portions on the menu against the people to feed, meal by meal. People
   in a group are fed only from dishes marked safe for it.
 - Coverage is a warning only. It never changes a price or blocks an export.
 
