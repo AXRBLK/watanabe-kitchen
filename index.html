@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261207f">
+<link rel="stylesheet" href="styles.css?v=20261207g">
 </head>
 <body>
 
@@ -33,21 +33,15 @@
 
       <section>
         <h2>who &amp; when</h2>
+        <label>Client name <input type="text" data-k="client.name" placeholder="P-Chan Blobbins"></label>
         <div class="row two">
-          <label>Client name <input type="text" data-k="client.name" placeholder="P-Chan Blobbins"></label>
           <label>Client email <input type="email" data-k="client.email" placeholder="optional"></label>
+          <label>Client address <textarea rows="2" data-k="client.address" placeholder="Street, city, state, ZIP (printed on the invoice)"></textarea></label>
         </div>
-        <label>Client address <textarea rows="2" data-k="client.address" placeholder="Street, city, state, ZIP (printed on the invoice)"></textarea></label>
-        <label>What you're quoting <input type="text" data-k="title" placeholder="Postpartum meals, two weeks"></label>
         <div class="row two">
+          <label>What you're quoting <input type="text" data-k="title" placeholder="Postpartum meals, two weeks"></label>
           <label>Quote date <input type="date" data-k="date"></label>
-          <span></span>
         </div>
-        <div class="row two">
-          <label>Start date <input type="date" data-k="start"></label>
-          <label id="endWrap">End date <input type="date" data-k="end"></label>
-        </div>
-        <p class="hint" id="dateHint"></p>
         <label>A note to the client <textarea rows="3" data-k="intro" placeholder="Shown under the title on the PDF"></textarea></label>
       </section>
 
@@ -66,6 +60,11 @@
             </div>
           </div>
         </div>
+        <div class="row two">
+          <label>Start date <input type="date" data-k="start"></label>
+          <label id="endWrap">End date <input type="date" data-k="end"></label>
+        </div>
+        <p class="hint" id="dateHint"></p>
         <div id="weekdayWrap" hidden>
           <h3>Serving on</h3>
           <div class="presets" id="weekdays"></div>
@@ -341,7 +340,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261207f"></script>
-<script src="app.js?v=20261207f"></script>
+<script src="calc.js?v=20261207g"></script>
+<script src="app.js?v=20261207g"></script>
 </body>
 </html>
