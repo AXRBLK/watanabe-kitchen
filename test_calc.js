@@ -243,3 +243,11 @@ assert.strictEqual(rq({ roundUp5: true, headline: 'meal' }).views.meal, 40);
 assert.strictEqual(calc({ people: 10, meals: ['Dinner'], rate: 10, days: [{ id: 'a', prep: 1, cook: 1, dishes: [] }], schedule: { mode: 'days', count: 1 }, round5: 'down', headline: 'meal' }).views.meal, 2);
 
 console.log('calc: all assertions passed');
+
+{ // keep the quoted grocery markup when billing actual spend
+  const W = require('./calc.js');
+  const c = { markupOn: { groceries: true }, markupPct: 20, markupParts: { labor: 0, groceries: 800, extras: 0, rounding: 0 }, labor: 5300, extras: 0, taxOn: {}, taxPct: 0 };
+  const keep = W.reprice(c, 2750, true), on = W.reprice(c, 2750);
+  console.assert(keep.total === 8850 && on.total === 8600, 'keep/actual', keep.total, on.total);
+  console.log('keep markup:', keep.total, 'markup on actual:', on.total);
+}

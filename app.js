@@ -201,7 +201,7 @@
     if (sig === listSig) return; listSig = sig;
     const active = document.activeElement;
     if (!$('#actuals').contains(active)) renderActuals();
-    if (!$('#thumbs').contains(active)) renderThumbs();
+    if (!$('#thumbs').contains(active)) renderThumbs(); else fillPhotoDishList();
   }
 
   /* ---------- schedule: X days, or N weeks on chosen weekdays ---------- */
@@ -237,7 +237,7 @@
       delete day.weekday;
       if (!String(day.label || '').trim() || /^Day \d+$/.test(String(day.label).trim())) day.label = 'Day ' + (q.days.length + 1);
     }
-    q.days.push(day); syncWeekdays();
+    q.days.push(day); activeDay = day.id; syncWeekdays();
     if (q.schedule.mode === 'days' && (Number(q.schedule.count) || 0) < q.days.length) q.schedule.count = q.days.length;
     return true;
   }
@@ -404,10 +404,26 @@
           ${namedGroups().length ? `<div class="safe"><span>Of those, safe for</span>${namedGroups().map((g) => `<label>${esc(g.name)} <input type="number" min="0" step="1" data-sf-safe="${esc(g.id)}" value="${s.safe[g.id] === undefined ? '' : esc(s.safe[g.id])}"></label>`).join('')}</div>` : ''}
         </div>`;
   }
+  /* With several menu days, one day's table shows at a time; tabs pick which. */
+  let activeDay = '';
+  const shownDays = () => {
+    if (q.days.length <= 1) return q.days;
+    if (!q.days.some((d) => d.id === activeDay)) activeDay = q.days[0].id;
+    return q.days.filter((d) => d.id === activeDay);
+  };
+  const tabLabel = (d, i) => (q.schedule.mode === 'weeks' && d.weekday != null && isDefaultLabel(d.label) ? WEEKDAY_SHORT[d.weekday] : dayName(d, i));
+  function renderDayTabs() {
+    const tabs = $('#dayTabs');
+    if (q.days.length <= 1) { tabs.innerHTML = ''; return; }
+    tabs.innerHTML = q.days.map((d, i) => `<button type="button" class="day-tab blank${d.id === activeDay ? ' on' : ''}" role="tab" aria-selected="${d.id === activeDay}" data-tab="${esc(d.id)}">${esc(tabLabel(d, i))}</button>`).join('');
+  }
+  function showDay(id) { activeDay = id; renderDays(); refresh(); }
   function renderDays() {
     renderMenuMode();
     const seasonal = q.menuMode === 'seasonal';
-    $('#days').innerHTML = q.days.map((d) => `
+    const visible = shownDays();
+    renderDayTabs();
+    $('#days').innerHTML = visible.map((d) => `
       <div class="day" data-day="${esc(d.id)}">
         <div class="day-head">
           <input type="text" class="day-label" data-df="label" value="${esc(d.label)}" placeholder="Monday" aria-label="Day name">
@@ -464,7 +480,7 @@
       });
     });
     lib = { dishes: Array.from(dishes.values()).sort((a, b) => a.name.localeCompare(b.name)), days };
-    renderLibrary();
+    renderLibrary(); fillPhotoDishList();
   }
   function renderLibrary() {
     $('#dishLib').innerHTML = lib.dishes.map((d) => `<option value="${esc(d.name)}" label="${esc([d.perPortion > 0 ? money(d.perPortion) + ' a portion' : '', d.from].filter(Boolean).join(' · '))}"></option>`).join('');
@@ -551,16 +567,21 @@
       img.src = url;
     });
   }
-  /* Dishes a photo can be linked to: each named dish once, even if it appears on several days. */
+  /* Suggestions for "what's in this photo": this menu's dishes first (in either menu mode), then dishes from saved quotes. She can also type anything. */
   function photoDishes() {
-    if (q.menuMode === 'seasonal') return [];
     const seen = new Map();
     q.days.forEach((d) => orderedDishes(d).forEach((x) => {
       const name = (x.name || '').trim(); if (!name || seen.has(name.toLowerCase())) return;
       const meal = mealInList(x.meal);
-      seen.set(name.toLowerCase(), { name, label: meal ? `${name} (${meal})` : name });
+      seen.set(name.toLowerCase(), { name, label: meal ? `On this menu · ${meal}` : 'On this menu' });
     }));
+    lib.dishes.forEach((d) => { const k = d.name.toLowerCase(); if (!seen.has(k)) seen.set(k, { name: d.name, label: d.fromQuote ? `From ${d.fromQuote}` : 'From a saved quote' }); });
     return Array.from(seen.values());
+  }
+  function fillPhotoDishList() {
+    let dl = $('#photoDishList');
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'photoDishList'; document.body.appendChild(dl); }
+    dl.innerHTML = photoDishes().map((d) => `<option value="${esc(d.name)}" label="${esc(d.label)}"></option>`).join('');
   }
   /* The default cover (from Settings) is the cover unless she makes one of this quote's photos the cover. */
   const defaultCoverOn = () => !!settings.coverImg && (q.useDefaultCover !== false || !q.photos.some((p) => p.dataUrl || p.driveId));
@@ -573,11 +594,11 @@
           ${defaultCoverOn() ? '<span class="tag">Cover</span>' : '<button type="button" data-default-cover>Make cover</button>'}
         </div>
       </div>` : '';
-    const dishes = photoDishes();
+    fillPhotoDishList();
     $('#thumbs').innerHTML = dflt + q.photos.map((p, i) => `
       <div class="thumb" data-id="${esc(p.id)}">
         ${p.dataUrl ? `<img src="${p.dataUrl}" alt="">` : '<div class="ph"></div>'}
-        ${dishes.length ? `<select data-f="dish" aria-label="Which dish is this?"><option value="">Which dish is this?</option>${dishes.map((d) => `<option value="${esc(d.name)}"${sameText(d.name, p.dish) ? ' selected' : ''}>${esc(d.label)}</option>`).join('')}${p.dish && !dishes.some((d) => sameText(d.name, p.dish)) ? `<option value="${esc(p.dish)}" selected>${esc(p.dish)} (no longer on the menu)</option>` : ''}</select>` : ''}
+        <input type="text" data-f="dish" list="photoDishList" value="${esc(p.dish || '')}" placeholder="What's cooking? Pick a dish or type" aria-label="What's in this photo?">
         <input type="text" data-f="caption" value="${esc(p.caption)}" placeholder="${esc(p.dish ? p.dish + ' (caption)' : 'Caption (optional)')}">
         <div class="bar">
           ${i === 0 && !defaultCoverOn() ? '<span class="tag">Cover</span>' : '<button type="button" data-cover>Make cover</button>'}
@@ -628,7 +649,7 @@
   const cents2 = (v) => WKCalc.cents(v);
 
   const hrs = (n) => `${+Number(n).toFixed(2)} hr${Number(n) === 1 ? '' : 's'}`;
-  /* "3 days × 2 hrs prep = 6 hrs", per menu day: for her eyes only. */
+  /* "2 hrs prep × 3 days = 6 hrs", per menu day: for her eyes only. */
   function hoursBreakdown(c) {
     const many = c.dayTotals.filter((d) => d.uses > 0).length > 1;
     const lines = [];
@@ -636,8 +657,8 @@
       if (!d.uses) return;
       const who = many ? `${dayName(q.days[i] || {}, i)}: ` : '';
       const days = `${d.uses} day${d.uses === 1 ? '' : 's'}`;
-      if (d.prep) lines.push(`${who}${days} × ${hrs(d.prep)} prep = ${hrs(d.prep * d.uses)}`);
-      if (d.cook) lines.push(`${who}${days} × ${hrs(d.cook)} cooking = ${hrs(d.cook * d.uses)}`);
+      if (d.prep) lines.push(`${who}${hrs(d.prep)} prep × ${days} = ${hrs(d.prep * d.uses)}`);
+      if (d.cook) lines.push(`${who}${hrs(d.cook)} cooking × ${days} = ${hrs(d.cook * d.uses)}`);
     });
     return lines.length ? `<div class="sub2">${lines.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : '';
   }
@@ -703,6 +724,12 @@
 
   /* Numbers shown inside the day cards; updated in place so typing never loses focus. */
   function renderDayFigures(c) {
+    // Tab markers: green check when the day is covered, red !! when something's short.
+    $$('#dayTabs [data-tab]').forEach((b) => {
+      const t = c.dayTotals.find((d) => d.id === b.dataset.tab); const cv = t && t.coverage;
+      b.classList.toggle('blank', !cv || cv.empty); b.classList.toggle('ok', !!(cv && cv.ok)); b.classList.toggle('bad', !!(cv && !cv.empty && !cv.ok));
+      b.title = cv && cv.issues.length ? cv.issues.join('\n') : '';
+    });
     $$('#days .day').forEach((node) => {
       const t = c.dayTotals.find((d) => d.id === node.dataset.day); if (!t) return;
       $('.day-sum', node).textContent = `${money(t.groceries)} groceries · ${t.hours} hrs · ${money(t.price)} for the day` + (t.uses !== 1 ? ` · served ${t.uses}×` : '');
@@ -1216,6 +1243,7 @@
       copy.id = uid(); copy.label = ''; copy.dishes.forEach((x) => (x.id = uid()));
       if (q.schedule.mode === 'weeks') { if (!placeDay(copy, day.weekday)) return; }
       else { placeDay(copy); q.days.splice(q.days.indexOf(copy), 1); q.days.splice(q.days.indexOf(day) + 1, 0, copy); }
+      activeDay = copy.id;
       renderSchedule();
     } else if (e.target.closest('[data-del-day]')) {
       if (q.days.length === 1) return;
@@ -1264,6 +1292,7 @@
     renderSchedule(); renderDays(); refresh();
   });
   $('#rotationHint').addEventListener('click', (e) => { if (e.target.closest('[data-copy-forward]')) copyForward(); });
+  $('#dayTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showDay(b.dataset.tab); });
   $('#addDay').onclick = () => { if (placeDay(blankDay(q.days.length + 1))) { renderSchedule(); renderDays(); refresh(); } };
   $$('.seg [data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   $('#repeatN').addEventListener('input', (e) => {
@@ -1411,7 +1440,12 @@
       $('input[name="invG"][value="estimate"]').checked = true;
       if (hasActual) {
         $('#invGEst').textContent = `the estimate, ${money(lastCalc.groceries)} (invoice total ${money(lastCalc.total)})`;
-        $('#invGAct').textContent = `what was actually spent, ${money(lastCalc.actual.total)} (invoice total ${money(WKCalc.reprice(lastCalc, lastCalc.actual.total).total)})`;
+        const act = lastCalc.actual.total; const mq = lastCalc.markupParts.groceries || 0;
+        const onActual = WKCalc.reprice(lastCalc, act); const keep = WKCalc.reprice(lastCalc, act, true);
+        const showKeep = mq > 0 && keep.total !== onActual.total;
+        $('#invGKeepWrap').hidden = !showKeep;
+        $('#invGKeep').textContent = `what was actually spent, ${money(act)}, keeping the quoted ${money(mq)} grocery markup (invoice total ${money(keep.total)})`;
+        $('#invGAct').textContent = `what was actually spent, ${money(act)}${showKeep ? `, markup on the actual (${money(onActual.markupParts.groceries)})` : ''} (invoice total ${money(onActual.total)})`;
       }
       $('#dlgInvoice').showModal();
     }
@@ -1422,8 +1456,8 @@
     try {
       await saveToSheet();
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
-      const billActual = lastCalc.actual.total > 0 && $('input[name="invG"]:checked').value === 'actual';
-      const billed = billActual ? WKCalc.reprice(lastCalc, lastCalc.actual.total) : lastCalc;
+      const pick = lastCalc.actual.total > 0 ? $('input[name="invG"]:checked').value : 'estimate';
+      const billed = pick === 'estimate' ? lastCalc : WKCalc.reprice(lastCalc, lastCalc.actual.total, pick === 'keep');
       const sum = summaryForSheet(billed); const breakdown = q.showBreakdown !== false;
       const invDate = $('#invDate').value || today(); const terms = parseInt($('#invTerms').value, 10) || 0;
       const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, payment: settings.payment } });

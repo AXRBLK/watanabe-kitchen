@@ -322,9 +322,10 @@
   }
 
   /* The same quote with a different grocery amount billed (e.g. actual spend instead of the estimate). */
-  function reprice(c, groceries) {
+  /* Bill a different grocery figure. keepMarkup: the grocery markup stays at the quoted dollar amount instead of following the new figure. */
+  function reprice(c, groceries, keepMarkup) {
     const g = cents(num(groceries));
-    const mg = c.markupOn.groceries ? cents((g * c.markupPct) / 100) : 0;
+    const mg = keepMarkup ? (c.markupParts.groceries || 0) : c.markupOn.groceries ? cents((g * c.markupPct) / 100) : 0;
     const markup = cents(c.markupParts.labor + mg + c.markupParts.extras + (c.markupParts.rounding || 0));
     const service = cents(c.labor + markup);
     const subtotal = cents(service + g + c.extras);

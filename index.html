@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206w">
+<link rel="stylesheet" href="styles.css?v=20261206y">
 </head>
 <body>
 
@@ -94,12 +94,13 @@
         <label id="seasonalNoteWrap">A note about the menu, for the client <textarea rows="3" data-k="seasonalNote"></textarea></label>
         <p class="hint" id="rotationHint"></p>
         <p class="hint" id="detailHint">Build each menu day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
-        <div class="day-switch-row">
+        <div class="day-bar" id="dayBar">
           <label class="switch" id="applyAllWrap" hidden>
             <input type="checkbox" id="applyAll" role="switch">
             <span class="track" aria-hidden="true"><span class="knob"></span></span>
             <span class="switch-text">Apply to all days</span>
           </label>
+          <div class="day-tabs" id="dayTabs" role="tablist" aria-label="Menu days"></div>
         </div>
         <div id="days"></div>
         <div class="day-tools">
@@ -322,6 +323,7 @@
     <div id="invGroceries" hidden>
       <p class="hint">Bill groceries at:</p>
       <label class="check"><input type="radio" name="invG" value="estimate" checked> <span id="invGEst"></span></label>
+      <label class="check" id="invGKeepWrap"><input type="radio" name="invG" value="keep"> <span id="invGKeep"></span></label>
       <label class="check"><input type="radio" name="invG" value="actual"> <span id="invGAct"></span></label>
     </div>
     <p class="status" id="invoiceStatus"></p>
@@ -337,7 +339,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261206w"></script>
-<script src="app.js?v=20261206w"></script>
+<script src="calc.js?v=20261206y"></script>
+<script src="app.js?v=20261206y"></script>
 </body>
 </html>
