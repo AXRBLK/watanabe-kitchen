@@ -316,3 +316,5 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   grocery budget; pick the whole job, a week or a menu day) or a materials & misc. line
   ("Materials: Ice") or "Other materials & misc.". Those are compared with what the line was quoted at, kept
   apart from groceries, and count in You keep and Reports.
+- Past client: the "Past client…" menu beside Client name lists clients from saved
+  quotes (newest details for each); picking one fills in name, email, phone and address.

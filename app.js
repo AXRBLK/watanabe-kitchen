@@ -60,7 +60,7 @@
   const hadDraft = !!readJSON(LS_DRAFT);
   let q = migrate(readJSON(LS_DRAFT));
   // Dishes and days from quotes already saved to the sheet, for reuse.
-  let lib = { dishes: [], days: [] };
+  let lib = { dishes: [], days: [], clients: [] };
 
   function readJSON(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
@@ -503,9 +503,12 @@
   /* ---------- reuse from past quotes ---------- */
   /* Past quotes arrive newest first. A dish that appears more than once keeps its most recent version. */
   function buildLibrary(saved) {
-    const dishes = new Map(); const days = [];
+    const dishes = new Map(); const days = []; const clients = new Map();
     (saved || []).forEach((entry) => {
       const pq = migrate(entry.quote); const people = Number(pq.people) || 0;
+      // Past clients, newest details first (the list arrives newest first).
+      const cl = pq.client || {}; const ck = String(cl.name || '').trim().toLowerCase();
+      if (ck && !clients.has(ck)) clients.set(ck, { name: cl.name.trim(), email: cl.email || '', phone: cl.phone || '', address: cl.address || '', from: pq.number || '' });
       const ran = ranText(WKCalc.calc(pq).actual.ratio);
       const from = [pq.number, pq.client && pq.client.name, ran && 'groceries ran ' + ran].filter(Boolean).join(' · ');
       pq.days.forEach((d, i) => {
@@ -521,9 +524,22 @@
         items.forEach((it) => { const k = it.name.toLowerCase(); if (!dishes.has(k)) dishes.set(k, Object.assign({ from }, it)); });
       });
     });
-    lib = { dishes: Array.from(dishes.values()).sort((a, b) => a.name.localeCompare(b.name)), days };
-    renderLibrary(); fillPhotoDishList();
+    lib = { dishes: Array.from(dishes.values()).sort((a, b) => a.name.localeCompare(b.name)), days, clients: Array.from(clients.values()).sort((a, b) => a.name.localeCompare(b.name)) };
+    renderLibrary(); fillPhotoDishList(); renderClientPick();
   }
+  /* Past clients: pick one to fill in name, email, phone and address. */
+  function renderClientPick() {
+    const list = lib.clients || [];
+    const sel = $('#clientPick'); sel.hidden = !list.length;
+    sel.innerHTML = `<option value="">Past client…</option>${list.map((c, i) => `<option value="${i}">${esc(c.name)}${c.from ? ' · ' + esc(c.from) : ''}</option>`).join('')}`;
+  }
+  $('#clientPick').addEventListener('change', (e) => {
+    const c = (lib.clients || [])[Number(e.target.value)]; e.target.value = '';
+    if (!c) return;
+    q.client = Object.assign({}, q.client, { name: c.name, email: c.email, phone: c.phone, address: c.address });
+    ['name', 'email', 'phone', 'address'].forEach((k) => fillInput($(`[data-k="client.${k}"]`), q.client[k]));
+    refresh();
+  });
   function renderLibrary() {
     $('#dishLib').innerHTML = lib.dishes.map((d) => `<option value="${esc(d.name)}" label="${esc([d.perPortion > 0 ? money(d.perPortion) + ' a portion' : '', d.from].filter(Boolean).join(' · '))}"></option>`).join('');
     const h = $('#libHint');

@@ -179,6 +179,10 @@ const ACTIONS = {
       try {
         const quote = JSON.parse(String(r[QUOTE_HEADERS.length - 1]));
         quote.number = String(r[1]);
+        // Client name and email edited in the sheet win over the saved copy.
+        quote.client = quote.client || {};
+        if (String(r[qc_('Client')]).trim()) quote.client.name = String(r[qc_('Client')]).trim();
+        if (String(r[qc_('Client email')]).trim()) quote.client.email = String(r[qc_('Client email')]).trim();
         quotes.push({ saved: r[2] instanceof Date ? r[2].getTime() : 0, quote: quote });
       } catch (e) { /* skip a row whose data cell was edited by hand */ }
     });

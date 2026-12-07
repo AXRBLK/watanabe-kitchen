@@ -818,3 +818,9 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .lines .sub2 .hb-day b { font-size: 11px; font-weight: 500; color: var(--cream); }
 .lines .sub2 .hb-day > div { display: flex; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 0; border: 0; }
 .lines .sub2 .hb-head { align-self: flex-start; text-align: left; text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; font-weight: 500; color: var(--cream); margin-bottom: 3px; }
+
+/* Client name with a "Past client…" picker beside it. */
+.client-name { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; margin-bottom: 14px; }
+.client-name label { margin-bottom: 0; }
+.client-name select { width: auto; max-width: 260px; font-family: var(--sans); font-size: 13px; padding: 9px 10px; }
+.client-name:has(select[hidden]) { grid-template-columns: 1fr; }
