@@ -898,7 +898,7 @@ html[data-ui='light'] { --s1: #257de0; --s2: #f47230; --s3: #00a888; --s4: #6a4c
 .pill-btn small { opacity: 0.7; font-size: 11px; }
 .pill-btn .chev { width: 8px; height: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 0.2s; }
 .pill-btn[aria-expanded='true'] .chev { transform: rotate(-135deg) translateY(-1px); }
-.saved-panel { margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px 18px; max-width: 980px; }
+.saved-panel { margin: 14px auto 6px; border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px 18px; max-width: 980px; }
 .saved-panel .saved-list { max-height: 52vh; overflow: auto; }
 body.home .save-fab { display: none !important; }
 body.home .startbar { padding-top: 48px; padding-bottom: 40px; }
