@@ -1195,3 +1195,21 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .home-week .cal-sum { margin: 4px 0 8px; }
 .home-week .cal.week .cal-cell { min-height: 150px; }
 .home-week [data-hw-full] { padding: 8px 16px; font-size: 11px; }
+
+/* Day map: black & white tiles, neon client pins, lettered market pins */
+.day-map .leaflet-tile-pane { filter: grayscale(1) contrast(1.08) brightness(1.02); }
+.map-pin.client i { background: var(--hi); border: 2px solid #1f1f1a; box-shadow: 0 1px 4px rgba(0,0,0,0.4); width: 16px; height: 16px; }
+.map-pin.market i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: #fff; border: 2px solid #1f1f1a; color: #1f1f1a; font: 700 10px/1 var(--sans); font-style: normal; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+.day-markets h5 { margin-top: 14px; }
+.mk-group { margin: 6px 0 10px; }
+.mk-kind { display: flex; align-items: center; gap: 8px; font-family: var(--sans); font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+.mk-dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid currentColor; font: 700 9px/1 var(--sans); font-style: normal; }
+.mk-row { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 1.2fr) minmax(0, 1.4fr) auto; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-family: var(--sans); font-size: 12.5px; }
+.mk-row .dim { color: var(--cream-dim); }
+.mk-hours { font-size: 12px; }
+@media (max-width: 700px) { .mk-row { grid-template-columns: 1fr auto; } .mk-row > :nth-child(2), .mk-row > :nth-child(3) { grid-column: 1 / 2; } }
+
+.cal-legend { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center; margin-bottom: 4px; }
+.cal-legend .lg-group { display: inline-flex; align-items: center; gap: 10px; }
+.cal-legend .lg-title { font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); }
+.cal-legend .rep-legend { margin: 0; }

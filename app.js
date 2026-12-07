@@ -1961,7 +1961,7 @@
     const op = t.closest('[data-open]'); if (op) { openSavedById(op.dataset.open); return; }
     const day = t.closest('[data-day]');
     if (day || t.closest('[data-hw-full]')) {
-      calDays = 'week'; calSel = day ? day.dataset.day : '';
+      calDays = day ? 'week' : 30; calSel = day ? day.dataset.day : ''; // a day opens in its week; the button opens the next 30 days
       setView('reports');
       // Bring the calendar (and the day she clicked) into view once Reports has drawn it.
       let n = 0; const tm = setInterval(() => { const target = $(calSel ? '#calDay' : '#repBody .cal'); if (target || ++n > 60) { clearInterval(tm); if (target) target.closest('.rep-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 120);
@@ -2445,16 +2445,16 @@
       const jobsOn = evs.filter((s) => !s.sub); const subsOn = evs.filter((s) => s.sub).flatMap((s) => s.members);
       detail = `<div class="cal-day" id="calDay"><div class="cal-day-head"><h4>${esc(dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</h4><button type="button" class="mini" data-day-close>Close</button></div>
         ${evs.length ? '' : '<p class="hint">Nothing scheduled.</p>'}
-        ${(() => { const pins = dayPins(jobsOn, subsOn); dayMapPins = pins; return pins.length ? '<div class="day-map" id="dayMap" role="img" aria-label="Map of the client addresses for this day"></div><p class="map-note" id="dayMapNote"></p>' : (evs.length ? '<p class="map-note">Add addresses to see them on a map: client address on the quote, or Address on the meal subscription.</p>' : ''); })()}
+        ${(() => { const pins = dayPins(jobsOn, subsOn); dayMapPins = pins; return pins.length ? '<div class="day-map" id="dayMap" role="img" aria-label="Map of the client addresses for this day, with markets nearby"></div><p class="map-note" id="dayMapNote"></p>' : (evs.length ? '<p class="map-note">Add addresses to see them on a map: client address on the quote, or Address on the meal subscription.</p>' : ''); })()}
         ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${jtCls(s)}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small>${quoteAddr(s) ? `<small>${esc(quoteAddr(s))}</small>` : ''}</div><span class="cd-acts">${dirLink(quoteAddr(s))}<button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></span></div>`; }).join('')}` : ''}
         ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw ${typeCls(x.type)}"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.portions ? plural(x.portions, 'portion') : '', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.address ? `<small>${esc(x.address)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div><span class="cd-acts">${dirLink(x.address)}</span></div>`).join('')}` : ''}
+        ${dayMapPins.length ? '<div class="day-markets" id="dayMarkets"></div>' : ''}
       </div>`;
     }
     const range = week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
     const usedTypes = [...new Set(Object.values(byDay).flat().filter((s) => s.sub).map((s) => s.typeGroup || s.sub.type || ''))];
-    const subLegend = usedTypes.some(Boolean) ? usedTypes.map((t) => [t || 'Meal subscription', 0, typeCls(t)]) : [['Meal subscription', 0, 'tc-violet']];
-    return `${legend([['One-off job', 0, 'jt-one'], ['Recurring job', 0, 'jt-rec']].concat(subLegend))}
-      <p class="st-legend"><span>Quote status</span>${[{ st: 'st-quote', label: 'Quoted' }, { st: 'st-inv', label: 'Invoiced, unpaid' }, { st: 'st-part', label: 'Partly paid' }, { st: 'st-paid', label: 'Paid' }].map((x) => stCell(x)).join('')}</p>
+    const subLegend = usedTypes.map((t) => [t || 'No type', 0, t ? typeCls(t) : 'tc-violet']);
+    return `<div class="cal-legend"><span class="lg-group"><span class="lg-title">Quoted jobs</span>${legend([['One-off', 0, 'jt-one'], ['Recurring', 0, 'jt-rec']])}</span>${subLegend.length ? `<span class="lg-group"><span class="lg-title">Meal subscriptions</span>${legend(subLegend)}</span>` : ''}</div>
       <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'meal subscription delivery', 'meal subscription deliveries')}` : ''} ${range}. Click a day to see everything on it.</p>
       <div class="cal${week ? ' week' : ''}"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>${detail}`;
   }
@@ -2528,7 +2528,7 @@
     for (const p of pins) {
       const ll = await geocode(p.addr); if (!document.body.contains(el)) return;
       if (!ll) { if (p.cls !== 'home') missing.push(p.name); continue; }
-      const icon = L.divIcon({ className: 'map-pin ' + p.cls, html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] });
+      const icon = L.divIcon({ className: 'map-pin ' + (p.cls === 'home' ? 'home' : 'client'), html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] });
       // Tap a pin: straight to directions. Hover (on a computer) shows who it is.
       const m = L.marker(ll, { icon, title: p.name, keyboard: true }).addTo(dayMap);
       if (m.bindTooltip) m.bindTooltip(`<b>${esc(p.name)}</b>${p.sub ? '<br>' + esc(p.sub) : ''}<br><small>${esc(p.addr)}</small><br><small>Tap for directions</small>`, { direction: 'top', offset: [0, -8] });
@@ -2537,6 +2537,75 @@
     }
     if (pts.length === 1) dayMap.setView(pts[0], 13); else if (pts.length) dayMap.fitBounds(pts, { padding: [28, 28], maxZoom: 14 });
     if (note) note.textContent = missing.length ? `Couldn't find on the map: ${missing.join(', ')}. Check those addresses.` : '';
+    if (pts.length) addMarkets(L, dayMap, el, pts);
+  }
+  /* Nearby shopping: Asian markets, organic grocers and farmers markets around the day's stops, with opening hours,
+     from OpenStreetMap (Overpass). Cached in this browser for a week per area. OSM coverage is community-made, so some
+     shops or hours may be missing. */
+  const MARKET_KEY = 'wk.markets.v1';
+  const MARKET_KIND = { asian: ['Asian market', 'A'], organic: ['Organic grocer', 'O'], farmers: ['Farmers market', 'F'] };
+  const ASIAN_NAMES = 'H ?Mart|Nijiya|Marukai|Mitsuwa|Tokyo Central|99 Ranch|Ranch 99|Seafood City|Zion Market|Galleria Market|Hannam|Woori|Arirang|Shin Sen Gumi|Hong Kong Supermarket|Yaohan|Nippan|Enbun|Asian|Oriental|Korean|Japanese|Chinese|Vietnamese|Thai|Filipino|Island Pacific|Seiwa|Uwajimaya|Daiso Market|Lotte|Shun Fat|SF Supermarket|Hawaii Supermarket|Ai Hoa';
+  const ORGANIC_NAMES = 'Whole Foods|Erewhon|Sprouts|Natural Grocers|Lassens|Co-?op|Rainbow Acres|Mother\'?s Market|Organic|Natural Foods|Health Food';
+  function marketKind(t) {
+    const name = t.name || ''; const cu = (t.cuisine || '') + ' ' + (t['origin'] || '');
+    if (t.amenity === 'marketplace' || /farmers'? ?market/i.test(name) || t.shop === 'farm') return 'farmers';
+    if (/asian|japanese|korean|chinese|vietnamese|thai|filipino|taiwanese/i.test(cu) || new RegExp(ASIAN_NAMES, 'i').test(name)) return 'asian';
+    if (/^(only|yes)$/.test(t.organic || '') || new RegExp(ORGANIC_NAMES, 'i').test(name)) return 'organic';
+    return '';
+  }
+  // "Mo-Fr 08:00-21:00; Sa,Su 09:00-20:00" → "Mon–Fri 8am–9pm · Sat, Sun 9am–8pm"
+  function niceHours(h) {
+    if (!h) return '';
+    const D = { Mo: 'Mon', Tu: 'Tue', We: 'Wed', Th: 'Thu', Fr: 'Fri', Sa: 'Sat', Su: 'Sun', PH: 'holidays' };
+    const t = (s) => { const [H, M] = s.split(':').map(Number); const ap = H >= 12 && H < 24 ? 'pm' : 'am'; const h12 = H % 12 || 12; return h12 + (M ? ':' + String(M).padStart(2, '0') : '') + ap; };
+    return String(h).replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g, (m) => D[m]).replace(/(\d{1,2}:\d{2})/g, t).replace(/-/g, '–').replace(/,/g, ', ').replace(/\s*;\s*/g, ' · ').replace(/24\/7/, 'Open 24 hours');
+  }
+  async function fetchMarkets(center, radius) {
+    const key = center.map((x) => x.toFixed(2)).join(',') + '@' + Math.round(radius / 1000);
+    const cache = readJSON(MARKET_KEY) || {}; const hit = cache[key];
+    if (hit && Date.now() - hit.at < 7 * 864e5) return hit.list;
+    const A = `(around:${Math.round(radius)},${center[0]},${center[1]})`;
+    const q = `[out:json][timeout:20];(
+      nwr["shop"~"supermarket|convenience|greengrocer|deli|food"]["cuisine"~"asian|japanese|korean|chinese|vietnamese|thai|filipino|taiwanese",i]${A};
+      nwr["shop"~"supermarket|convenience|greengrocer|deli|food|health_food"]["name"~"${ASIAN_NAMES}|${ORGANIC_NAMES}",i]${A};
+      nwr["shop"]["organic"~"only|yes"]${A};
+      nwr["amenity"="marketplace"]${A};
+      nwr["name"~"farmers'? ?market",i]${A};
+    );out center tags 80;`;
+    const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    if (!res.ok) throw new Error('markets ' + res.status);
+    const j = await res.json(); const seen = new Set();
+    const list = (j.elements || []).map((e) => {
+      const t = e.tags || {}; const kind = marketKind(t); const lat = e.lat ?? (e.center || {}).lat, lon = e.lon ?? (e.center || {}).lon;
+      if (!kind || !t.name || lat == null) return null;
+      const k = t.name.toLowerCase() + Math.round(lat * 500) + Math.round(lon * 500); if (seen.has(k)) return null; seen.add(k);
+      const addr = [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ');
+      return { name: t.name, kind, lat, lon, hours: t.opening_hours || '', addr };
+    }).filter(Boolean);
+    cache[key] = { at: Date.now(), list }; writeJSON(MARKET_KEY, cache);
+    return list;
+  }
+  async function addMarkets(L, map, el, pts) {
+    const box = $('#dayMarkets'); if (!box) return;
+    const c = [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length];
+    const km = (a, b) => { const R = 6371, d1 = ((b[0] - a[0]) * Math.PI) / 180, d2 = ((b[1] - a[1]) * Math.PI) / 180; const x = Math.sin(d1 / 2) ** 2 + Math.cos((a[0] * Math.PI) / 180) * Math.cos((b[0] * Math.PI) / 180) * Math.sin(d2 / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+    const radius = Math.min(10000, Math.max(3000, Math.max(...pts.map((p) => km(c, p))) * 1000 + 2500));
+    box.innerHTML = '<p class="map-note">Looking for markets nearby…</p>';
+    let list; try { list = await fetchMarkets(c, radius); } catch (e) { box.innerHTML = '<p class="map-note">Couldn\'t look up nearby markets right now.</p>'; return; }
+    if (!document.body.contains(el)) return;
+    // Closest first: up to 5 of each kind.
+    const near = (m) => Math.min(...pts.map((p) => km(p, [m.lat, m.lon])));
+    const picks = Object.keys(MARKET_KIND).flatMap((k) => list.filter((m) => m.kind === k).map((m) => Object.assign({ d: near(m) }, m)).sort((x, y) => x.d - y.d).slice(0, 5));
+    if (!picks.length) { box.innerHTML = '<p class="map-note">No Asian markets, organic grocers or farmers markets found nearby on OpenStreetMap.</p>'; return; }
+    picks.forEach((m) => {
+      const [label, letter] = MARKET_KIND[m.kind];
+      const icon = L.divIcon({ className: 'map-pin market', html: `<i>${letter}</i>`, iconSize: [20, 20], iconAnchor: [10, 10] });
+      const mk = L.marker([m.lat, m.lon], { icon, title: m.name, keyboard: true }).addTo(map);
+      if (mk.bindTooltip) mk.bindTooltip(`<b>${esc(m.name)}</b><br>${label}${m.hours ? '<br><small>' + esc(niceHours(m.hours)) + '</small>' : '<br><small>Hours not listed</small>'}<br><small>Tap for directions</small>`, { direction: 'top', offset: [0, -8] });
+      mk.on && mk.on('click', () => window.open(dirUrl(m.addr || `${m.lat},${m.lon}`), '_blank', 'noopener'));
+    });
+    const mi = (m) => m.d * 0.621371;
+    box.innerHTML = `<h5>Markets nearby</h5>${Object.keys(MARKET_KIND).map((k) => { const ms = picks.filter((m) => m.kind === k); return ms.length ? `<div class="mk-group"><span class="mk-kind"><i class="mk-dot">${MARKET_KIND[k][1]}</i>${MARKET_KIND[k][0]}s</span>${ms.map((m) => `<div class="mk-row"><b>${esc(m.name)}</b><span class="dim">${mi(m).toFixed(1)} mi${m.addr ? ' · ' + esc(m.addr) : ''}</span><span class="mk-hours">${m.hours ? esc(niceHours(m.hours)) : '<span class="dim">Hours not listed</span>'}</span>${dirLink(m.addr || `${m.lat},${m.lon}`)}</div>`).join('')}</div>` : ''; }).join('')}<p class="map-note">From OpenStreetMap, so a shop or its hours may be missing; check before you go.</p>`;
   }
   // Whenever Reports re-renders with a day open, draw its map into the fresh container.
   new MutationObserver(() => { const el = $('#dayMap'); if (el && !el.dataset.drawn) { el.dataset.drawn = '1'; drawDayMap(); } }).observe($('#repBody'), { childList: true, subtree: true });

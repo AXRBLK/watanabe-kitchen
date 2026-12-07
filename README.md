@@ -385,3 +385,5 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Drive: the spreadsheet, the Invoices and Photos folders live in one folder, "Watanabe Kitchen / Xerophyte". After updating Code.gs, run organizeDrive once from the Apps Script editor: it makes the folder, moves everything in, and asks for the new permissions (Google Docs, fetching the logo).
 - Photo files are named "Caption · quoteid-photoid.jpg" (the dish name if there's no caption), and renamed whenever the quote is saved after the caption changes.
 - Home shows This week (the same week view as Reports, loaded after the page) under the buttons, with "Full calendar →". Clicking a day opens it in Reports.
+- Day map: black & white tiles, neon pins for clients, a dark diamond for the kitchen, and lettered pins (A / O / F) for up to 5 each of the nearest Asian markets, organic grocers and farmers markets, listed under the day with hours and directions. From OpenStreetMap (Overpass), cached a week per area.
+- Calendar legend: Quoted jobs (One-off, Recurring) and Meal subscriptions (by type). Home's Full calendar opens the next 30 days.
