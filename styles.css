@@ -1161,3 +1161,7 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .wk:focus-within { outline: 2px solid var(--hi-ink); outline-offset: 1px; }
 .cal-card .cc-top b { min-width: 0; flex: 1 1 auto; }
 .cal-card .cc-top .st { flex: 0 0 auto; }
+
+.q-link { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hi); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.q-link:hover { color: var(--cream); background: color-mix(in srgb, var(--hi) 25%, transparent); }
+.q-link:focus-visible { outline: 2px solid var(--hi-ink); outline-offset: 2px; }
