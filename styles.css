@@ -644,3 +644,8 @@ html[data-ui='light'] .brand .pchan img[src$='logo.png'] { filter: brightness(0.
 html[data-ui='light'] .fx-steam-bob .puff { border-color: var(--cream); }
 .theme-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .theme-toggle svg { width: 15px; height: 15px; }
+
+/* Email and phone stacked beside the address, which fills their height. */
+.row .stack { display: flex; flex-direction: column; }
+.row .addr { display: flex; flex-direction: column; }
+.row .addr textarea { flex: 1; min-height: 4.5em; }

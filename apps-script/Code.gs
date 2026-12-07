@@ -303,7 +303,7 @@ const ACTIONS = {
       const rInfo = add(['ISSUED TO:', '', 'INVOICE NO:', number]);
       add([txt_(client.name || ''), '', 'DATE:', issued]);
       add([txt_(client.address || ''), '', 'DUE DATE:', due]);
-      add([txt_(client.email || ''), '', q.number ? 'QUOTE:' : '', txt_(q.number || '')]);
+      add([txt_([client.email, client.phone].filter(Boolean).join('  ·  ')), '', q.number ? 'QUOTE:' : '', txt_(q.number || '')]);
       const rInfoEnd = add([txt_(q.title || ''), '', s.dates ? 'SERVICE DATES:' : '', txt_(s.dates || '')]);
       add([]); add([]);
       const headRow = add(['DESCRIPTION', 'RATE', 'QTY', 'TOTAL']);

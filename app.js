@@ -78,7 +78,7 @@
   function blankQuote() {
     return {
       id: uid(), number: '', date: today(), start: '', end: '', endAuto: true,
-      client: { name: '', email: '', address: '' }, title: '', intro: '',
+      client: { name: '', email: '', phone: '', address: '' }, title: '', intro: '',
       people: 2, meals: ['Breakfast', 'Lunch', 'Dinner'],
       schedule: { mode: 'days', count: 1, weeks: 2, weekdays: [] },
       groups: [],
@@ -118,7 +118,7 @@
     if (!Array.isArray(out.schedule.weekdays)) out.schedule.weekdays = [];
     out.meals = Array.isArray(out.meals) ? out.meals : ['Breakfast', 'Lunch', 'Dinner'];
     out.extras = Array.isArray(out.extras) ? out.extras : [];
-    out.client = Object.assign({ name: '', email: '', address: '' }, out.client || {});
+    out.client = Object.assign({ name: '', email: '', phone: '', address: '' }, out.client || {});
     out.groups = Array.isArray(out.groups) ? out.groups : [];
     if (saved && saved.roundUp5 && !saved.round5) out.round5 = 'up';
     delete out.roundUp5;
@@ -879,7 +879,7 @@
     $('#invoiceDoc').innerHTML = `
       <div class="inv-top"><h1>INVOICE</h1><div class="inv-biz"><img class="inv-logo" src="invoice-logo.png" alt=""><b>${esc(settings.business)}</b><span>${esc(settings.email || '')}</span></div></div>
       <div class="inv-meta">
-        <div><h3>Issued to:</h3><p>${esc([client.name, client.address, client.email].filter(Boolean).join('\n') || '—')}</p></div>
+        <div><h3>Issued to:</h3><p>${esc([client.name, client.address, client.email, client.phone].filter(Boolean).join('\n') || '—')}</p></div>
         <dl>
           <dt>Invoice no:</dt><dd>${esc(doc.number)}</dd>
           <dt>Date:</dt><dd>${esc(shortDate(doc.date))}</dd>

@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<script>try { if (localStorage.getItem('wk.ui') === 'light') document.documentElement.dataset.ui = 'light'; } catch (e) {}</script>
-<link rel="stylesheet" href="styles.css?v=20261207n">
+<script>try { if (localStorage.getItem('wk.ui') !== 'dark') document.documentElement.dataset.ui = 'light'; /* cream unless she picked dark */ } catch (e) {}</script>
+<link rel="stylesheet" href="styles.css?v=20261207o">
 </head>
 <body>
 
@@ -37,8 +37,11 @@
         <h2>who &amp; what</h2>
         <label>Client name <input type="text" data-k="client.name" placeholder="P-Chan Blobbins"></label>
         <div class="row two">
-          <label>Client email <input type="email" data-k="client.email" placeholder="optional"></label>
-          <label>Client address <textarea rows="2" data-k="client.address" placeholder="Street, city, state, ZIP (printed on the invoice)"></textarea></label>
+          <div class="stack">
+            <label>Client email <input type="email" data-k="client.email" placeholder="optional"></label>
+            <label>Client phone <input type="tel" data-k="client.phone" placeholder="optional"></label>
+          </div>
+          <label class="addr">Client address <textarea data-k="client.address" placeholder="Street, city, state, ZIP (printed on the invoice)"></textarea></label>
         </div>
         <div class="row two">
           <label>What you're quoting <input type="text" data-k="title" placeholder="Postpartum meals, two weeks"></label>
@@ -342,7 +345,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261207n"></script>
-<script src="app.js?v=20261207n"></script>
+<script src="calc.js?v=20261207o"></script>
+<script src="app.js?v=20261207o"></script>
 </body>
 </html>
