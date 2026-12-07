@@ -50,6 +50,22 @@ creates invoices there.
   buttons in place. "By store" regroups the same items for the shop. Items on a
   menu day count once for every time that day is served.
 
+## Invoice PDFs
+
+"Create invoice" logs the invoice in the sheet (Invoices log + an INV tab),
+then offers "Download PDF": a clean, printable invoice in the same layout. The
+app keeps a snapshot of each invoice it creates, so "INV-0003 PDF" buttons
+under the quote summary re-download exactly what was invoiced, even if the
+quote changes later.
+
+## Menu days
+
+- "Apply to all days" (on by default, days mode): one menu serves every cooking
+  day. Switching it off copies that menu forward so each cooking day has its own;
+  switching it back on keeps only the first (after asking, if the others differ).
+- "+ Add custom menu day" adds a different day to the rotation; "Copy day from
+  past quote" brings one in from a saved quote.
+
 ## Chef prep sheet
 
 "Chef prep sheet" (under the quote summary) prints a separate, printer-friendly

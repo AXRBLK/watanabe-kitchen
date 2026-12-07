@@ -208,7 +208,7 @@
     const n = $('#repeatN'); if (document.activeElement !== n) n.value = (weeks ? s.weeks : s.count) || '';
     $('#weekdayWrap').hidden = !weeks;
     $('#weekdays').innerHTML = WEEKDAY_SHORT.map((w, i) => { const on = s.weekdays.indexOf(i) >= 0; return `<button type="button" class="chip${on ? ' on' : ''}" data-wd="${i}" aria-pressed="${on}" title="${WEEKDAYS[i]}">${w}</button>`; }).join('');
-    $('#addDay').textContent = weeks ? '+ Add a serving day' : '+ Add a menu day';
+    $('#addDay').textContent = weeks ? '+ Add serving day' : '+ Add custom menu day';
   }
   /* In weeks mode each built day belongs to a weekday; keep the list, the order and the default names in step. */
   function syncWeekdays() {
@@ -267,7 +267,8 @@
     if (!q.days.length) return '';
     if (c.mode === 'weeks') return c.daysPerWeek ? `Each week: ${q.days.map((d, i) => dayName(d, i)).join(', ')}.` : 'Pick at least one day of the week to serve on.';
     if (!c.serviceDays) return 'Enter how many cooking days the job has.';
-    if (c.built === 1) return c.serviceDays > 1 ? `${dayName(q.days[0], 0)} is your template: it's served on all ${c.serviceDays} cooking days. Copy it forward when you want days to differ.` : '';
+    if (c.built === 1) return c.serviceDays > 1 ? `${dayName(q.days[0], 0)}'s menu is served on all ${c.serviceDays} cooking days. Switch off "Apply to all days" to give each day its own menu.` : '';
+    if (c.built === c.serviceDays) return `Each of the ${c.serviceDays} cooking days has its own menu.`;
     const order = []; for (let i = 0; i < Math.min(c.serviceDays, 8); i++) order.push(dayName(q.days[i % c.built], i % c.built));
     return `${plural(c.built, 'menu day')} rotate over ${plural(c.serviceDays, 'cooking day')}: ${order.join(', ')}${c.serviceDays > 8 ? ', …' : ''}.`;
   }
@@ -662,6 +663,7 @@
       </div>
       ${connected ? '' : '<p class="hint">Connect the Google Sheet in Settings to save quotes and create invoices.</p>'}
       ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? ' · invoiced: ' + esc(invoiceText()) : ' · not invoiced yet'}</p>` : ''}
+      ${q.invoices.filter((n) => (q.invoiceDocs || {})[n]).length ? `<div class="inv-links">${q.invoices.filter((n) => (q.invoiceDocs || {})[n]).map((n) => `<button type="button" class="mini" data-invoice-pdf="${esc(n)}">${esc(n)} PDF</button>`).join('')}</div>` : ''}
       <p class="status" id="status"></p>`;
   }
 
@@ -784,6 +786,56 @@
     return `${longDate(s)} – ${longDate(e)}`;
   }
 
+  /* ---------- invoices as PDFs ---------- */
+  const SERVICE_LINE = 'Chef service: menu planning, shopping, prep and cooking';
+  /* Same lines as the invoice tab in the sheet (see createInvoice in Code.gs). */
+  function invoiceLines(s, breakdown) {
+    if (!breakdown) return [[SERVICE_LINE, s.subtotal, 1, s.subtotal]];
+    const lines = [s.hours > 0 ? [SERVICE_LINE, Math.round((s.service / s.hours) * 100) / 100, s.hours, s.service] : [SERVICE_LINE, s.service, 1, s.service]];
+    if (s.groceries > 0) lines.push(['Groceries', s.groceries, 1, s.groceries]);
+    (s.extrasLines || []).forEach((x) => lines.push([x.label, x.amount, 1, x.amount]));
+    return lines;
+  }
+  const shortDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${m}.${d}.${y}`; };
+  const addDays = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+  function renderInvoice(doc) {
+    const lines = doc.lines.map((l) => `<tr><td>${esc(l[0])}</td><td>${money(l[1])}</td><td>${+Number(l[2]).toFixed(2)}</td><td>${money(l[3])}</td></tr>`).join('');
+    const client = doc.client || {};
+    $('#invoiceDoc').innerHTML = `
+      <div class="inv-top"><h1>INVOICE</h1><div class="inv-biz"><b>${esc(settings.business)}</b><span>${esc(settings.email || '')}</span></div></div>
+      <div class="inv-meta">
+        <div><h3>Issued to:</h3><p>${esc([client.name, client.address, client.email].filter(Boolean).join('\n') || '—')}</p></div>
+        <dl>
+          <dt>Invoice no:</dt><dd>${esc(doc.number)}</dd>
+          <dt>Date:</dt><dd>${esc(shortDate(doc.date))}</dd>
+          <dt>Due date:</dt><dd>${esc(shortDate(doc.due))}</dd>
+          ${doc.quote ? `<dt>Quote:</dt><dd>${esc(doc.quote)}</dd>` : ''}
+          ${doc.dates ? `<dt>Service dates:</dt><dd>${esc(doc.dates)}</dd>` : ''}
+        </dl>
+      </div>
+      <table>
+        <thead><tr><th>Description</th><th>Rate</th><th>Qty</th><th>Total</th></tr></thead>
+        <tbody>${lines}
+          <tr class="tot sub"><td>Subtotal</td><td></td><td></td><td>${money(doc.subtotal)}</td></tr>
+          <tr class="tot"><td></td><td></td><td class="lbl">Tax${doc.taxPct ? ' ' + doc.taxPct + '%' : ''}</td><td>${money(doc.tax)}</td></tr>
+          <tr class="tot grand"><td></td><td></td><td>Total</td><td>${money(doc.total)}</td></tr>
+        </tbody>
+      </table>
+      <div class="inv-pay"><h3>Payment info:</h3><p>${esc(settings.payment || 'Payment details to follow.')}</p></div>
+      <p class="inv-thanks">Thank you. いただきます!</p>`;
+  }
+  function printInvoice(number) {
+    const doc = (q.invoiceDocs || {})[number]; if (!doc) return;
+    renderInvoice(doc);
+    const old = document.title;
+    document.title = [settings.business, 'Invoice', number, (doc.client || {}).name].filter(Boolean).join(' - ');
+    document.documentElement.classList.add('print-invoice'); document.body.classList.add('print-invoice');
+    const restore = () => { document.documentElement.classList.remove('print-invoice'); document.body.classList.remove('print-invoice'); document.title = old; window.removeEventListener('afterprint', restore); };
+    window.addEventListener('afterprint', restore);
+    window.print();
+    setTimeout(restore, 1000);
+  }
+
   /* ---------- chef prep sheet ---------- */
   const shopLines = () => (q.shopText || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const normLine = (l) => l.trim().toLowerCase();
@@ -867,14 +919,14 @@
     const dh = $('#dateHint');
     dh.className = 'hint' + (notes.length ? ' soft' : '');
     dh.innerHTML = notes.map(esc).concat(lines).join(' ') || (q.start ? `Shown at the top of the quote and invoice: ${esc(dateRange(c))}.` : '');
-    const cf = $('#copyForward');
-    cf.hidden = !(c.mode === 'days' && c.serviceDays > c.built && c.built > 0);
-    if (!cf.hidden) cf.textContent = `Copy ${dayName(q.days[q.days.length - 1], q.days.length - 1)} forward: ${plural(c.serviceDays - c.built, 'more day')} to fill all ${c.serviceDays}`;
+    // "Apply to all days": one menu serves every cooking day. Off means each cooking day has its own menu.
+    $('#applyAllWrap').hidden = !(c.mode === 'days' && c.serviceDays > 1);
+    $('#applyAll').checked = c.built === 1;
     const rh = $('#rotationHint');
     rh.className = 'hint' + (c.unserved ? ' warn' : '');
-    rh.textContent = c.unserved
-      ? `You've built ${plural(c.built, 'menu day')} but the job has ${plural(c.serviceDays, 'cooking day')}, so ${plural(c.unserved, 'day')} won't be served or priced. Raise the number of days above.`
-      : rotationText(c);
+    rh.innerHTML = c.unserved
+      ? esc(`You've built ${plural(c.built, 'menu day')} but the job has ${plural(c.serviceDays, 'cooking day')}, so ${plural(c.unserved, 'day')} won't be served or priced. Raise the number of days above.`)
+      : esc(rotationText(c)) + (c.mode === 'days' && c.built > 1 && c.serviceDays > c.built ? ` <button type="button" class="linkbtn" data-copy-forward>Give each of the ${c.serviceDays} days its own menu</button>` : '');
     $('#servingsHint').textContent = c.mealsPerDay
       ? `${plural(c.mealsPerDay, 'meal')} per person a day: ${plural(c.serviceDays, 'cooking day')} and ${plural(c.servings, 'meal')} in all.`
       : 'Tick at least one meal so the per-meal price and the coverage check can work.';
@@ -1146,7 +1198,18 @@
     const b = e.target.closest('[data-key]'); if (!b) return;
     addPastDay(b.dataset.key); $('#dlgDays').close();
   });
-  $('#copyForward').onclick = copyForward;
+  /* Apply to all days: on keeps just the first menu day for every cooking day; off copies it forward, one per day. */
+  $('#applyAll').addEventListener('change', (e) => {
+    if (!e.target.checked) return copyForward();
+    if (q.days.length > 1) {
+      const strip = (d) => JSON.stringify(d.dishes.map((x) => [x.meal, x.name, x.desc, x.size, x.portions, x.groceries, x.safe]).concat([d.prep, d.cook, seas(d)]));
+      const differs = q.days.slice(1).some((d) => strip(d) !== strip(q.days[0]));
+      if (differs && !confirm(`Use ${dayName(q.days[0], 0)} for every day? The other ${plural(q.days.length - 1, 'menu day')} will be removed.`)) { e.target.checked = false; return; }
+      q.days = [q.days[0]];
+    }
+    renderDays(); refresh();
+  });
+  $('#rotationHint').addEventListener('click', (e) => { if (e.target.closest('[data-copy-forward]')) copyForward(); });
   $('#addDay').onclick = () => { if (placeDay(blankDay(q.days.length + 1))) { renderSchedule(); renderDays(); refresh(); } };
   $$('.seg [data-mode]').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   $('#repeatN').addEventListener('input', (e) => {
@@ -1274,6 +1337,8 @@
 
   // Summary buttons are re-rendered on every change, so listen on the container.
   $('#summary').addEventListener('click', async (e) => {
+    const pdf = e.target.closest('[data-invoice-pdf]');
+    if (pdf) return printInvoice(pdf.dataset.invoicePdf);
     const tile = e.target.closest('[data-headline]');
     if (tile) { q.headline = tile.dataset.headline; $('[data-k="headline"]').value = q.headline; return refresh(); }
     const id = e.target.id;
@@ -1298,7 +1363,7 @@
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
       $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a new tab in the sheet and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.` + (q.invoices.length ? ` This quote already has ${q.invoices.join(', ')}; this will create another.` : '');
-      $('#invoiceStatus').textContent = '';
+      $('#invoiceStatus').textContent = ''; $('#invActions').hidden = false; $('#invDoneActions').hidden = true;
       const hasActual = lastCalc.actual.total > 0;
       $('#invGroceries').hidden = !hasActual;
       $('input[name="invG"][value="estimate"]').checked = true;
@@ -1317,14 +1382,23 @@
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
       const billActual = lastCalc.actual.total > 0 && $('input[name="invG"]:checked').value === 'actual';
       const billed = billActual ? WKCalc.reprice(lastCalc, lastCalc.actual.total) : lastCalc;
-      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: summaryForSheet(billed), invoiceDate: $('#invDate').value, termsDays: parseInt($('#invTerms').value, 10) || 0, breakdown: q.showBreakdown !== false, business: { name: settings.business, email: settings.email, payment: settings.payment } });
+      const sum = summaryForSheet(billed); const breakdown = q.showBreakdown !== false;
+      const invDate = $('#invDate').value || today(); const terms = parseInt($('#invTerms').value, 10) || 0;
+      const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, payment: settings.payment } });
+      // A snapshot of exactly what was invoiced, so its PDF can be made again later even if the quote changes.
+      q.invoiceDocs = Object.assign({}, q.invoiceDocs, { [r.number]: { number: r.number, date: invDate, due: addDays(invDate, terms), quote: q.number, dates: sum.dates, client: Object.assign({}, q.client), lines: invoiceLines(sum, breakdown), subtotal: sum.subtotal, taxPct: sum.taxPct, tax: sum.tax, total: sum.total, url: r.url } });
       const saved = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
       if (saved.invoices) setInvoices(saved.invoices); else q.invoices.push(r.number);
-      done(); $('#dlgInvoice').close(); refresh();
+      done(); refresh(); saveDraft();
+      st.className = 'status'; st.textContent = `Invoice ${r.number} created and logged in the sheet.`;
+      $('#invActions').hidden = true; $('#invDoneActions').hidden = false;
+      $('#invSheetLink').href = r.url; $('#btnInvoicePdf').dataset.number = r.number;
       say(`Invoice ${esc(r.number)} created. <a href="${esc(r.url)}" target="_blank" rel="noopener">Open it in the sheet</a>`, false, true);
     } catch (err) { done(); st.className = 'status err'; st.textContent = err.message; }
     btn.disabled = false;
   };
+
+  $('#btnInvoicePdf').onclick = (e) => printInvoice(e.target.dataset.number);
 
   $('#btnNew').onclick = () => {
     if (!confirm('Start a new quote? Anything not saved to the sheet will be cleared.')) return;
@@ -1353,7 +1427,7 @@
       if (r.invoices) setInvoices(r.invoices);
       if (b.hasAttribute('data-copy')) {
         // Same menu, costs and photos; a fresh quote for a new client.
-        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '', address: '' }, invoices: [], invoiceInfo: [], actuals: [] });
+        Object.assign(q, { id: uid(), number: '', date: today(), start: '', end: '', endAuto: true, client: { name: '', email: '', address: '' }, invoices: [], invoiceInfo: [], invoiceDocs: {}, actuals: [] });
         q.shop.forEach((x) => (x.got = false));
       }
       const spend = afterOpen === 'spend' && !copying;

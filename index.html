@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Poppins:wght@400;500;600&family=Potta+One&family=Shrikhand&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261206q">
+<link rel="stylesheet" href="styles.css?v=20261206s">
 </head>
 <body>
 
@@ -95,9 +95,17 @@
         <p class="hint" id="rotationHint"></p>
         <p class="hint" id="detailHint">Build each menu day: its dishes, then your hours for that day. Choose a meal for each dish (dishes sharing a meal are eaten together); each day is checked against the meals and people above. Groceries add up from the dishes. Portions default to one per person. Press Enter in a dish to start the next one.</p>
         <div id="days"></div>
-        <button type="button" class="ghost" id="addDay">+ Add a cooking day</button>
-        <button type="button" class="pill" id="copyForward" hidden></button>
-        <button type="button" class="ghost" id="addPastDay">+ Add a day from a past quote</button>
+        <div class="day-tools">
+          <label class="switch" id="applyAllWrap" hidden>
+            <input type="checkbox" id="applyAll" role="switch">
+            <span class="track" aria-hidden="true"><span class="knob"></span></span>
+            <span class="switch-text">Apply to all days</span>
+          </label>
+          <div class="day-tools-btns">
+            <button type="button" class="ghost sm" id="addDay">+ Add custom menu day</button>
+            <button type="button" class="ghost sm" id="addPastDay">Copy day from past quote</button>
+          </div>
+        </div>
         <p class="hint" id="libHint"></p>
         <datalist id="dishLib"></datalist>
       </section>
@@ -216,6 +224,9 @@
 <!-- The chef's prep sheet: printed on its own, never shown to the client. -->
 <div id="prep" class="prep"></div>
 
+<!-- An invoice, printed on its own when she downloads one. -->
+<div id="invoiceDoc" class="inv"></div>
+
 <div class="busy-pill" id="busy" role="status" aria-live="polite" hidden><span class="busy-ico" aria-hidden="true"></span><span id="busyText"></span></div>
 
 <dialog id="dlgSettings">
@@ -313,14 +324,19 @@
       <label class="check"><input type="radio" name="invG" value="actual"> <span id="invGAct"></span></label>
     </div>
     <p class="status" id="invoiceStatus"></p>
-    <div class="dlg-actions">
+    <div class="dlg-actions" id="invActions">
       <button class="ghost" value="cancel">Cancel</button>
       <button type="button" class="pill" id="btnInvoiceGo">Create invoice</button>
+    </div>
+    <div class="dlg-actions" id="invDoneActions" hidden>
+      <a class="ghost link-btn" id="invSheetLink" target="_blank" rel="noopener">Open in the sheet</a>
+      <button class="ghost" value="close">Close</button>
+      <button type="button" class="pill" id="btnInvoicePdf">Download PDF</button>
     </div>
   </form>
 </dialog>
 
-<script src="calc.js?v=20261206q"></script>
-<script src="app.js?v=20261206q"></script>
+<script src="calc.js?v=20261206s"></script>
+<script src="app.js?v=20261206s"></script>
 </body>
 </html>
