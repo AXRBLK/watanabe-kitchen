@@ -946,10 +946,10 @@
   function detailsSection() {
     const cl = q.client || {};
     const containers = q.containers === 'chef' ? 'Glass containers provided by the chef' + (q.showBreakdown !== false && (lastCalc || {}).containerLine ? ' (listed in the price)' : '') : q.containers === 'client' ? 'Please have your own glass containers ready for us to fill' : '';
-    const rows = [['Client', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Address', cl.address], ['Containers', containers]].filter(([, v]) => String(v || '').trim());
+    const rows = [['Client', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Address', cl.address]].filter(([, v]) => String(v || '').trim());
     const notes = quoteNotes();
-    if (!rows.length && !notes) return '';
-    return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${notes ? notesHtml(notes) : ''}</section>`;
+    if (!rows.length && !notes && !containers) return '';
+    return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${containers ? `<p class="d-cont">${esc(containers)}</p>` : ''}${notes ? notesHtml(notes) : ''}</section>`;
   }
   // Deposit to book: a share of the whole job, shown on both quotes when it's above 0%.
   const depositOf = (c) => { const p = Math.min(100, Math.max(0, Number(q.depositPct) || 0)); return p ? { pct: p, amount: WKCalc.cents((c.total * p) / 100) } : null; };
@@ -977,7 +977,6 @@
         ${cl.email || cl.phone ? `<p>${esc([cl.email, cl.phone].filter(Boolean).join(' · '))}</p>` : ''}
         <p>${esc([q.title, range].filter(Boolean).join(' · '))}</p>
         <p>${esc([plural(c.people, 'person', 'people') + (diet ? ` (${diet})` : ''), sched, `${plural(c.servings, 'serving')}${q.meals.length ? ' (' + q.meals.join(', ') + ')' : ''}`].join(' · '))}</p>
-        ${containers ? `<p>${esc(containers)}</p>` : ''}
         <p class="r-qno">${esc(['Quote', q.number, niceDate(q.date)].filter(Boolean).join(' · '))}</p>
       </div>
       <div class="r-lines">
@@ -988,7 +987,7 @@
         ${q.showPerMeal !== false && kk !== 'meal' && c.servings > 0 ? sub('Per meal' + (c.tax > 0 ? ', before tax' : ''), money(c.views.meal)) : ''}
         ${depositOf(c) ? line(`Deposit (${depositOf(c).pct}%)`, money(depositOf(c).amount), 'dep') : ''}
       </div>
-      ${(() => { const n = quoteNotes(); return n ? `<div class="r-notes">${notesHtml(n)}</div>` : ''; })()}
+      ${(() => { const n = quoteNotes(); return containers || n ? `<div class="r-notes">${containers ? `<p class="r-cont">${esc(containers)}</p>` : ''}${n ? notesHtml(n) : ''}</div>` : ''; })()}
       <div class="r-foot">
         <p class="jp">いただきます!</p>
         ${settings.tagline ? `<p class="tag">${esc(settings.tagline)}</p>` : ''}

@@ -905,3 +905,5 @@ body.home .startbar { padding-top: 48px; padding-bottom: 40px; }
 body.home .start-q { font-size: 42px; }
 body.home .pill-btn:not(.soft) { font-size: 14px; padding: 16px 30px; }
 @media (max-width: 640px) { .startbar { padding: 16px 16px 0; } }
+.r-notes .r-cont { font-weight: 500; color: var(--ink); margin: 0 0 0.08in; }
+.d-cont { font-weight: 600; margin: 0 0 0.12in; }
