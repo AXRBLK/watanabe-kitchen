@@ -1613,7 +1613,7 @@
 
   $('#btnNew').onclick = async () => {
     if (settings.url && isDirty() ? !(await okToLeave('start a new quote')) : !confirm('Start a new quote? This clears the form.')) return;
-    q = blankQuote(); fillForm(); markSaved();
+    q = blankQuote(); setView('build'); fillForm(); markSaved();
   };
 
   /* ---------- reports: revenue, costs and hours across saved quotes, estimated and actual ---------- */
@@ -1863,7 +1863,7 @@
         q.shop.forEach((x) => (x.got = false));
       }
       const spend = spending;
-      done(); $('#dlgSaved').close(); fillForm(); if (!b.hasAttribute('data-copy')) markSaved(); else renderSaveFab(); loadPhotos(); loadLibrary();
+      done(); $('#dlgSaved').close(); setView('build'); fillForm(); if (!b.hasAttribute('data-copy')) markSaved(); else renderSaveFab(); loadPhotos(); loadLibrary();
       if (spend) startSpending();
     } catch (err) {
       done(); $$('#savedList .rowbtn').forEach((x) => x.classList.remove('loading')); $$('#savedList .opening').forEach((x) => x.remove());
