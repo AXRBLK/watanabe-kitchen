@@ -464,6 +464,9 @@ body.preview #doc {
 .d-lines div span:last-child { font-family: var(--sans); font-size: 11pt; white-space: nowrap; }
 .d-lines .tot { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); font-size: 17pt; }
 .d-notes { font-style: italic; white-space: pre-wrap; margin: 0; }
+.d-client { display: grid; grid-template-columns: max-content 1fr; gap: 0.06in 0.3in; margin: 0 0 0.22in; align-items: baseline; }
+.d-client dt { font-family: var(--sans); font-size: 8.5pt; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+.d-client dd { margin: 0; white-space: pre-wrap; }
 .d-foot { margin-top: 0.7in; padding-top: 0.3in; border-top: 1px solid var(--rule); text-align: center; break-inside: avoid; }
 .d-foot.with-img { display: flex; align-items: center; justify-content: center; gap: 0.35in; text-align: left; }
 .d-foot.with-img .d-foot-img { max-width: 1.6in; max-height: 1.6in; width: auto; height: auto; flex-shrink: 0; }

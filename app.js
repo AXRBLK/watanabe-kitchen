@@ -765,6 +765,14 @@
     });
   }
 
+  /* "the details": everything known about the client, then her notes and the renegotiation note. */
+  function detailsSection() {
+    const cl = q.client || {};
+    const rows = [['Client', cl.name], ['Email', cl.email], ['Phone', cl.phone], ['Address', cl.address]].filter(([, v]) => String(v || '').trim());
+    const notes = [q.notes, settings.changeNote].filter(Boolean).join('\n\n');
+    if (!rows.length && !notes) return '';
+    return `<section class="d-sec"><h2>the details</h2>${rows.length ? `<dl class="d-client">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v).trim())}</dd>`).join('')}</dl>` : ''}${notes ? `<p class="d-notes">${esc(notes)}</p>` : ''}</section>`;
+  }
   function renderDoc(c) {
     const doc = $('#doc');
     doc.className = 'doc' + (q.theme === 'light' ? ' light' : '');
@@ -834,7 +842,7 @@
           </div>
           ${lines}
         </section>
-        ${q.notes || settings.changeNote ? `<section class="d-sec"><h2>the details</h2><p class="d-notes">${esc([q.notes, settings.changeNote].filter(Boolean).join('\n\n'))}</p></section>` : ''}
+        ${detailsSection()}
         <div class="d-foot${settings.footerImg ? ' with-img' : ''}">
           ${settings.footerImg ? `<img class="d-foot-img" src="${settings.footerImg}" alt="">` : ''}
           <div>
