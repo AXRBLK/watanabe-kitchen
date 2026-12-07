@@ -1122,3 +1122,10 @@ html[data-ui='light'] { --tc-graphite: #57574c; --tc-ink-graphite: #fff; }
 .sub-item > span small { display: block; }
 .sub-batch small { opacity: 0.75; }
 .sub-item > span small { white-space: nowrap; }
+
+/* Type: one toggle per type */
+.sub-type-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sub-type-pick .lbl { font-size: inherit; }
+.type-seg { flex-wrap: wrap; align-self: flex-start; }
+.type-seg button { display: inline-flex; align-items: center; gap: 6px; }
+.type-seg .sw { width: 9px; height: 9px; }

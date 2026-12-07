@@ -2233,7 +2233,7 @@
       const diets = dietsOf(s); const extra = diets.filter((d) => dietPresets().map((p) => p.toLowerCase()).indexOf(d.toLowerCase()) < 0);
       return `<div class="sub-form" data-sub-form="${esc(s.id || 'new')}">
       <div class="row two"><label>Name <input type="text" data-sf="name" value="${esc(s.name || '')}" placeholder="e.g. The Tanakas"></label>
-      <label>Type <select data-sf="type"><option value="">No type</option>${types.map((t) => `<option${t === s.type ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label></div>
+      <div class="sub-type-pick"><span class="lbl">Type</span><input type="hidden" data-sf="type" value="${esc(s.type || '')}"><div class="seg sm type-seg" role="radiogroup" aria-label="Type">${[''].concat(types, s.type && types.indexOf(s.type) < 0 ? [s.type] : []).map((t) => `<button type="button" role="radio" data-stype="${esc(t)}" aria-checked="${(s.type || '') === t}" class="${(s.type || '') === t ? 'on' : ''}">${t ? `<i class="sw ${typeCls(t)}"></i>` : ''}${esc(t || 'No type')}</button>`).join('')}</div>${types.length ? '' : '<small class="dim">Add types with “Edit meal subscription types”.</small>'}</div></div>
       <div class="sub-days"><span>Dietary needs</span>${chips(dietPresets().concat(extra), diets, 'data-sdiet')}</div>
       <div class="sub-days"><span>Delivery days</span>${DAYS3.map((d, i) => `<button type="button" class="chip${(s.days || []).indexOf(i) >= 0 ? ' on' : ''}" data-sd="${i}">${d}</button>`).join('')}</div>
       <div class="row two"><label>Requested delivery time <input type="text" data-sf="time" value="${esc(s.time || '')}" placeholder="e.g. 9–11am"></label>
@@ -2282,6 +2282,7 @@
     const cd = t.closest('[data-custom-del]'); if (cd) { const l = customColors(); l.splice(Number(cd.dataset.customDel), 1); setCustomColors(l); return; }
     const tcb = t.closest('[data-type-color]'); if (tcb) { setTypeColor(tcb.dataset.type, tcb.dataset.typeColor); return; }
     const td = t.closest('[data-type-del]'); if (td) { saveTypes(subTypes().filter((x) => x !== td.dataset.typeDel)); return; }
+    const stb = t.closest('[data-stype]'); if (stb) { const g = stb.parentElement; $$('[data-stype]', g).forEach((x) => { const on = x === stb; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); g.parentElement.querySelector('[data-sf="type"]').value = stb.dataset.stype; return; }
     const dc = t.closest('[data-sdiet]'); if (dc) { dc.classList.toggle('on'); return; }
     const ed = t.closest('[data-sub-edit]'); if (ed) { subEdit = ed.dataset.subEdit; renderReports(); return; }
     const f = t.closest('[data-sub-form]'); if (!f) return;
