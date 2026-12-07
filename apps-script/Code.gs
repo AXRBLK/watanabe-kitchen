@@ -52,7 +52,7 @@ function upgradeQuotesTab_(sh) {
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
   'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
-  'Status', 'Paid on', 'Invoice tab',
+  'Status', 'Paid on', 'Invoice tab', 'Amount paid',
 ];
 
 /** Run once from the Apps Script editor. Creates the tabs and the access key. */
@@ -182,6 +182,45 @@ const ACTIONS = {
     });
     quotes.sort(function (a, b) { return b.saved - a.saved; });
     return { quotes: quotes.slice(0, 200) };
+  },
+
+  /** Mark an invoice paid (with the amount received and the date) or unpaid again. Updates the Invoices log and the invoice tab. */
+  setInvoicePaid: function (req) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      const log = tab_(ss, INVOICES_TAB, INVOICE_HEADERS);
+      if (String(log.getRange(1, 17).getValue()) !== 'Amount paid') log.getRange(1, 17).setValue('Amount paid').setFontWeight('bold').setBackground(OLIVE).setFontColor(CREAM);
+      const row = findRow_(log, 1, req.number);
+      if (!row) throw new Error('Invoice ' + req.number + ' is not in the Invoices log.');
+      const paid = !!req.paid;
+      const total = Number(log.getRange(row, 13).getValue()) || 0;
+      const amount = paid ? (req.amount === '' || req.amount == null ? total : n_(req.amount)) : '';
+      const on = paid ? (/^\d{4}-\d{2}-\d{2}$/.test(String(req.paidOn || '')) ? req.paidOn : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')) : '';
+      log.getRange(row, 14, 1, 2).setValues([[paid ? 'Paid' : 'Unpaid', on ? isoToDate_(on) : '']]);
+      log.getRange(row, 15).setNumberFormat('yyyy-mm-dd');
+      log.getRange(row, 17).setValue(amount).setNumberFormat('$#,##0.00');
+      // On the invoice tab: a Paid line and the balance under the total, or clear them.
+      const inv = ss.getSheetByName(String(req.number));
+      if (inv) {
+        const col = inv.getRange(1, 3, inv.getLastRow(), 1).getValues().map(function (r) { return String(r[0]); });
+        const t = col.indexOf('TOTAL') + 1;
+        if (t) {
+          const lines = inv.getRange(t + 1, 3, 2, 2);
+          if (paid) {
+            lines.setValues([['PAID ' + Utilities.formatDate(isoToDate_(on), Session.getScriptTimeZone(), 'MM.dd.yyyy'), amount], ['BALANCE DUE', '=D' + t + '-D' + (t + 1)]]);
+            inv.getRange(t + 1, 4, 2, 1).setNumberFormat('$#,##0.00');
+            inv.getRange(t + 1, 3, 2, 2).setFontFamily('Montserrat').setFontSize(10).setHorizontalAlignment('right');
+            inv.getRange(t + 1, 3, 1, 2).setFontColor('#2e7d32').setFontWeight('bold');
+            inv.getRange(t + 2, 3, 1, 2).setFontColor('#6b6b6b').setFontWeight('normal');
+          } else lines.clearContent();
+        }
+      }
+      return { number: req.number, status: paid ? 'Paid' : 'Unpaid', paidOn: on, amountPaid: paid ? amount : null, total: total };
+    } finally {
+      lock.releaseLock();
+    }
   },
 
   /** Close a quote (with an optional reason) or reopen it. Closed quotes are hidden in Saved quotes unless she shows them. */
@@ -412,7 +451,7 @@ const ACTIONS = {
       log.getRange(r, 1, 1, INVOICE_HEADERS.length).setValues([[
         number, issued, due, txt_(client.name), txt_(client.email), txt_(q.number), txt_(q.id),
         n_(s.service), n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
-        'Unpaid', '', '=HYPERLINK("#gid=' + sh.getSheetId() + '","' + number + '")',
+        'Unpaid', '', '=HYPERLINK("#gid=' + sh.getSheetId() + '","' + number + '")', '',
       ]]);
       log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Unpaid', 'Paid', 'Void'], true).build());
       return { number: number, url: url };
@@ -447,6 +486,7 @@ function writeSpending_(ss, quotesSh, quoteRow, q, s) {
 
 /* What she has recorded as spent for a quote row: the Groceries spent column, or (saved before that column existed) the entries in the data copy. */
 function dataOf_(r) { try { return JSON.parse(String(r[qc_('Data (do not edit)')])); } catch (e) { return null; } }
+function isoToDate_(iso) { const p = String(iso).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 function dateStr_(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(v || ''); }
 function spentOf_(r) {
   const col = Number(r[qc_('Groceries spent')]);
@@ -493,10 +533,11 @@ function invoicesByQuote_(ss) {
   const log = ss.getSheetByName(INVOICES_TAB);
   const out = {};
   if (!log || log.getLastRow() < 2) return out;
-  log.getRange(2, 1, log.getLastRow() - 1, 15).getValues().forEach(function (r) {
+  const width = Math.min(INVOICE_HEADERS.length, log.getLastColumn() || 16);
+  log.getRange(2, 1, log.getLastRow() - 1, width).getValues().forEach(function (r) {
     const number = String(r[0]); const quoteId = String(r[6]); const status = String(r[13] || 'Unpaid');
     if (!number || !quoteId || status === 'Void' || !ss.getSheetByName(number)) return;
-    (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0, date: dateStr_(r[1]), service: Number(r[7]) || 0, groceries: Number(r[8]) || 0, extras: Number(r[9]) || 0, tax: Number(r[11]) || 0, paidOn: dateStr_(r[14]) });
+    (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0, date: dateStr_(r[1]), service: Number(r[7]) || 0, groceries: Number(r[8]) || 0, extras: Number(r[9]) || 0, tax: Number(r[11]) || 0, paidOn: dateStr_(r[14]), amountPaid: r[16] === '' || r[16] == null ? null : Number(r[16]) });
   });
   return out;
 }

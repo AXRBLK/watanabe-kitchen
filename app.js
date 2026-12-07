@@ -163,7 +163,7 @@
     renderSchedule(); renderMeals(); renderGroups(); renderDays(); renderActuals();
     $('#groceriesFold').open = !!((q.shopText || '').trim() || q.actuals.length); // open it when there's something in it
     renderExtras(); renderThumbs(); refresh();
-    $('#spendBanner').hidden = true; shopMode = 'write'; renderShopCheck(); closeFormOpen = false;
+    $('#spendBanner').hidden = true; shopMode = 'write'; renderShopCheck(); closeFormOpen = false; payOpen = '';
   }
 
   /* ---------- shopping list and actual spend ---------- */
@@ -736,10 +736,56 @@
       </div>
       ${connected && q.number ? closeQuoteHtml() : ''}
       ${connected ? '' : '<p class="hint">Connect the Google Sheet in Settings to save quotes and create invoices.</p>'}
-      ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? ' · invoiced: ' + esc(invoiceText()) : ' · not invoiced yet'}</p>` : ''}
-      ${q.invoices.filter((n) => (q.invoiceDocs || {})[n]).length ? `<div class="inv-links">${q.invoices.filter((n) => (q.invoiceDocs || {})[n]).map((n) => `<button type="button" class="mini" data-invoice-pdf="${esc(n)}">${esc(n)} PDF</button>`).join('')}</div>` : ''}
+      ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? '' : ' · not invoiced yet'}</p>` : ''}
+      ${q.invoices.length ? invoicesHtml(connected) : ''}
       <p class="status" id="status"></p>`;
   }
+
+  /* This quote's invoices: status, Mark paid (amount received + date) / Mark unpaid, and the PDF. Changes go to the Invoices log and the invoice tab. */
+  let payOpen = '';
+  function invoicesHtml(connected) {
+    const info = q.invoiceInfo && q.invoiceInfo.length ? q.invoiceInfo : q.invoices.map((n) => ({ number: n, status: '', total: 0 }));
+    return `<div class="inv-box"><h3>Invoices</h3>${info.map((i) => {
+      const paid = isPaidInv(i); const doc = (q.invoiceDocs || {})[i.number];
+      const total = i.total || (doc && doc.total) || 0;
+      const got = i.amountPaid != null ? i.amountPaid : total;
+      return `<div class="inv-item">
+        <div class="inv-line"><b>${esc(i.number)}</b><span class="inv-amt">${total ? money(total) : ''}</span><span class="pill-status ${paid ? 'paid' : 'unpaid'}">${paid ? 'Paid' : esc(i.status || 'Unpaid')}</span></div>
+        ${paid ? `<p class="inv-paid">Received ${money(got)}${i.paidOn ? ' on ' + esc(niceDate(i.paidOn)) : ''}${total && Math.abs(got - total) >= 0.01 ? ` <small>(${got > total ? '+' : '−'}${money(Math.abs(got - total))} vs invoice)</small>` : ''}</p>` : ''}
+        <div class="inv-acts">
+          ${doc ? `<button type="button" class="mini" data-invoice-pdf="${esc(i.number)}">PDF</button>` : ''}
+          ${connected ? (paid ? `<button type="button" class="mini" data-unpay="${esc(i.number)}">Mark unpaid</button>` : `<button type="button" class="mini" data-pay="${esc(i.number)}">Mark paid</button>`) : ''}
+        </div>
+        ${payOpen === i.number && !paid ? `<div class="pay-form">
+          <label>Amount received <span class="unit"><b>$</b><input type="number" min="0" step="0.01" id="payAmount" value="${total || ''}"></span></label>
+          <label>Paid on <input type="date" id="payDate" value="${today()}"></label>
+          <div class="pay-btns"><button type="button" class="pill sm" data-pay-go="${esc(i.number)}">Save</button><button type="button" class="mini" data-pay-cancel>Cancel</button></div>
+        </div>` : ''}
+      </div>`;
+    }).join('')}</div>`;
+  }
+  async function setPaid(number, paid, amount, paidOn) {
+    busy(paid ? 'Marking it paid…' : 'Marking it unpaid…');
+    try {
+      const r = await api('setInvoicePaid', { number, paid, amount, paidOn });
+      const i = (q.invoiceInfo || []).find((x) => x.number === number);
+      if (i) Object.assign(i, { status: r.status, paidOn: r.paidOn, amountPaid: r.amountPaid, total: r.total || i.total });
+      const sq = (savedQuotes || []).find((x) => x.id === q.id); const si = sq && (sq.invoices || []).find((x) => x.number === number);
+      if (si) Object.assign(si, { status: r.status, paidOn: r.paidOn, amountPaid: r.amountPaid });
+      payOpen = ''; done(); refresh(); saveDraft();
+      say(paid ? `${esc(number)} marked paid.` : `${esc(number)} marked unpaid.`, false, true);
+    } catch (err) { done(); say(err.message, true); }
+  }
+  $('#summary').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pay],[data-unpay],[data-pay-go],[data-pay-cancel]'); if (!b) return;
+    if (b.dataset.pay) { payOpen = b.dataset.pay; refresh(); const a = $('#payAmount'); if (a) { a.focus(); a.select(); } }
+    else if (b.dataset.unpay) setPaid(b.dataset.unpay, false);
+    else if (b.dataset.payGo) setPaid(b.dataset.payGo, true, $('#payAmount').value, $('#payDate').value);
+    else if (b.hasAttribute('data-pay-cancel')) { payOpen = ''; refresh(); }
+  });
+  // Statuses can be changed in the sheet too: check again when she comes back to the app.
+  let lastSync = 0;
+  window.addEventListener('focus', () => { if (Date.now() - lastSync > 30000) { lastSync = Date.now(); syncStatus(); } });
 
   /* Close a saved quote (lost, cancelled…) with an optional reason; closed quotes are hidden in Saved quotes. */
   let closeFormOpen = false;
@@ -939,6 +985,8 @@
           <tr class="tot sub"><td>Subtotal</td><td></td><td></td><td>${money(doc.subtotal)}</td></tr>
           <tr class="tot"><td></td><td></td><td class="lbl">Tax${doc.taxPct ? ' ' + doc.taxPct + '%' : ''}</td><td>${money(doc.tax)}</td></tr>
           <tr class="tot grand"><td></td><td></td><td>Total</td><td>${money(doc.total)}</td></tr>
+          ${(() => { const i = (q.invoiceInfo || []).find((x) => x.number === doc.number); if (!i || !isPaidInv(i)) return ''; const got = paidAmt(i);
+            return `<tr class="tot paid"><td></td><td></td><td class="lbl">Paid${i.paidOn ? ' ' + esc(shortDate(i.paidOn)) : ''}</td><td>${money(got)}</td></tr><tr class="tot"><td></td><td></td><td class="lbl">Balance due</td><td>${money(Math.max(0, doc.total - got))}</td></tr>`; })()}
         </tbody>
       </table>
       <div class="inv-pay"><h3>Payment info:</h3><p>${esc(settings.payment || 'Payment details to follow.')}</p></div>
@@ -1135,9 +1183,9 @@
     if (!settings.url || !q.number) return;
     try {
       const r = await api('quoteStatus', { id: q.id });
-      const before = JSON.stringify([q.number, q.invoices]);
+      const before = JSON.stringify([q.number, q.invoiceInfo]);
       q.number = r.number; setInvoices(r.invoices);
-      if (JSON.stringify([q.number, q.invoices]) !== before) refresh();
+      if (JSON.stringify([q.number, q.invoiceInfo]) !== before) refresh(); // includes statuses changed in the sheet
     } catch (e) { /* older sheet script: keep what we have */ }
   }
 
@@ -1634,8 +1682,8 @@
   function jobFigures(s) {
     const invs = s.invoices || [];
     const invoiced = invs.reduce((t, i) => t + i.total, 0);
-    const paid = invs.filter(isPaidInv).reduce((t, i) => t + i.total, 0);
-    const invNet = invs.reduce((t, i) => t + i.total - (i.tax || 0), 0);
+    const paid = invs.filter(isPaidInv).reduce((t, i) => t + paidAmt(i), 0);
+    const invNet = invs.reduce((t, i) => t + (isPaidInv(i) ? paidAmt(i) : i.total) - (i.tax || 0), 0); // received where paid
     const spent = s.spent > 0 ? s.spent : 0;
     const estKeep = s.service; // labor + markup
     // Actual: what was billed (or the quote, if not invoiced yet), less what groceries and materials really cost.
@@ -1795,6 +1843,7 @@
   let savedQuotes = null; // last list from the sheet (Reports reads it too)
   let showDone = false;
   const isPaidInv = (i) => /^paid$/i.test(String(i.status || ''));
+  const paidAmt = (i) => (i.amountPaid != null && i.amountPaid !== '' ? Number(i.amountPaid) : i.total); // what she actually received
   const quotePaid = (s) => (s.invoices || []).length > 0 && s.invoices.every(isPaidInv);
   const quoteDone = (s) => quotePaid(s) || !!s.closed;
   function pipeline(list) {
@@ -1802,7 +1851,7 @@
     list.forEach((s) => {
       const invs = s.invoices || [];
       if (!s.closed && !invs.length) { t.quoted += s.total; t.nQuoted++; }
-      invs.forEach((i) => { if (isPaidInv(i)) { t.paid += i.total; t.nPaid++; } else { t.unpaid += i.total; t.nUnpaid++; } });
+      invs.forEach((i) => { if (isPaidInv(i)) { t.paid += paidAmt(i); t.nPaid++; } else { t.unpaid += i.total; t.nUnpaid++; } });
     });
     return t;
   }

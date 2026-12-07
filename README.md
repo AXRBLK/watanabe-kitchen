@@ -304,3 +304,8 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   savings or overruns), hours and pay per hour, money by month, where the money goes,
   per-hour by job against her rate, groceries estimate vs spent, and a jobs table.
   Closed quotes are left out of the money and listed underneath.
+- Invoices in the quote panel: each invoice shows Paid or Unpaid. "Mark paid" asks for
+  the amount received (defaults to the invoice total) and the date; it updates the
+  Invoices log (Status, Paid on, Amount paid) and adds Paid and Balance due lines under
+  the total on the invoice tab and the invoice PDF. "Mark unpaid" undoes it. Paid totals
+  and Reports use the amount received.
