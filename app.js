@@ -716,7 +716,7 @@
         <div><span>Client pays</span><b>${money(c.total)}</b></div>
       </div>
       <p class="onquote">On the quote: <b>${esc(headlineText(c))}</b></p>
-      <h3>Price the client sees: <span class="tap-one">tap one</span>${taxNote ? ' (per-unit prices are' + taxNote + ')' : ''}</h3>
+      <h3>Price the client sees: <span class="tap-one">choose one</span>${taxNote ? ' (per-unit prices are' + taxNote + ')' : ''}</h3>
       <div class="views">${views}</div>
       ${coverageHtml(c)}
       ${byDay}
