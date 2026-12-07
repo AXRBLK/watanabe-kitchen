@@ -2001,7 +2001,7 @@
     const all = (savedQuotes || []).filter(inPeriod);
     const closed = all.filter((s) => s.closed);
     const jobs = all.filter((s) => !s.closed).map((s) => Object.assign({ f: jobFigures(s) }, s));
-    const calCard = () => `<div class="rep-card wide"><div class="cal-head"><h3>Upcoming</h3><div class="seg sm" role="group" aria-label="How far ahead" id="calRange">${[30, 60, 90].map((n) => `<button type="button" data-cal="${n}" class="${calDays === n ? 'on' : ''}">${n} days</button>`).join('')}</div></div>${calendarHtml(savedQuotes || [])}</div>`;
+    const calCard = () => `<div class="rep-card wide"><div class="cal-head"><h3>${calDays === 'week' ? 'This week' : calDir === 'past' ? 'Looking back' : 'Upcoming'}</h3><div class="cal-ctrls"><div class="seg sm" role="group" aria-label="Past or upcoming" id="calDirSeg">${[['past', 'Past'], ['ahead', 'Upcoming']].map(([k, t]) => `<button type="button" data-caldir="${k}" class="${calDays !== 'week' && calDir === k ? 'on' : ''}"${calDays === 'week' ? ' disabled title="Pick 30, 60 or 90 days first"' : ''}>${t}</button>`).join('')}</div><div class="seg sm" role="group" aria-label="How many days" id="calRange">${[['week', 'This week'], [30, '30 days'], [60, '60 days'], [90, '90 days']].map(([n, t]) => `<button type="button" data-cal="${n}" class="${String(calDays) === String(n) ? 'on' : ''}">${t}</button>`).join('')}</div></div></div>${calendarHtml(savedQuotes || [])}</div>`;
     if (!all.length) { $('#repBody').innerHTML = `<p class="hint">No saved quotes in this period yet.</p><div class="rep-grid">${calCard()}${subsCard()}</div>`; return; }
     if (all.every((s) => s.service === undefined)) { $('#repBody').innerHTML = '<p class="hint warn">The sheet\'s script is out of date, so it doesn\'t send the numbers reports need. Redeploy Code.gs (see README), then press Refresh.</p>'; return; }
     const sum = (arr, fn) => arr.reduce((t, x) => t + (fn(x) || 0), 0);
@@ -2051,7 +2051,7 @@
     const rateChart = rateJobs.length ? dotPlot(rateJobs.map((j) => ({ label: `${j.number} · ${j.client || 'No client'}`, a: j.f.estRate, b: j.f.actualRate })), Number(settings.rate) || 0) : '<p class="hint">Add hours to your menu days to see what each job pays per hour.</p>';
 
     // 5. Table of jobs (also the accessible view of every chart).
-    const table = `<div class="rep-table-wrap"><table class="rep-table"><thead><tr><th>Quote</th><th>Client</th><th>Starts</th><th class="n">Hours</th><th class="n">Quoted</th><th class="n">Invoiced</th><th class="n">Paid</th><th class="n">Groceries est.</th><th class="n">Spent</th><th class="n">Take-home est.</th><th class="n">Take-home actual</th><th class="n">Per hour</th></tr></thead><tbody>${jobs.map((j) => `<tr><td>${esc(j.number)}</td><td>${esc(j.client || '')}</td><td>${esc(j.start || j.date)}</td><td class="n">${+j.hours.toFixed(1)}</td><td class="n">${money(j.total)}</td><td class="n">${j.f.invoiced ? money(j.f.invoiced) : '—'}</td><td class="n">${j.f.paid ? money(j.f.paid) : '—'}</td><td class="n">${money(j.groceries)}</td><td class="n">${j.f.spent ? money(j.f.spent) : '—'}</td><td class="n">${money(j.f.estKeep)}</td><td class="n">${j.f.actualKeep != null ? money(j.f.actualKeep) : '—'}</td><td class="n">${j.hours ? money(j.f.actualRate != null ? j.f.actualRate : j.f.estRate) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+    const table = `<div class="rep-table-wrap"><table class="rep-table"><thead><tr><th>Quote</th><th>Client</th><th>Starts</th><th class="n">Hours <i class="info tt" tabindex="0" aria-label="Prep and cook hours from the quote. To use the hours she really worked, enter them under “groceries & prep” on the quote and save." data-tt="Prep and cook hours from the quote. To use the hours she really worked, enter them under “groceries & prep” on the quote and save.">i</i></th><th class="n">Quoted <i class="info tt" tabindex="0" aria-label="The quote total, including tax. Comes from saving the quote to the sheet." data-tt="The quote total, including tax. Comes from saving the quote to the sheet.">i</i></th><th class="n">Invoiced <i class="info tt" tabindex="0" aria-label="Total of the invoices made from this quote. Use “Create invoice” on the quote to fill it in." data-tt="Total of the invoices made from this quote. Use “Create invoice” on the quote to fill it in.">i</i></th><th class="n">Paid <i class="info tt" tabindex="0" aria-label="Money received on those invoices. Mark the invoice paid or partly paid on the quote and enter the amount received." data-tt="Money received on those invoices. Mark the invoice paid or partly paid on the quote and enter the amount received.">i</i></th><th class="n">Groceries est. <i class="info tt" tabindex="0" aria-label="The target grocery budget from the menu in the quote." data-tt="The target grocery budget from the menu in the quote.">i</i></th><th class="n">Spent <i class="info tt" tabindex="0" aria-label="What she really spent on groceries and materials. Click “Record spending” in Saved quotes, enter it under “groceries & prep”, then save." data-tt="What she really spent on groceries and materials. Click “Record spending” in Saved quotes, enter it under “groceries & prep”, then save.">i</i></th><th class="n">Take-home est. <i class="info tt" tabindex="0" aria-label="Her labor plus markup, as quoted." data-tt="Her labor plus markup, as quoted.">i</i></th><th class="n">Take-home actual <i class="info tt" tabindex="0" aria-label="What was billed (or quoted, if not invoiced yet), minus real spending. Fills in once spending or actual hours are recorded." data-tt="What was billed (or quoted, if not invoiced yet), minus real spending. Fills in once spending or actual hours are recorded.">i</i></th><th class="n">Per hour <i class="info tt" tabindex="0" aria-label="Take-home divided by hours. Uses actual take-home and actual hours once they are recorded; otherwise the estimate." data-tt="Take-home divided by hours. Uses actual take-home and actual hours once they are recorded; otherwise the estimate.">i</i></th></tr></thead><tbody>${jobs.map((j) => `<tr><td>${esc(j.number)}</td><td>${esc(j.client || '')}</td><td>${esc(j.start || j.date)}</td><td class="n">${+j.hours.toFixed(1)}</td><td class="n">${money(j.total)}</td><td class="n">${j.f.invoiced ? money(j.f.invoiced) : '—'}</td><td class="n">${j.f.paid ? money(j.f.paid) : '—'}</td><td class="n">${money(j.groceries)}</td><td class="n">${j.f.spent ? money(j.f.spent) : '—'}</td><td class="n">${money(j.f.estKeep)}</td><td class="n">${j.f.actualKeep != null ? money(j.f.actualKeep) : '—'}</td><td class="n">${j.hours ? money(j.f.actualRate != null ? j.f.actualRate : j.f.estRate) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
 
     $('#repBody').innerHTML = `${tileHtml}
       <div class="rep-grid">
@@ -2165,7 +2165,9 @@
   });
 
   /* ---------- Upcoming calendar: the next 30, 60 or 90 days, each job on the days it's served, coloured by status ---------- */
-  let calDays = 30;
+  let calDays = 'week'; // 'week' = this week (Sun–Sat) with details in each day; or 30 / 60 / 90 days ahead
+  let calDir = 'ahead'; // 30/60/90 days 'ahead' from today, or in the 'past' up to today
+  let calSel = ''; // the day she clicked into (ISO), shown in full under the calendar
   const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const dateOf = (iso) => { const [y, m, d] = String(iso).split('-').map(Number); return new Date(y, m - 1, d); };
   // The days a saved job is served: weekly jobs on their weekdays between start and end, otherwise every day from start to end.
@@ -2184,14 +2186,17 @@
     return { cls: 's3', label: 'Quoted' };
   }
   function calendarHtml(list) {
-    const from = new Date(); from.setHours(0, 0, 0, 0); const to = new Date(from); to.setDate(to.getDate() + calDays - 1);
+    const week = calDays === 'week';
+    const now = new Date(); now.setHours(0, 0, 0, 0); const todayIso = isoOf(now);
+    const span = week ? 7 : calDays;
+    const from = new Date(now); if (week) from.setDate(from.getDate() - from.getDay()); else if (calDir === 'past') from.setDate(from.getDate() - span + 1); const to = new Date(from); to.setDate(to.getDate() + span - 1);
     const fromIso = isoOf(from), toIso = isoOf(to);
     const byDay = {};
     list.filter((s) => !s.closed).forEach((s) => serviceDates(s).forEach((iso) => { if (iso >= fromIso && iso <= toIso) (byDay[iso] = byDay[iso] || []).push(s); }));
     // Subscriptions: on their delivery days from their start (and until their end, if set).
     subs().filter((s) => s.active !== false && (s.days || []).length).forEach((s) => {
       const d = new Date(from);
-      for (let i = 0; i < calDays; i++, d.setDate(d.getDate() + 1)) {
+      for (let i = 0; i < span; i++, d.setDate(d.getDate() + 1)) {
         const iso = isoOf(d); if ((s.start && iso < s.start) || (s.end && iso > s.end)) continue;
         if (s.days.indexOf((d.getDay() + 6) % 7) >= 0) {
           // Same type, same day: one chip ("Postpartum box ×3") so batches are easy to plan.
@@ -2203,26 +2208,63 @@
     const n = Object.values(byDay).reduce((t, x) => t + x.filter((s) => !s.sub).length, 0);
     const jobs = new Set(Object.values(byDay).flat().filter((s) => !s.sub).map((s) => s.id)).size;
     const subDays = Object.values(byDay).reduce((t, x) => t + x.filter((s) => s.sub).reduce((u, s) => u + s.members.length, 0), 0);
+    const subTip = (s) => `<b>${s.typeGroup || 'Meal subscription'}</b>${s.members.map((x) => `<br>${x.name}${x.time ? ' · ' + x.time : ''}${x.diet ? ' · ' + x.diet.toLowerCase() : ''}${x.notes ? '<br><small>' + x.notes + '</small>' : ''}`).join('')}`;
+    const jobTip = (s, st) => `<b>${s.client || 'No client'}</b>${s.title ? '<br>' + s.title : ''}<br>${s.number} · ${money(s.total)}<br><i class="sw ${st.cls}"></i>${st.label}<br><small>Click to open</small>`;
+    // Compact chip (30/60/90 days) or a detail card (this week).
+    const chip = (s) => {
+      if (s.sub) {
+        const m = s.members; const label = s.typeGroup ? `${s.typeGroup}${m.length > 1 ? ' ×' + m.length : ''}` : s.sub.name;
+        if (!week) return `<span class="cal-ev s4 sub" data-tt="${esc(subTip(s))}">${esc(label)}</span>`;
+        return `<div class="cal-card s4"><b>${esc(label)}</b>${m.map((x) => `<span class="cc-line">${s.typeGroup ? esc(x.name) : ''}${x.time ? `<em>${esc(x.time)}</em>` : ''}${x.diet ? `<small>${esc(x.diet)}</small>` : ''}${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</span>`).join('')}</div>`;
+      }
+      const st = jobStatus(s);
+      if (!week) return `<button type="button" class="cal-ev ${st.cls}" data-open="${esc(s.id)}" data-tt="${esc(jobTip(s, st))}">${esc(s.client || s.title || s.number)}</button>`;
+      return `<button type="button" class="cal-card ${st.cls}" data-open="${esc(s.id)}" title="Open this quote"><b>${esc(s.client || s.title || s.number)}</b>${s.title && s.client ? `<span class="cc-line">${esc(s.title)}</span>` : ''}<span class="cc-line"><small>${esc(s.number)} · ${money(s.total)} · ${st.label}</small></span></button>`;
+    };
     // Whole weeks (Sunday first) from this week to the week of the last day.
     const first = new Date(from); first.setDate(first.getDate() - first.getDay());
     const cells = []; const d = new Date(first);
     while (d <= to || d.getDay() !== 0) {
       const iso = isoOf(d); const inRange = iso >= fromIso && iso <= toIso; const evs = inRange ? byDay[iso] || [] : [];
       const monthTag = d.getDate() === 1 || iso === fromIso ? `<span class="cal-mon">${d.toLocaleDateString('en-US', { month: 'short' })}</span>` : '';
-      cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === fromIso ? ' today' : ''}"><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map((s) => { if (s.sub) { const m = s.members; const label = s.typeGroup ? `${s.typeGroup}${m.length > 1 ? ' ×' + m.length : ''}` : s.sub.name;
-        return `<span class="cal-ev s4 sub" data-tt="${esc(`<b>${s.typeGroup || 'Meal subscription'}</b>${m.map((x) => `<br>${x.name}${x.time ? ' · ' + x.time : ''}${x.diet ? ' · ' + x.diet.toLowerCase() : ''}${x.notes ? '<br><small>' + x.notes + '</small>' : ''}`).join('')}`)}">${esc(label)}</span>`; } const st = jobStatus(s);
-        return `<button type="button" class="cal-ev ${st.cls}" data-open="${esc(s.id)}" data-tt="${esc(`<b>${s.client || 'No client'}</b>${s.title ? '<br>' + s.title : ''}<br>${s.number} · ${money(s.total)}<br><i class="sw ${st.cls}"></i>${st.label}<br><small>Click to open</small>`)}">${esc(s.client || s.title || s.number)}</button>`; }).join('')}</div>`);
+      cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === todayIso ? ' today' : ''}${week && iso < todayIso ? ' past' : ''}${iso === calSel ? ' sel' : ''}"${inRange ? ` data-day="${iso}" role="button" tabindex="0" aria-label="See everything on ${esc(niceDate(iso))}"` : ''}><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map(chip).join('')}</div>`);
       d.setDate(d.getDate() + 1);
       if (cells.length > 7 * 16) break;
     }
+    if (calSel && (calSel < fromIso || calSel > toIso)) calSel = '';
+    // The day she clicked into: everything on it, in full.
+    let detail = '';
+    if (calSel) {
+      const evs = byDay[calSel] || [];
+      const jobsOn = evs.filter((s) => !s.sub); const subsOn = evs.filter((s) => s.sub).flatMap((s) => s.members);
+      detail = `<div class="cal-day" id="calDay"><div class="cal-day-head"><h4>${esc(dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }))}</h4><button type="button" class="mini" data-day-close>Close</button></div>
+        ${evs.length ? '' : '<p class="hint">Nothing scheduled.</p>'}
+        ${jobsOn.length ? `<h5>Quoted jobs</h5>${jobsOn.map((s) => { const st = jobStatus(s); return `<div class="cd-row"><i class="sw ${st.cls}"></i><div><b>${esc(s.client || 'No client')}</b>${s.title ? ` · ${esc(s.title)}` : ''}<small>${esc(s.number)} · ${money(s.total)} · ${st.label}${s.start ? ` · ${esc(niceDate(s.start))}${s.end && s.end !== s.start ? ' to ' + esc(niceDate(s.end)) : ''}` : ''}</small></div><button type="button" class="mini" data-open="${esc(s.id)}">Open quote</button></div>`; }).join('')}` : ''}
+        ${subsOn.length ? `<h5>Meal subscription deliveries</h5>${subsOn.slice().sort((x, y) => timeMins(x.time) - timeMins(y.time)).map((x) => `<div class="cd-row"><i class="sw s4"></i><div><b>${esc(x.name)}</b>${x.type ? ` · ${esc(x.type)}` : ''}<small>${[x.time ? 'Deliver ' + x.time : 'No delivery time set', x.diet, x.price ? money(x.price) + '/wk' : ''].filter(Boolean).map(esc).join(' · ')}</small>${x.notes ? `<small class="cc-note">${esc(x.notes)}</small>` : ''}</div></div>`).join('')}` : ''}
+      </div>`;
+    }
+    const range = week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
     return `${legend([['Paid', 0, 's1'], ['Invoiced, unpaid', 0, 's2'], ['Quoted', 0, 's3'], ['Meal subscription', 0, 's4']])}
-      <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'meal subscription delivery', 'meal subscription deliveries')}` : ''} in the next ${calDays} days.</p>
-      <div class="cal"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>`;
+      <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'meal subscription delivery', 'meal subscription deliveries')}` : ''} ${range}. Click a day to see everything on it.</p>
+      <div class="cal${week ? ' week' : ''}"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>${detail}`;
   }
   $('#repBody').addEventListener('click', (e) => {
-    const r = e.target.closest('[data-cal]'); if (r) { calDays = Number(r.dataset.cal); renderReports(); return; }
-    const ev = e.target.closest('[data-open]'); if (ev) openSavedById(ev.dataset.open);
+    const r = e.target.closest('[data-cal]'); if (r) { calDays = r.dataset.cal === 'week' ? 'week' : Number(r.dataset.cal); renderReports(); return; }
+    const dr = e.target.closest('[data-caldir]'); if (dr) { calDir = dr.dataset.caldir; renderReports(); return; }
+    const ev = e.target.closest('[data-open]'); if (ev) { openSavedById(ev.dataset.open); return; }
+    if (e.target.closest('[data-day-close]')) { calSel = ''; renderReports(); return; }
+    const day = e.target.closest('[data-day]'); if (day) openDay(day.dataset.day);
   });
+  $('#repBody').addEventListener('keydown', (e) => { const day = e.target.closest('[data-day]'); if (day && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDay(day.dataset.day); } });
+  // "9–11am" → 540, "1–3pm" → 780, "5pm" → 1020; no time sorts last. The am/pm of a range applies to its first time too.
+  function timeMins(t) {
+    const s = String(t || '').toLowerCase(); const m = s.match(/(\d{1,2})(?::(\d{2}))?\s*([ap]m)?(?:\s*[–-]\s*(\d{1,2})(?::\d{2})?\s*([ap]m)?)?/); if (!m) return 1e4;
+    const a = Number(m[1]) % 12; let mer = m[3];
+    if (!mer && m[5]) mer = m[5] === 'pm' && a > Number(m[4]) % 12 ? 'am' : m[5]; // "11–1pm" starts at 11am, "1–3pm" at 1pm
+    return (a + (mer === 'pm' ? 12 : 0)) * 60 + Number(m[2] || 0);
+  }
+
+  function openDay(iso) { calSel = calSel === iso ? '' : iso; renderReports(); const p = $('#calDay'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
   const legend = (items) => `<div class="rep-legend">${items.map(([name, , cls]) => `<span><i class="sw ${cls}"></i>${esc(name)}</span>`).join('')}</div>`;
   function stackedColumns(rows, title) {
     const W = 1100, H = 280, L = 50, B = 28, T = 10;

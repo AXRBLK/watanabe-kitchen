@@ -373,3 +373,5 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   a requested delivery time and delivery instructions. A batch summary shows, per type,
   how many clients on each day and their dietary needs; the calendar shows one chip per
   type per day ("Postpartum box ×2").
+- Reports calendar: "This week" (the default) shows details in each day: client, quote and status for jobs; name, delivery time, dietary needs and instructions for meal subscriptions. 30 / 60 / 90 days can look ahead (Upcoming) or back (Past). Click any day to see everything on it, with deliveries sorted by time.
+- Reports table headers have info icons saying where each number comes from and how to fill it in.
