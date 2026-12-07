@@ -251,3 +251,13 @@ console.log('calc: all assertions passed');
   console.assert(keep.total === 8850 && on.total === 8600, 'keep/actual', keep.total, on.total);
   console.log('keep markup:', keep.total, 'markup on actual:', on.total);
 }
+
+{ // two receipts for the whole job share one estimate
+  const W = require('./calc.js');
+  const q = { people: 2, meals: ['Dinner'], schedule: { mode: 'days', count: 1, weekdays: [] }, days: [{ id: 'd', label: 'Day 1', prep: 1, cook: 1, dishes: [{ id: 'x', meal: 'Dinner', name: 'A', groceries: 700, safe: [] }] }], rate: 100, markupPct: 0, extras: [], taxOn: {}, groups: [],
+    actuals: [{ id: 'a', amount: 200, covers: 'job' }, { id: 'b', amount: 750, covers: 'job' }] };
+  const c = W.calc(q);
+  console.assert(c.actual.estimate === 700 && c.actual.total === 950, 'shared estimate', c.actual.estimate, c.actual.total);
+  console.assert(Math.abs(c.actual.lines[0].estimate + c.actual.lines[1].estimate - 700) < 0.02, 'shares add up');
+  console.log('two receipts:', c.actual.total, 'of', c.actual.estimate, 'ratio', c.actual.ratio.toFixed(3));
+}

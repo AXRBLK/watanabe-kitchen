@@ -199,7 +199,10 @@
     $('#groceriesNote').textContent = [lines ? plural(lines, 'item') + ' on the list' : '', c.actual.total > 0 ? money(c.actual.total) + ' spent' : ''].filter(Boolean).join(' · ') || 'Optional: a quick shopping list, and what you actually spent';
     $$('#actuals .actual').forEach((row) => {
       const a = c.actual.lines.find((l) => l.id === row.dataset.actual) || c.extrasActual.lines.find((l) => l.id === row.dataset.actual);
-      $('small', row).textContent = a ? (a.estimate > 0 ? `Estimated ${money(a.estimate)} for this: ${ranText(a.amount / a.estimate)}` : 'No estimate to compare with yet') : '';
+      const label = a ? ((coverOptions().find((o) => o.v === a.covers) || {}).label || 'This') : '';
+      $('small', row).textContent = !a ? '' : !a.group.estimate ? 'No estimate to compare with yet'
+        : a.group.n > 1 ? `${label}: ${money(a.group.spent)} spent across ${a.group.n} entries, against ${money(a.group.estimate)} estimated: ${ranText(a.group.spent / a.group.estimate)}`
+        : `Estimated ${money(a.group.estimate)} for this: ${ranText(a.amount / a.group.estimate)}`;
     });
     const xa = c.extrasActual;
     $('#actualSum').textContent = [

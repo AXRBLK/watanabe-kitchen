@@ -245,21 +245,27 @@
     // Spending on a materials & misc. line is compared with that line, not with groceries.
     const allActuals = (Array.isArray(q.actuals) ? q.actuals : []).filter((a) => num(a.amount) > 0);
     const isExtra = (a) => String(a.covers || '').indexOf('extra:') === 0;
-    const extraLines = allActuals.filter(isExtra).map((a) => {
-      const id = String(a.covers).slice(6);
-      const x = (Array.isArray(q.extras) ? q.extras : []).find((e) => e.id === id);
-      return { id: a.id, amount: cents(num(a.amount)), estimate: x ? cents(num(x.amount)) : 0 };
-    });
-    const extrasActual = { lines: extraLines, total: cents(extraLines.reduce((s, a) => s + a.amount, 0)), estimate: cents(extraLines.reduce((s, a) => s + a.estimate, 0)) };
-    const actualLines = allActuals.filter((a) => !isExtra(a)).map((a) => {
+    /* Several entries can cover the same thing (two receipts for the whole job). Each covered thing's estimate counts once:
+       the entries share it in proportion to what they cost, so every line shows the same % over or under as its group. */
+    const shareOut = (rows) => {
+      const groups = {};
+      rows.forEach((r) => { (groups[r.covers] = groups[r.covers] || { spent: 0, estimate: r.scope, n: 0 }); groups[r.covers].spent += r.amount; groups[r.covers].n++; });
+      const lines = rows.map((r) => { const g = groups[r.covers]; return { id: r.id, covers: r.covers, amount: r.amount, estimate: g.spent > 0 ? cents((g.estimate * r.amount) / g.spent) : 0, group: { spent: cents(g.spent), estimate: g.estimate, n: g.n } }; });
+      const keys = Object.keys(groups);
+      return { lines, total: cents(rows.reduce((s, r) => s + r.amount, 0)), estimate: cents(keys.reduce((s, k) => s + groups[k].estimate, 0)) };
+    };
+    const extrasActual = shareOut(allActuals.filter(isExtra).map((a) => {
+      const covers = String(a.covers); const x = (Array.isArray(q.extras) ? q.extras : []).find((e) => e.id === covers.slice(6));
+      return { id: a.id, covers, amount: cents(num(a.amount)), scope: x ? cents(num(x.amount)) : 0 };
+    }));
+    const groc = shareOut(allActuals.filter((a) => !isExtra(a)).map((a) => {
       const covers = String(a.covers || 'job');
-      let estimate = groceries;
-      if (covers.indexOf('week:') === 0) estimate = weeks ? cents(groceries / weeks) : 0;
-      else if (covers.indexOf('day:') === 0) estimate = (dayTotals.find((d) => 'day:' + d.id === covers) || { groceries: 0 }).groceries;
-      return { id: a.id, amount: cents(num(a.amount)), estimate };
-    });
-    const actualTotal = cents(actualLines.reduce((s, a) => s + a.amount, 0));
-    const actualEstimate = cents(actualLines.reduce((s, a) => s + a.estimate, 0));
+      let scope = groceries;
+      if (covers.indexOf('week:') === 0) scope = weeks ? cents(groceries / weeks) : 0;
+      else if (covers.indexOf('day:') === 0) scope = (dayTotals.find((d) => 'day:' + d.id === covers) || { groceries: 0 }).groceries;
+      return { id: a.id, covers, amount: cents(num(a.amount)), scope };
+    }));
+    const actualLines = groc.lines, actualTotal = groc.total, actualEstimate = groc.estimate;
 
     return {
       people, mealsPerDay, seasonal, mode, built, daysPerWeek, weeks, serviceDays, servings,
