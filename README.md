@@ -367,6 +367,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
   weekly and monthly amount. Stored on the sheet's Meal subscriptions tab (one row each:
   name, price per week, delivery days, dietary notes, starts, ends, active), so every
   device sees them. Edit them in Reports or straight in the tab.
+- Meal subscriptions are set in weeks (blank = ongoing); the app shows the end date (start + weeks) and expected revenue (price per week × weeks). The sheet keeps the end date.
 - Meal subscription types (e.g. Postpartum box, Family dinners) are named in Reports. Each
   subscription can have a type, dietary needs (the same toggles as quotes), delivery days,
   a requested delivery time and delivery instructions. A batch summary shows, per type,

@@ -2092,9 +2092,18 @@
   const subTypes = () => splitList(settings.subTypes);
   const dietsOf = (s) => splitList(s.diet); // stored as "Vegetarian, Gluten-free"
   let typesOpen = false;
+  // Length is set in weeks; the sheet keeps the end date (start + weeks, minus a day), so weeks are read back from it.
+  const subWeeks = (s) => { if (!s.start || !s.end || s.end < s.start) return 0; const [y, m, d] = s.start.split('-').map(Number); const [y2, m2, d2] = s.end.split('-').map(Number); return Math.max(1, Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y, m - 1, d) + 86400000) / 604800000)); };
+  const subEnd = (start, weeks) => (start && weeks > 0 ? addDays(start, weeks * 7 - 1) : '');
+  const subCalc = (price, start, weeks) => {
+    const p = Number(price) || 0;
+    if (!(weeks > 0)) return `Ongoing (no end date)${p ? ` · ${money(p)} a week` : ''}`;
+    return `Ends ${esc(niceDate(subEnd(start, weeks)))} · ${plural(weeks, 'week')} × ${money(p)} = <b>${money(p * weeks)}</b> expected`;
+  };
   function subsCard() {
     const list = subs(); const types = subTypes(); const active = list.filter((s) => s.active !== false);
     const perWeek = active.reduce((t, s) => t + (Number(s.price) || 0), 0);
+    const booked = active.reduce((t, s) => t + (Number(s.price) || 0) * subWeeks(s), 0);
     const chips = (names, on, attr) => names.map((n) => `<button type="button" class="chip${on.map((x) => x.toLowerCase()).indexOf(n.toLowerCase()) >= 0 ? ' on' : ''}" ${attr}="${esc(n)}">${esc(n)}</button>`).join('');
     const form = (s) => {
       const diets = dietsOf(s); const extra = diets.filter((d) => dietPresets().map((p) => p.toLowerCase()).indexOf(d.toLowerCase()) < 0);
@@ -2106,7 +2115,8 @@
       <div class="row two"><label>Requested delivery time <input type="text" data-sf="time" value="${esc(s.time || '')}" placeholder="e.g. 9–11am"></label>
       <label>Delivery instructions <input type="text" data-sf="notes" value="${esc(s.notes || '')}" placeholder="e.g. side door, cooler on the porch, gate code 1234"></label></div>
       <div class="row three"><label>Price per week <span class="unit"><b>$</b><input type="number" min="0" step="1" data-sf="price" value="${s.price ?? ''}"></span></label>
-      <label>Starts <input type="date" data-sf="start" value="${esc(s.start || today())}"></label><label>Ends (optional) <input type="date" data-sf="end" value="${esc(s.end || '')}"></label></div>
+      <label>Starts <input type="date" data-sf="start" value="${esc(s.start || today())}"></label><label>Weeks <input type="number" min="1" step="1" data-sf="weeks" value="${subWeeks(s) || ''}" placeholder="blank = ongoing"></label></div>
+      <p class="sub-calc" data-sub-calc>${subCalc(s.price, s.start || today(), subWeeks(s))}</p>
       <div class="sub-acts"><button type="button" class="pill sm" data-sub-save>Save</button><button type="button" class="mini" data-sub-cancel>Cancel</button>${s.id ? '<button type="button" class="mini danger" data-sub-del>Remove</button>' : ''}</div>
     </div>`;
     };
@@ -2119,14 +2129,20 @@
     }).join('');
     return `<div class="rep-card wide subs"><div class="cal-head"><h3>Meal subscriptions</h3><div class="sub-head-acts"><button type="button" class="mini" data-types-toggle>${typesOpen ? 'Done with types' : 'Meal subscription types'}</button>${subEdit ? '' : '<button type="button" class="pill-btn sm" data-sub-add>+ Add meal subscription</button>'}</div></div>
       ${typesOpen ? `<div class="sub-types"><span>Types</span>${types.map((t) => `<span class="chip on">${esc(t)} <button type="button" class="x" data-type-del="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join('')}<input type="text" id="newSubType" placeholder="Add a type, e.g. Postpartum box"><button type="button" class="mini" data-type-add>Add</button></div>` : ''}
-      ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
+      ${list.length ? `<p class="cal-sum">${plural(active.length, 'active meal subscription')} · ${money(perWeek)} a week · about ${money((perWeek * 52) / 12)} a month${booked ? ` · ${money(booked)} expected from set-length ones` : ''}</p>` : '<p class="cal-sum">Regular clients without a quote: they show on the calendar on their delivery days.</p>'}
       ${groups ? `<div class="sub-batches">${groups}</div>` : ''}
       ${subEdit === 'new' ? form({ days: [] }) : ''}
-      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ' to ' + esc(niceDate(s.end)) : ''}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
+      <div class="sub-list">${list.map((s) => (subEdit === s.id ? form(s) : `<div class="sub-item${s.active === false ? ' off' : ''}"><span class="sw s4"></span><b>${esc(s.name || 'Unnamed')}${s.type ? `<small>${esc(s.type)}</small>` : ''}</b><span>${(s.days || []).slice().sort().map((i) => DAYS3[i]).join(', ') || 'no days yet'}${s.time ? `<small>${esc(s.time)}</small>` : ''}</span><span>${s.price ? money(s.price) + '/wk' : ''}</span><span class="dim">${esc(dietsOf(s).join(', '))}</span><span class="dim">${s.start ? 'from ' + esc(niceDate(s.start)) : ''}${s.end ? ` to ${esc(niceDate(s.end))}<small>${plural(subWeeks(s), 'week')} · ${money((Number(s.price) || 0) * subWeeks(s))} total</small>` : '<small>ongoing</small>'}</span><button type="button" class="mini" data-sub-edit="${esc(s.id)}">Edit</button></div>`)).join('')}</div>
     </div>`;
   }
   $('#repBody').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newSubType') { e.preventDefault(); $('[data-type-add]').click(); } });
   async function saveTypes(list) { settings.subTypes = list.join(', '); writeJSON(LS_SETTINGS, settings); renderReports(); if (settings.url) pushShared(['subTypes']).catch(() => {}); }
+  // Live end date and expected revenue while she types price, start or weeks.
+  $('#repBody').addEventListener('input', (e) => {
+    const f = e.target.closest('[data-sub-form]'); if (!f || !/price|start|weeks/.test(e.target.dataset.sf || '')) return;
+    const v = (k) => f.querySelector(`[data-sf="${k}"]`).value;
+    f.querySelector('[data-sub-calc]').innerHTML = subCalc(v('price'), v('start') || today(), Math.round(Number(v('weeks')) || 0));
+  });
   $('#repBody').addEventListener('click', (e) => {
     const t = e.target;
     if (t.closest('[data-sub-add]')) { subEdit = 'new'; renderReports(); return; }
@@ -2142,7 +2158,7 @@
     if (t.closest('[data-sub-del]')) { if (confirm('Remove this meal subscription?')) { subEdit = null; saveSubs(list.filter((s) => s.id !== id), null, id); } return; }
     if (t.closest('[data-sub-save]')) {
       const v = (k) => f.querySelector(`[data-sf="${k}"]`).value.trim();
-      const rec = { id: id === 'new' ? uid() : id, name: v('name'), type: v('type'), time: v('time'), notes: v('notes'), price: Number(v('price')) || 0, diet: $$('[data-sdiet].on', f).map((b) => b.dataset.sdiet).join(', '), start: v('start'), end: v('end'), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
+      const rec = { id: id === 'new' ? uid() : id, name: v('name'), type: v('type'), time: v('time'), notes: v('notes'), price: Number(v('price')) || 0, diet: $$('[data-sdiet].on', f).map((b) => b.dataset.sdiet).join(', '), start: v('start'), end: subEnd(v('start'), Math.round(Number(v('weeks')) || 0)), days: $$('[data-sd].on', f).map((b) => Number(b.dataset.sd)), active: true };
       if (!rec.name) { f.querySelector('[data-sf="name"]').focus(); return; }
       subEdit = null; saveSubs(id === 'new' ? list.concat([rec]) : list.map((s) => (s.id === id ? Object.assign({}, s, rec) : s)), rec);
     }
