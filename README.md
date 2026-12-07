@@ -267,3 +267,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 - Create invoice first asks the sheet which invoices the quote already has (Void
   ones don't count). If there are any, it lists them and she has to tick "Yes,
   create another invoice". It checks once more right before creating.
+- Editing a quote in the sheet: the Quote date, Client, Client email and Title
+  cells can be edited there, and the app picks the edits up next time the quote
+  is opened. Everything else (menu, prices) comes from the "Data (do not edit)"
+  column, which the app rewrites on every save, so change those in the app.

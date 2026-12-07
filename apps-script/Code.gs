@@ -150,6 +150,14 @@ const ACTIONS = {
     if (!row) throw new Error('That quote is no longer in the sheet.');
     const quote = JSON.parse(String(sh.getRange(row, QUOTE_HEADERS.length).getValue()));
     quote.number = String(sh.getRange(row, 2).getValue());
+    // Edits made straight in the sheet's visible columns win over the saved data copy.
+    const vis = sh.getRange(row, 4, 1, 4).getValues()[0]; // Quote date, Client, Client email, Title
+    const d = vis[0] instanceof Date ? Utilities.formatDate(vis[0], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(vis[0] || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) quote.date = d;
+    quote.client = quote.client || {};
+    if (String(vis[1]).trim()) quote.client.name = String(vis[1]).trim();
+    if (String(vis[2]).trim()) quote.client.email = String(vis[2]).trim();
+    if (String(vis[3]).trim()) quote.title = String(vis[3]).trim();
     const invs = invoicesFor_(SpreadsheetApp.getActiveSpreadsheet(), req.id);
     quote.invoices = invs.map(function (i) { return i.number; });
     return { quote: quote, invoices: invs };
