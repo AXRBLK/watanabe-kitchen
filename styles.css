@@ -341,6 +341,7 @@ input[type='radio'] { display: inline-block; width: 16px; height: 16px; margin: 
 .info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; margin-left: 3px; border-radius: 50%; background: var(--hi); color: var(--on-hi); font-family: var(--serif); font-style: italic; font-weight: 700; font-size: 10px; letter-spacing: 0; text-transform: none; line-height: 1; vertical-align: 1px; cursor: help; }
 .info::after { content: attr(data-tip); position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 300px; white-space: pre-line; text-align: left; background: var(--cream); color: var(--olive); font-family: var(--sans); font-style: normal; font-weight: 400; font-size: 13px; line-height: 1.5; padding: 10px 13px; border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 30; }
 .info:hover::after, .info:focus-visible::after { opacity: 1; }
+.info:not(:hover):not(:focus-visible)::after { display: none; } /* a hidden tip still took up room and could widen the page on phones */
 .info[data-align='left']::after { left: -8px; transform: none; }   /* near the left edge: open to the right */
 .info[data-align='right']::after { left: auto; right: -8px; transform: none; }
 .info:focus-visible { outline: 2px solid var(--hi-ink); outline-offset: 2px; }
@@ -1265,3 +1266,15 @@ html:not([data-ui='light']).locked .lock-box { color: #1f1f1a; }
   .top-actions { width: 100%; justify-content: flex-start; gap: 20px; }
 }
 .wm-w { display: inline-block; white-space: nowrap; }
+#viewTabs.in-page { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 4px 16px 6px; }
+#viewTabs.in-page[hidden] { display: none; }
+
+/* Phones: nothing should make the page wider than the screen (Safari zooms the whole page out when it does) */
+html, body { overflow-x: clip; }
+@media (max-width: 600px) {
+  .info::after { max-width: min(300px, 78vw); }
+  .rep-controls { flex-wrap: wrap; gap: 10px; }
+  .rep-controls .seg button { padding-left: 12px; padding-right: 12px; }
+  .doc-frame { table-layout: fixed; }
+  #viewTabs.in-page { margin-top: 8px; }
+}

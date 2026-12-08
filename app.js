@@ -3170,6 +3170,10 @@
   });
   { const lg = $('#brand svg, #brand img'); if (lg) $('#lockLogo').appendChild(lg.cloneNode(true)); }
   if (document.documentElement.classList.contains('locked')) setTimeout(() => $('#lockPass').focus(), 50);
+  // Phones: Build | Preview (and the paper dots) move out of the header to sit right above the quote ("who & what").
+  { const mq = matchMedia('(max-width: 600px)'); const tabs = $('#viewTabs');
+    const place = () => { if (mq.matches) { if (tabs.parentElement.classList.contains('top')) $('#startbar').after(tabs); tabs.classList.add('in-page'); } else if (!tabs.parentElement.classList.contains('top')) { $('#brand').after(tabs); tabs.classList.remove('in-page'); } };
+    place(); mq.addEventListener('change', place); }
   route(); // open whatever the link points at (home if nothing)
   window.addEventListener('popstate', () => route());
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
