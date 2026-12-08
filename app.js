@@ -1355,7 +1355,9 @@
     const fx = settings.fx || 'shimmer-spin';
     document.body.className = document.body.className.replace(/\bfx-\S+/g, '').trim();
     if (fx !== 'none') document.body.classList.add('fx-' + fx);
-    const letters = Array.from(settings.business || '').map((ch, i) => `<i style="--i:${i}">${esc(ch)}</i>`).join('');
+    // Letters are separate (for the animations); each word is kept together so a line can only break between words.
+    let n = 0;
+    const letters = String(settings.business || '').split(/( +)/).filter((w) => w !== '').map((w) => (/^ +$/.test(w) ? Array.from(w).map(() => `<i style="--i:${n++}"> </i>`).join('') : `<span class="wm-w">${Array.from(w).map((ch) => `<i style="--i:${n++}">${esc(ch)}</i>`).join('')}</span>`)).join('');
     $('#brand').innerHTML =
       `<span class="pchan" title="Hi from P-Chan"><img src="${esc(logoSrc())}" alt="" onerror="this.remove()"><span class="puff"></span><span class="puff"></span><span class="puff"></span></span>` +
       `<span class="wm-wrap"><span class="wm" aria-label="${esc(settings.business)}">${letters}</span><span class="spark">✦</span><span class="spark">✦</span><span class="spark">✧</span></span><small>quote builder</small>`;
