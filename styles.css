@@ -1278,3 +1278,6 @@ html, body { overflow-x: clip; }
   .doc-frame { table-layout: fixed; }
   #viewTabs.in-page { margin-top: 8px; }
 }
+
+.split-btn { display: inline-flex; gap: 6px; align-items: center; }
+.split-btn .sm { padding-left: 14px; padding-right: 14px; }

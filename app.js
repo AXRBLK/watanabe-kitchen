@@ -907,7 +907,7 @@
       ${takeHome(c)}
       <div class="actions">
         <button type="button" class="pill" id="btnPdf">Export PDF</button>
-        <button type="button" class="ghost" id="btnReceipt">Quick quote (receipt)</button>
+        <span class="split-btn"><button type="button" class="ghost" id="btnReceiptPng" title="A receipt-style image to text or post">Quick quote (image)</button><button type="button" class="ghost sm" id="btnReceipt" title="The same quick quote as a PDF">PDF</button></span>
         <button type="button" class="ghost" id="btnPrep">Chef prep sheet</button>
         <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
       </div>
@@ -1099,7 +1099,7 @@
   // Fetch the receipt logo early, so it's ready the first time she prints.
   const whenIdle = (fn, ms = 1500) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: ms }) : setTimeout(fn, ms));
   whenIdle(() => { const img = new Image(); img.src = 'receipt-logo.png'; }, 4000); // ready for the first print, without slowing the first paint
-  async function printReceipt() {
+  async function readyReceipt() {
     renderReceipt(lastCalc);
     // Wait for the logo too: an image that hasn't arrived yet prints as a blank space.
     const logo = $('#receipt .r-brand img');
@@ -1117,6 +1117,9 @@
       ]);
       await document.fonts.ready;
     } catch (e) { /* print anyway */ }
+  }
+  async function printReceipt() {
+    await readyReceipt();
     const el = $('#receipt');
     document.documentElement.classList.add('print-receipt'); document.body.classList.add('print-receipt');
     // A receipt-sized page: 3.4 in wide, as tall as the receipt.
@@ -1130,6 +1133,36 @@
     window.addEventListener('afterprint', restore);
     window.print();
     setTimeout(restore, 1000);
+  }
+  /* Quick quote as a PNG: the same receipt, drawn at 4× (3.4 in wide → 1306 px) so it stays crisp on phones and when zoomed.
+     Uses html-to-image (vendor/, MIT), loaded only when she asks for an image. On phones it opens the share sheet
+     (Messages, Photos, AirDrop…); elsewhere it downloads. */
+  let h2iP = null;
+  const loadH2I = () => (window.htmlToImage ? Promise.resolve(window.htmlToImage) : (h2iP = h2iP || new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/html-to-image.js?v=1.11.13'; s.onload = () => res(window.htmlToImage); s.onerror = () => { h2iP = null; rej(new Error('image tool')); }; document.head.appendChild(s); })));
+  async function receiptPng() {
+    busy('Making the image…');
+    try {
+      const [h2i] = await Promise.all([loadH2I(), readyReceipt()]);
+      const el = $('#receipt'); const paper = el.querySelector('.r-paper');
+      el.style.cssText = 'display:block;position:fixed;left:-10000px;top:0;'; // laid out (so fonts and sizes are real) but off screen
+      document.documentElement.classList.add('receipt-shot');
+      let blob;
+      try {
+        const opts = { pixelRatio: 4, backgroundColor: '#ece8df', cacheBust: false };
+        await h2i.toBlob(paper, opts); // first pass loads the fonts and images into the copy; the second one is the keeper
+        blob = await h2i.toBlob(paper, opts);
+      } finally { el.style.cssText = ''; document.documentElement.classList.remove('receipt-shot'); }
+      if (!blob) throw new Error('empty image');
+      const name = ['Quote', q.client.name || q.title, q.number].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.png';
+      const file = new File([blob], name, { type: 'image/png' });
+      done();
+      if (navigator.canShare && matchMedia('(pointer: coarse)').matches && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: name.replace(/\.png$/, '') }); return; } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      say(`Saved ${name}`);
+    } catch (e) { done(); say("Couldn't make the image. Try the PDF instead.", true); console.warn(e); }
   }
   function renderDoc(c) {
     const doc = $('#doc');
@@ -2071,6 +2104,8 @@
       setTimeout(restore, 1000); // browsers that don't fire afterprint
     } else if (id === 'btnReceipt') {
       printReceipt();
+    } else if (id === 'btnReceiptPng') {
+      receiptPng();
     } else if (id === 'btnPdf') {
       const old = document.title;
       document.title = [settings.business, q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');
