@@ -2046,21 +2046,17 @@
       homeWeekBusy = false;
       if (!document.body.classList.contains('home')) return;
     }
-    const keep = [calDays, calSel]; calDays = 'week'; calSel = '';
+    const keep = [calDays, calSel]; calDays = 'next10'; calSel = '';
     let cal = ''; try { cal = calendarHtml(savedQuotes || []); } finally { [calDays, calSel] = keep; }
     el.hidden = false;
-    el.innerHTML = `<div class="hw-head"><h3>This week</h3><button type="button" class="pill-btn sm" data-hw-full>Full calendar →</button></div>${cal}`;
+    el.innerHTML = `<div class="hw-head"><h3>Next 10 days</h3><button type="button" class="pill-btn sm" data-hw-full>Full calendar →</button></div>${cal}`;
   }
   $('#homeWeek').addEventListener('click', (e) => {
     const t = e.target;
     const op = t.closest('[data-open]'); if (op) { openSavedById(op.dataset.open); return; }
     const day = t.closest('[data-day]');
-    if (day || t.closest('[data-hw-full]')) {
-      calDays = day ? 'week' : 30; calSel = day ? day.dataset.day : ''; // a day opens in its week; the button opens the next 30 days
-      setView('reports'); setRoute(calRoute(), true);
-      // Bring the calendar (and the day she clicked) into view once Reports has drawn it.
-      let n = 0; const tm = setInterval(() => { const target = $(calSel ? '#calDay' : '#repBody .cal'); if (target || ++n > 60) { clearInterval(tm); if (target) target.closest('.rep-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 120);
-    }
+    // A day opens in Reports (its week, or the next 30 days if it's past this week); the button opens the next 30 days.
+    if (day || t.closest('[data-hw-full]')) location.hash = '#/calendar/' + (day ? day.dataset.day : '30');
   });
   $$('.tab').forEach((t) => (t.onclick = () => setView(t.dataset.view)));
   $$('.paper-dots [data-paper]').forEach((b) => (b.onclick = () => { q.theme = b.dataset.paper; refresh(); }));
@@ -2489,10 +2485,11 @@
     return { cls: 's3', st: 'st-quote', label: 'Quoted', short: 'Quote', mid: 'Quoted' };
   }
   function calendarHtml(list) {
-    const week = calDays === 'week';
+    // 'next10' (home): ten days from today, today first, with the same detail cards as This week.
+    const rolling = calDays === 'next10'; const week = calDays === 'week' || rolling;
     const now = new Date(); now.setHours(0, 0, 0, 0); const todayIso = isoOf(now);
-    const span = week ? 7 : calDays;
-    const from = new Date(now); if (week) from.setDate(from.getDate() - from.getDay()); else if (calDir === 'past') from.setDate(from.getDate() - span + 1); const to = new Date(from); to.setDate(to.getDate() + span - 1);
+    const span = rolling ? 10 : calDays === 'week' ? 7 : calDays;
+    const from = new Date(now); if (calDays === 'week') from.setDate(from.getDate() - from.getDay()); else if (!rolling && calDir === 'past') from.setDate(from.getDate() - span + 1); const to = new Date(from); to.setDate(to.getDate() + span - 1);
     const fromIso = isoOf(from), toIso = isoOf(to);
     const byDay = {};
     list.filter((s) => !s.closed).forEach((s) => serviceDates(s).forEach((iso) => { if (iso >= fromIso && iso <= toIso) (byDay[iso] = byDay[iso] || []).push(s); }));
@@ -2525,11 +2522,11 @@
       return `<button type="button" class="cal-card ${jtCls(s)}" data-open="${esc(s.id)}" title="Open this quote"><span class="cc-top"><b>${esc(s.client || s.title || s.number)}</b>${stCell(Object.assign({}, st, { label: st.mid }))}</span>${s.title && s.client ? `<span class="cc-line">${esc(s.title)}</span>` : ''}<span class="cc-line"><small>${esc(s.number)} · ${money(s.total)} · ${jobKind(s) === 'recurring' ? 'Recurring' : 'One-off'}</small></span></button>`;
     };
     // Whole weeks (Sunday first) from this week to the week of the last day.
-    const first = new Date(from); first.setDate(first.getDate() - first.getDay());
+    const first = new Date(from); if (!rolling) first.setDate(first.getDate() - first.getDay());
     const cells = []; const d = new Date(first);
-    while (d <= to || d.getDay() !== 0) {
+    while (d <= to || (!rolling && d.getDay() !== 0)) {
       const iso = isoOf(d); const inRange = iso >= fromIso && iso <= toIso; const evs = inRange ? byDay[iso] || [] : [];
-      const monthTag = d.getDate() === 1 || iso === fromIso ? `<span class="cal-mon">${d.toLocaleDateString('en-US', { month: 'short' })}</span>` : '';
+      const monthTag = (rolling ? `<span class="cal-wdn">${iso === todayIso ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' })}</span>` : '') + (d.getDate() === 1 || iso === fromIso ? `<span class="cal-mon">${d.toLocaleDateString('en-US', { month: 'short' })}</span>` : '');
       cells.push(`<div class="cal-cell${inRange ? '' : ' out'}${iso === todayIso ? ' today' : ''}${week && iso < todayIso ? ' past' : ''}${iso === calSel ? ' sel' : ''}"${inRange ? ` data-day="${iso}" role="button" tabindex="0" aria-label="See everything on ${esc(niceDate(iso))}"` : ''}><span class="cal-d">${monthTag}${d.getDate()}</span>${evs.map(chip).join('')}</div>`);
       d.setDate(d.getDate() + 1);
       if (cells.length > 7 * 16) break;
@@ -2548,12 +2545,12 @@
         ${dayMapPins.length ? '<div class="day-markets" id="dayMarkets"></div>' : ''}
       </div>`;
     }
-    const range = week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
+    const range = rolling ? 'in the next 10 days' : week ? 'this week' : calDir === 'past' ? `in the last ${calDays} days` : `in the next ${calDays} days`;
     const usedTypes = [...new Set(Object.values(byDay).flat().filter((s) => s.sub).map((s) => s.typeGroup || s.sub.type || ''))];
     const subLegend = usedTypes.map((t) => [t || 'No type', 0, t ? typeCls(t) : 'tc-violet']);
     return `<div class="cal-legend"><span class="lg-group"><span class="lg-title">Quoted jobs</span>${legend([['One-off', 0, 'jt-one'], ['Recurring', 0, 'jt-rec']])}</span>${subLegend.length ? `<span class="lg-group"><span class="lg-title">Meal subscriptions</span>${legend(subLegend)}</span>` : ''}</div>
       <p class="cal-sum">${n ? `${plural(n, 'cooking day')} across ${plural(jobs, 'job')}` : 'No quoted jobs'}${subDays ? `, plus ${plural(subDays, 'meal subscription delivery', 'meal subscription deliveries')}` : ''} ${range}. Click a day to see everything on it.</p>
-      <div class="cal${week ? ' week' : ''}"><div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>${detail}`;
+      <div class="cal${week ? ' week' : ''}${rolling ? ' rolling' : ''}">${rolling ? '' : `<div class="cal-wd">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => `<span>${w}</span>`).join('')}</div>`}<div class="cal-grid">${cells.join('')}</div></div>${detail}`;
   }
   $('#repBody').addEventListener('click', (e) => {
     const r = e.target.closest('[data-cal]'); if (r) { calDays = r.dataset.cal === 'week' ? 'week' : Number(r.dataset.cal); renderReports(); setRoute(calRoute()); return; }

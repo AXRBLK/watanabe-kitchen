@@ -1297,3 +1297,16 @@ html, body { overflow-x: clip; }
   .saved-acts { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: 18px; padding: 0 4px; }
   .saved-acts .mini { white-space: nowrap; }
 }
+
+/* Home: next 10 days, today first (5 across on a computer, 2 on a tablet, a list on a phone) */
+.cal.rolling .cal-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.cal.rolling .cal-cell { min-height: 120px; }
+.cal .cal-wdn { margin-right: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px; }
+@media (max-width: 900px) { .cal.rolling .cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .cal.rolling .cal-grid { grid-template-columns: 1fr; } .cal.rolling .cal-cell { min-height: 0; } .cal.rolling .cal-cell:not(:has(.cal-card)) { padding-top: 6px; padding-bottom: 6px; } }
+@media (max-width: 600px) {
+  .home-week { padding: 14px 12px; }
+  .home-week .cal.rolling .cal-cell { min-height: 0; }
+  .home-week [data-hw-full] { white-space: nowrap; padding: 7px 12px; }
+  .home-week .hw-head h3 { white-space: nowrap; }
+}
