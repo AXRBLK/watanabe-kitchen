@@ -1281,3 +1281,8 @@ html, body { overflow-x: clip; }
 
 .split-btn { display: inline-flex; gap: 6px; align-items: center; }
 .split-btn .sm { padding-left: 14px; padding-right: 14px; }
+
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 70px; }
+.pw-show { all: unset; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; font-family: var(--sans); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 1px solid currentColor; }
+.pw-show:focus-visible { outline: 2px solid var(--hi-ink); outline-offset: 2px; }

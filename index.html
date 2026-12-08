@@ -14,7 +14,7 @@
 <!-- Password lock: the page stays covered until this browser has been unlocked with the current password.
      A light lock for a static site; the sheet's own access key is what protects the data. -->
 <script>try { var s = JSON.parse(localStorage.getItem('wk.settings.v1') || '{}'); var want = s.passHash || 'ad3aa75e336455b60f1a2bc390bf22367e52b2cde5b70a353697e8ad6ffff09a'; if (localStorage.getItem('wk.unlock') !== want) document.documentElement.classList.add('locked'); } catch (e) { document.documentElement.classList.add('locked'); }</script>
-<link rel="stylesheet" href="styles.css?v=20261212j">
+<link rel="stylesheet" href="styles.css?v=20261212k">
 </head>
 <body>
 <div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
@@ -368,7 +368,7 @@
       <summary><h3>Configuration</h3><span class="conn-state" id="connState"></span></summary>
       <h4 class="conf-h">Google Sheet <span class="info" tabindex="0" role="img" aria-label="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only." data-tip="The web app URL and access key come from the one-time Apps Script setup (see README). They stay in this browser only.">i</span></h4>
       <label>Web app URL <input type="url" data-s="url" placeholder="https://script.google.com/macros/s/.../exec"></label>
-      <label>Access key <input type="password" data-s="key"></label>
+      <label>Access key <span class="pw-wrap"><input type="password" data-s="key" id="sheetKey" autocomplete="off" spellcheck="false"><button type="button" class="pw-show" data-show="sheetKey" aria-pressed="false">Show</button></span></label>
       <h4 class="conf-h">Google Maps <span class="info" tabindex="0" role="img" aria-label="Turns on Google Maps for the calendar day map: Google's addresses, and nearby specialty Asian markets, organic grocers and farmers markets with that day's hours. Saved to the sheet so every device gets it; leave empty to use the free OpenStreetMap map." data-tip="Turns on Google Maps for the calendar day map: Google's addresses, and nearby specialty Asian markets, organic grocers and farmers markets with that day's hours.&#10;&#10;Saved to the sheet so every device gets it. Leave empty to use the free OpenStreetMap map.">i</span><span class="conn-state" id="mapsState"></span></h4>
       <label>API key <input type="text" data-s="mapsKey" placeholder="AIza…" autocomplete="off" spellcheck="false"></label>
       <div class="maps-test"><button type="button" class="ghost" id="btnTestMaps">Test Google Maps</button><span class="status" id="mapsTestStatus" aria-live="polite"></span></div>
@@ -432,7 +432,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261212j"></script>
-<script src="app.js?v=20261212j"></script>
+<script src="calc.js?v=20261212k"></script>
+<script src="app.js?v=20261212k"></script>
 </body>
 </html>

@@ -3209,6 +3209,9 @@
   { const mq = matchMedia('(max-width: 600px)'); const tabs = $('#viewTabs');
     const place = () => { if (mq.matches) { if (tabs.parentElement.classList.contains('top')) $('#startbar').after(tabs); tabs.classList.add('in-page'); } else if (!tabs.parentElement.classList.contains('top')) { $('#brand').after(tabs); tabs.classList.remove('in-page'); } };
     place(); mq.addEventListener('change', place); }
+  // Show / Hide on secret fields.
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (!b) return; e.preventDefault(); const inp = $('#' + b.dataset.show); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', show); });
+  $('#dlgSettings').addEventListener('close', () => { const inp = $('#sheetKey'); if (inp && inp.type === 'text') { inp.type = 'password'; const b = $('[data-show="sheetKey"]'); b.textContent = 'Show'; b.setAttribute('aria-pressed', 'false'); } }); // hidden again next time
   route(); // open whatever the link points at (home if nothing)
   window.addEventListener('popstate', () => route());
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.
