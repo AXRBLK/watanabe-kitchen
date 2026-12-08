@@ -1286,3 +1286,14 @@ html, body { overflow-x: clip; }
 .pw-wrap input { padding-right: 70px; }
 .pw-show { all: unset; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; font-family: var(--sans); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 1px solid currentColor; }
 .pw-show:focus-visible { outline: 2px solid var(--hi-ink); outline-offset: 2px; }
+
+/* Phones: saved quotes read as a stacked card: number + total on top, client & job underneath, actions in a row */
+@media (max-width: 600px) {
+  .saved-list .saved-row { grid-template-columns: 1fr; gap: 0; padding-bottom: 10px; }
+  .saved-list button.rowbtn { grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 4px 6px; font-size: 17px; line-height: 1.3; }
+  .saved-list button.rowbtn > small { grid-column: 1; grid-row: 1; align-self: center; }
+  .saved-list button.rowbtn > b { grid-column: 2; grid-row: 1; text-align: right; }
+  .saved-list button.rowbtn > span { grid-column: 1 / -1; grid-row: 2; }
+  .saved-acts { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; gap: 18px; padding: 0 4px; }
+  .saved-acts .mini { white-space: nowrap; }
+}
