@@ -3032,7 +3032,7 @@
     $('#connFold').open = !(settings.url && settings.key);
     $('#connState').textContent = settings.url && settings.key ? `Sheet connected · Maps ${(settings.mapsKey || '').trim() ? 'on' : 'off'}` : 'Not set up';
     $('#mapsState').textContent = (settings.mapsKey || '').trim() ? 'On' : 'Off (free map)';
-    $('#settingsStatus').textContent = ''; renderImagePreviews(); $('#dlgSettings').showModal();
+    $('#settingsStatus').textContent = ''; $('#sheetTestStatus').textContent = ''; renderImagePreviews(); $('#dlgSettings').showModal();
     if (!/^#\/settings/.test(location.hash)) { settingsBack = location.hash.replace(/^#\/?/, ''); setRoute('settings', true); }
     // Show the latest from the sheet, in case it was edited there.
     if (settings.url && !sharedDirty && await loadShared()) fillSettings();
@@ -3158,7 +3158,7 @@
   });
 
   $('#btnTest').onclick = async () => {
-    const st = $('#settingsStatus'); st.className = 'status'; st.textContent = 'Checking…';
+    const st = $('#sheetTestStatus'); st.className = 'status'; st.textContent = 'Checking…';
     try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}".`; loadLibrary(); if (await loadShared()) fillSettings(); }
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
