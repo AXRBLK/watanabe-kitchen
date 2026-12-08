@@ -1310,3 +1310,11 @@ html, body { overflow-x: clip; }
   .home-week [data-hw-full] { white-space: nowrap; padding: 7px 12px; }
   .home-week .hw-head h3 { white-space: nowrap; }
 }
+
+/* "Show paid & closed": one line on computers; on phones the text stacks (break after &) right-aligned, switch underneath */
+.m-br { display: none; }
+@media (max-width: 600px) {
+  .m-br { display: inline; }
+  #showDoneWrap { flex-direction: column-reverse; align-items: flex-end; gap: 8px; text-align: right; margin-left: auto; }
+  #showDoneWrap .switch-text { line-height: 1.5; }
+}

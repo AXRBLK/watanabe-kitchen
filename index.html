@@ -14,7 +14,7 @@
 <!-- Password lock: the page stays covered until this browser has been unlocked with the current password.
      A light lock for a static site; the sheet's own access key is what protects the data. -->
 <script>try { var s = JSON.parse(localStorage.getItem('wk.settings.v1') || '{}'); var want = s.passHash || 'ad3aa75e336455b60f1a2bc390bf22367e52b2cde5b70a353697e8ad6ffff09a'; if (localStorage.getItem('wk.unlock') !== want) document.documentElement.classList.add('locked'); } catch (e) { document.documentElement.classList.add('locked'); }</script>
-<link rel="stylesheet" href="styles.css?v=20261212n">
+<link rel="stylesheet" href="styles.css?v=20261212o">
 </head>
 <body>
 <div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
@@ -60,7 +60,7 @@
     </div>
     <section class="saved-panel" id="savedPanel" hidden>
       <div class="saved-bar">
-        <label class="switch" id="showDoneWrap" hidden><input type="checkbox" role="switch" id="showDone"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Show paid &amp; closed<span id="showDoneN"></span></span></label>
+        <label class="switch" id="showDoneWrap" hidden><input type="checkbox" role="switch" id="showDone"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="switch-text">Show paid &amp;<br class="m-br"> closed<span id="showDoneN"></span></span></label>
       </div>
       <div id="savedList" class="saved-list"></div>
       <div class="saved-totals" id="savedTotals" hidden></div>
@@ -432,7 +432,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261212n"></script>
-<script src="app.js?v=20261212n"></script>
+<script src="calc.js?v=20261212o"></script>
+<script src="app.js?v=20261212o"></script>
 </body>
 </html>
