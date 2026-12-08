@@ -2574,8 +2574,8 @@
   const quoteAddr = (s) => s.address || (lib.addrById || {})[s.id] || '';
   function dayPins(jobsOn, subsOn) {
     const pins = [];
-    jobsOn.forEach((s) => { const a = quoteAddr(s); if (a) pins.push({ addr: a, name: s.client || s.title || s.number, sub: [s.title, jobStatus(s).label].filter(Boolean).join(' · '), cls: jtCls(s) }); });
-    subsOn.forEach((x) => { if (x.address) pins.push({ addr: x.address, name: x.name, sub: [x.time, x.type].filter(Boolean).join(' · '), cls: typeCls(x.type) }); });
+    jobsOn.forEach((s) => { const a = quoteAddr(s); if (a) pins.push({ addr: a, name: s.client || s.title || s.number, sub: [s.title, jobStatus(s).label].filter(Boolean).join(' · '), cls: jtCls(s), what: `${jobKind(s) === 'recurring' ? 'Recurring' : 'One-off'} job`, lines: [[s.number, s.title].filter(Boolean).join(' · '), `${money(s.total)} · ${jobStatus(s).label}`] }); });
+    subsOn.forEach((x) => { if (x.address) pins.push({ addr: x.address, name: x.name, sub: [x.time, x.type].filter(Boolean).join(' · '), cls: typeCls(x.type), what: x.type ? `Meal subscription · ${x.type}` : 'Meal subscription', lines: [x.time ? 'Deliver ' + x.time : 'No delivery time set', [x.portions ? plural(x.portions, 'portion') : '', x.diet].filter(Boolean).join(' · '), x.notes ? '“' + x.notes + '”' : ''] }); });
     return pins;
   }
   // One tap to directions: Apple Maps on iPhone, iPad and Mac; Google Maps everywhere else.
@@ -2623,11 +2623,11 @@
     for (const p of pins) {
       const ll = await geocode(p.addr); if (!document.body.contains(el)) return;
       if (!ll) { if (p.cls !== 'home') missing.push(p.name); continue; }
-      const icon = L.divIcon({ className: 'map-pin ' + (p.cls === 'home' ? 'home' : 'client'), html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] });
+      const icon = p.cls === 'home' ? L.divIcon({ className: 'map-pin home', html: '<i></i>', iconSize: [18, 18], iconAnchor: [9, 9] }) : L.icon({ iconUrl: await pchanPin(colorOf(p.cls)), iconSize: [34, 34], iconAnchor: [17, 17], className: 'pchan-pin' });
       // Tap a pin: straight to directions. Hover (on a computer) shows who it is.
       const m = L.marker(ll, { icon, title: p.name, keyboard: true }).addTo(dayMap);
-      if (m.bindTooltip) m.bindTooltip(`<b>${esc(p.name)}</b>${p.sub ? '<br>' + esc(p.sub) : ''}<br><small>${esc(p.addr)}</small><br><small>Tap for directions</small>`, { direction: 'top', offset: [0, -8] });
-      m.on && m.on('click', () => window.open(dirUrl(p.addr), '_blank', 'noopener'));
+      if (m.bindTooltip) m.bindTooltip(`<b>${esc(p.name)}</b>${p.what ? '<br>' + esc(p.what) : p.sub ? '<br>' + esc(p.sub) : ''}`, { direction: 'top', offset: [0, -14] });
+      if (m.bindPopup) m.bindPopup(clientCard(p), { maxWidth: 280, className: 'mk-popup' });
       pts.push(ll);
     }
     if (pts.length === 1) dayMap.setView(pts[0], 13); else if (pts.length) dayMap.fitBounds(pts, { padding: [28, 28], maxZoom: 14 });
@@ -2684,18 +2684,22 @@
     ? `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22"><rect x="2" y="2" width="18" height="18" rx="4" fill="${fill}" stroke="#1f1f1a" stroke-width="2"/><text x="11" y="15" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="${stroke}">${letter}</text></svg>`
     : shape === 'diamond' ? `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="5" y="5" width="10" height="10" fill="${fill}" stroke="#fff" stroke-width="2" transform="rotate(45 10 10)"/></svg>`
     : `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="7.5" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/></svg>`);
+  let infoShared = null;
   async function drawGoogleDayMap(el, note, pins) {
     const maps = await loadGoogleMaps(); if (!document.body.contains(el)) return;
     const { Map } = await maps.importLibrary('maps'); const { Geocoder } = await maps.importLibrary('geocoding'); const { Place } = await maps.importLibrary('places');
     const map = new Map(el, { center: { lat: 34.05, lng: -118.25 }, zoom: 10, styles: GRAY_STYLE, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, clickableIcons: false });
     const geocoder = new Geocoder(); const pts = []; const missing = [];
+    // One card at a time; no header bar, so the card is just its content (no scrolling).
+    const gInfo = new maps.InfoWindow({ maxWidth: 280, headerDisabled: true }); map.addListener('click', () => gInfo.close()); infoShared = gInfo;
     if (note) note.textContent = 'Finding addresses…';
     for (const p of pins) {
       const ll = await gGeocode(geocoder, p.addr); if (!document.body.contains(el)) return;
       if (!ll) { if (p.cls !== 'home') missing.push(p.name); continue; }
-      const m = new maps.Marker({ map, position: { lat: ll[0], lng: ll[1] }, icon: { url: p.cls === 'home' ? pinSvg('#1f1f1a', '#fff', 'diamond') : pinSvg('#e0ff1a', '#1f1f1a', 'circle'), anchor: new maps.Point(10, 10) } });
-      m.addListener('click', () => window.open(dirUrl(p.addr), '_blank', 'noopener'));
-      const tipHtml = `<b>${esc(p.name)}</b>${p.sub ? '<br>' + esc(p.sub) : ''}<br><small>${esc(p.addr)}</small><br><small>Click for directions</small>`;
+      const icon = p.cls === 'home' ? { url: pinSvg('#1f1f1a', '#fff', 'diamond'), anchor: new maps.Point(10, 10) } : { url: await pchanPin(colorOf(p.cls)), scaledSize: new maps.Size(34, 34), anchor: new maps.Point(17, 17) };
+      const m = new maps.Marker({ map, position: { lat: ll[0], lng: ll[1] }, icon, zIndex: p.cls === 'home' ? 1 : 2 });
+      m.addListener('click', () => { hideMapTip(); gInfo.setContent(clientCard(p)); gInfo.open({ map, anchor: m }); });
+      const tipHtml = `<b>${esc(p.name)}</b>${p.what ? '<br>' + esc(p.what) : p.sub ? '<br>' + esc(p.sub) : ''}`;
       m.addListener('mouseover', (ev) => ev.domEvent && showMapTip(tipHtml, ev.domEvent.clientX, ev.domEvent.clientY)); m.addListener('mouseout', hideMapTip);
       pts.push(ll);
     }
@@ -2732,7 +2736,7 @@
     const picks = topMarkets(list, near);
     if (!picks.length) { box.innerHTML = '<p class="map-note">No specialty Asian markets, organic grocers or farmers markets found nearby.</p>'; return; }
     const day = calSel ? dateOf(calSel).toLocaleDateString('en-US', { weekday: 'long' }) : 'Today';
-    const info = new maps.InfoWindow({ maxWidth: 260 }); map.addListener('click', () => info.close());
+    const info = infoShared || new maps.InfoWindow({ maxWidth: 280, headerDisabled: true });
     picks.forEach((m) => {
       const [label, letter] = MARKET_KIND[m.kind];
       const [fill, ink] = MARKET_COLOR[m.kind];
@@ -2753,8 +2757,32 @@
     const pri = (m) => (m.kind === 'farmers' || m.kind === 'asian') && m.d <= 16; // within about 10 miles of a stop
     return withD.filter(pri).concat(withD.filter((m) => !pri(m) && m.kind === 'organic'), withD.filter((m) => !pri(m) && m.kind !== 'organic')).slice(0, 5);
   }
-  // Pin card: name, category, hours, and "Let's go!" for directions.
-  const marketCard = (m, label, hours) => `<div class="mk-card"><b>${esc(m.name)}</b><span class="mk-cat mk-c-${m.kind}">${esc(label)}</span><span class="mk-h">${esc(hours || 'Hours not listed')}</span><button type="button" class="pill sm" data-go="${esc(dirUrl(m.addr || `${m.lat},${m.lon}`))}">Let's go!</button></div>`;
+  // Pin card: what the pin is, then "Let's go!" for directions. Used for clients, the kitchen and markets.
+  const pinCard = ({ name, what, color, lines = [], addr, dest }) => `<div class="mk-card"><b>${esc(name)}</b>${what ? `<span class="mk-cat" style="color:${color || 'inherit'}">${esc(what)}</span>` : ''}${lines.filter(Boolean).map((l) => `<span class="mk-h">${esc(l)}</span>`).join('')}${addr ? `<span class="mk-a">${esc(addr)}</span>` : ''}<button type="button" class="pill sm" data-go="${esc(dirUrl(dest || addr))}">Let's go!</button></div>`;
+  const MARKET_TEXT = { asian: '#b0307f', organic: '#167a41', farmers: '#a86400' };
+  const marketCard = (m, label, hours) => pinCard({ name: m.name, what: label, color: MARKET_TEXT[m.kind], lines: [hours || 'Hours not listed'], addr: (m.addr || '').replace(/, (USA|United States)$/, ''), dest: m.addr || `${m.lat},${m.lon}` });
+  const clientCard = (p) => pinCard({ name: p.name, what: p.what || (p.cls === 'home' ? 'Your kitchen' : ''), color: p.cls === 'home' ? '#1f1f1a' : darkerOf(colorOf(p.cls)), lines: p.lines || (p.cls === 'home' ? ['Home base'] : [p.sub]), addr: p.addr });
+  // Colour of a pin class (type / job colours live in CSS, custom colours included).
+  function colorOf(cls) { const s = document.createElement('span'); s.className = 'sw ' + cls; s.style.cssText = 'position:absolute;left:-99px'; document.body.appendChild(s); const c = getComputedStyle(s).backgroundColor; s.remove(); return c; }
+  const rgbOf = (c) => (String(c).match(/\d+(\.\d+)?/g) || [0, 0, 0]).slice(0, 3).map(Number);
+  const lumOf = (c) => { const [r, g, b] = rgbOf(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const darkerOf = (c) => (lumOf(c) > 0.35 ? '#55554d' : c); // pale colours are hard to read as text
+  // Client pins: a little P-Chan on a circle in the client's colour (type or job colour). Drawn once per colour.
+  const pchanPins = {}; let pchanImg = null;
+  async function pchanPin(color) {
+    if (pchanPins[color]) return pchanPins[color];
+    if (!pchanImg) pchanImg = new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = DEFAULT_LOGO; });
+    const img = await pchanImg; const S = 80, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d');
+    g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 4, 0, Math.PI * 2); g.fillStyle = color; g.fill(); g.lineWidth = 5; g.strokeStyle = '#1f1f1a'; g.stroke();
+    if (img) {
+      const light = lumOf(color) > 0.3; const t = document.createElement('canvas'); t.width = t.height = S; const tg = t.getContext('2d');
+      const k = Math.min((S * 0.66) / img.width, (S * 0.66) / img.height); const w = img.width * k, h = img.height * k;
+      for (const [dx, dy] of [[0, 0], [0.7, 0], [0, 0.7]]) tg.drawImage(img, (S - w) / 2 + dx, (S - h) / 2 + 2 + dy, w, h); // a little bolder so it reads at pin size
+      tg.globalCompositeOperation = 'source-in'; tg.fillStyle = light ? '#1f1f1a' : '#ffffff'; tg.fillRect(0, 0, S, S);
+      g.drawImage(t, 0, 0);
+    }
+    try { return (pchanPins[color] = cv.toDataURL('image/png')); } catch (e) { return (pchanPins[color] = pinSvg(color, '#1f1f1a', 'circle')); } // if the logo can't be read, a plain circle
+  }
   document.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) window.open(g.dataset.go, '_blank', 'noopener'); });
   const MARKET_KIND = { asian: ['Specialty Asian market', 'A'], organic: ['Organic grocer', 'O'], farmers: ['Farmers market', 'F'] };
   // Pin colours per kind (letters too, so colour is never the only cue); text colour picked for contrast.
