@@ -340,7 +340,7 @@ cached copy (GitHub Pages lets browsers cache files for about 10 minutes).
 
 ## Home screen
 
-- The app opens on "Whatcha’ cookin?" with pill buttons under the header:
+- The app opens with pill buttons under the header (the "Whatcha’ cookin?" greeting is off for now):
   New quote, Saved quotes, and Continue (the quote she was last working on).
 - Saved quotes opens right there under its button (no pop-up); opening a quote from it
   goes to Build.

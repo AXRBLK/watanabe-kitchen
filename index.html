@@ -14,7 +14,7 @@
 <!-- Password lock: the page stays covered until this browser has been unlocked with the current password.
      A light lock for a static site; the sheet's own access key is what protects the data. -->
 <script>try { var s = JSON.parse(localStorage.getItem('wk.settings.v1') || '{}'); var want = s.passHash || 'ad3aa75e336455b60f1a2bc390bf22367e52b2cde5b70a353697e8ad6ffff09a'; if (localStorage.getItem('wk.unlock') !== want) document.documentElement.classList.add('locked'); } catch (e) { document.documentElement.classList.add('locked'); }</script>
-<link rel="stylesheet" href="styles.css?v=20261212s">
+<link rel="stylesheet" href="styles.css?v=20261212t">
 </head>
 <body>
 <div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
@@ -51,7 +51,7 @@
 
   <!-- Under the header: what she wants to do. Saved quotes open right here, under the button. -->
   <div class="startbar" id="startbar">
-    <h2 class="start-q" id="startQ">Whatcha’ cookin?</h2>
+    <h2 class="start-q" id="startQ" hidden>Whatcha’ cookin?</h2><!-- greeting off for now (see setView in app.js) -->
     <div class="start-pills">
       <button type="button" class="pill-btn" id="btnNew">New quote</button>
       <button type="button" class="pill-btn" id="btnSaved" aria-expanded="false" aria-controls="savedPanel">Saved quotes <span class="chev" aria-hidden="true"></span></button>
@@ -432,7 +432,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261212s"></script>
-<script src="app.js?v=20261212s"></script>
+<script src="calc.js?v=20261212t"></script>
+<script src="app.js?v=20261212t"></script>
 </body>
 </html>

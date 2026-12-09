@@ -1961,7 +1961,7 @@
     document.body.classList.toggle('home', home);
     $('#buildView').hidden = view !== 'build' && view !== 'preview'; // Preview still needs the build view's quote panel hidden by CSS
     $('#viewTabs').hidden = view !== 'build' && view !== 'preview';
-    $('#startQ').hidden = !home;
+    $('#startQ').hidden = true; // greeting off for now (was: hidden on every screen but home)
     if (home || view === 'reports') renderContinue(); else $('#btnContinue').hidden = true; // a way back to the quote from home and Reports
     $$('.tab').forEach((x) => x.classList.toggle('on', x.dataset.view === view));
     $('#btnReports').classList.toggle('on', view === 'reports');
