@@ -1164,7 +1164,16 @@
   }
   // Fetch the receipt logo early, so it's ready the first time she prints.
   const whenIdle = (fn, ms = 1500) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: ms }) : setTimeout(fn, ms));
-  whenIdle(() => { const img = new Image(); img.src = 'receipt-logo.png'; }, 4000); // ready for the first print, without slowing the first paint
+  // Logos used only in printouts: fetch them right away and keep them decoded, so the first PDF isn't missing them.
+  const printLogos = ['receipt-logo.png', 'invoice-logo.png'].map((src) => { const img = new Image(); img.src = src; img.decode().catch(() => {}); return img; });
+  /* Wait for every image in a printout (a fresh innerHTML has not loaded its logo yet; it would print blank). */
+  async function imagesReady(root) {
+    const imgs = root ? Array.from(root.querySelectorAll('img')) : [];
+    await Promise.all(imgs.map(async (img) => {
+      if (!(img.complete && img.naturalWidth)) await new Promise((res) => { img.addEventListener('load', res, { once: true }); img.addEventListener('error', res, { once: true }); setTimeout(res, 4000); });
+      try { await img.decode(); } catch (e) { /* print anyway */ }
+    }));
+  }
   async function readyReceipt() {
     renderReceipt(lastCalc);
     // Wait for the logo too: an image that hasn't arrived yet prints as a blank space.
@@ -1398,9 +1407,10 @@
       <div class="inv-pay"><h3>Payment info:</h3><p>${esc(settings.payment || 'Payment details to follow.')}</p></div>
       <p class="inv-thanks">Thank you. いただきます!</p>`;
   }
-  function printInvoice(number) {
+  async function printInvoice(number) {
     const doc = (q.invoiceDocs || {})[number]; if (!doc) return;
     renderInvoice(doc);
+    await imagesReady($('#invoiceDoc'));
     const old = document.title;
     document.title = [settings.business, 'Invoice', number, (doc.client || {}).name].filter(Boolean).join(' - ');
     document.documentElement.classList.add('print-invoice'); document.body.classList.add('print-invoice');
@@ -2175,6 +2185,7 @@
     const id = e.target.id;
     if (id === 'btnPrep') {
       renderPrep(lastCalc);
+      await imagesReady($('#prep'));
       const old = document.title;
       document.title = ['Prep sheet', q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');
       document.documentElement.classList.add('print-prep'); document.body.classList.add('print-prep');
@@ -2187,6 +2198,7 @@
     } else if (id === 'btnReceiptPng') {
       receiptPng();
     } else if (id === 'btnPdf') {
+      await imagesReady($('#doc'));
       const old = document.title;
       document.title = [settings.business, q.client.name || q.title || 'Quote', q.number].filter(Boolean).join(' - ');
       window.print();
