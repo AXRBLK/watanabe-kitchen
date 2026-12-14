@@ -155,6 +155,9 @@ function doGet() {
   return json_({ ok: true, message: 'Quote builder backend is running. It only accepts POST requests from the app.' });
 }
 
+// Bump with each change so the app can show which version of this script is deployed.
+const SCRIPT_VERSION = '2026-12-13b';
+
 function doPost(e) {
   let out;
   try {
@@ -165,9 +168,11 @@ function doPost(e) {
     const fn = ACTIONS[req.action];
     if (!fn) throw new Error('Unknown action: ' + req.action);
     out = fn(req) || {};
-    out.ok = true;
+    out.ok = true; out.version = SCRIPT_VERSION;
   } catch (err) {
-    out = { ok: false, error: String((err && err.message) || err) };
+    // Where it failed (function and line), so a problem can be traced: "… (buildInvoiceDoc_, line 743)".
+    const at = String((err && err.stack) || '').match(/at (?:(\S+) )?\(?[^:()]*:(\d+)/);
+    out = { ok: false, error: String((err && err.message) || err) + (at ? ' (' + (at[1] ? at[1] + ', ' : '') + 'line ' + at[2] + ')' : ''), version: SCRIPT_VERSION };
   }
   return json_(out);
 }
@@ -714,7 +719,8 @@ function buildInvoiceDoc_(o) {
   body.setMarginTop(48).setMarginBottom(48).setMarginLeft(56).setMarginRight(56);
   body.editAsText().setFontFamily(FONT).setFontSize(10).setForegroundColor(INK);
   const noBorders = function (t) { t.setBorderWidth(0); return t; };
-  const style = function (el, size, bold, color) { if (!el) return el; const tx = el.editAsText(); tx.setFontFamily(FONT); if (size) tx.setFontSize(size); tx.setBold(!!bold); if (color) tx.setForegroundColor(color); return el; };
+  // Formatting never stops an invoice from being made: if one style step fails, the text is still there.
+  const style = function (el, size, bold, color) { if (!el) return el; try { const tx = el.editAsText(); tx.setFontFamily(FONT); if (size) tx.setFontSize(size); tx.setBold(!!bold); if (color) tx.setForegroundColor(color); } catch (e) { /* keep going */ } return el; };
   const right = function (cell) { for (let i = 0; i < cell.getNumChildren(); i++) { const c = cell.getChild(i); if (c.getType() === DocumentApp.ElementType.PARAGRAPH) c.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT); } return cell; };
 
   // Header: INVOICE on the left; logo, business name, address and email on the right.
@@ -741,7 +747,7 @@ function buildInvoiceDoc_(o) {
   const info = noBorders(body.appendTable([['', '']]));
   const il = info.getCell(0, 0); il.clear();
   // Paragraph.setText returns nothing, so set the text first and style the paragraph itself.
-  left.forEach(function (x, i) { let para; if (i === 0) { para = il.getChild(0).asParagraph(); para.setText(String(x[0])); } else para = il.appendParagraph(String(x[0])); style(para, x[1] ? 9 : 10, x[1], x[1] ? INK : '#444444'); });
+  left.forEach(function (x, i) { let para; const first = i === 0 && il.getNumChildren() ? il.getChild(0) : null; if (first && first.getType() === DocumentApp.ElementType.PARAGRAPH) { para = first.asParagraph(); para.setText(String(x[0])); } else para = il.appendParagraph(String(x[0])); style(para, x[1] ? 9 : 10, x[1], x[1] ? INK : '#444444'); });
   const ir = info.getCell(0, 1); ir.clear();
   const det = noBorders(ir.appendTable(rightRows));
   for (let r = 0; r < det.getNumRows(); r++) { style(det.getCell(r, 0), 9, true, SOFT); style(det.getCell(r, 1), 10, r === 0, INK); right(det.getCell(r, 1)); det.getCell(r, 0).setPaddingTop(1).setPaddingBottom(1); det.getCell(r, 1).setPaddingTop(1).setPaddingBottom(1); }
