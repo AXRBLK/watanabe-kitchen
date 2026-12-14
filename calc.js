@@ -354,12 +354,14 @@
     const H = hours == null ? c.hours : cents(num(hours));
     const labor = hours == null ? c.labor : cents(H * c.rate);
     const ml = hours == null ? c.markupParts.labor : c.markupOn.labor ? cents((labor * c.markupPct) / 100) : 0;
-    const markup = cents(ml + mg + c.markupParts.extras + (c.markupParts.rounding || 0));
+    // Billing actual hours: labor is exactly hours × rate, so the quote's $5 rounding is left out.
+    const rounding = hours == null ? (c.markupParts.rounding || 0) : 0;
+    const markup = cents(ml + mg + c.markupParts.extras + rounding);
     const service = cents(labor + markup);
     const subtotal = cents(service + g + c.extras);
     const taxable = (c.taxOn.service ? service : 0) + (c.taxOn.groceries ? g : 0) + (c.taxOn.extras ? c.extras : 0);
     const tax = cents((taxable * c.taxPct) / 100);
-    return Object.assign({}, c, { groceries: g, hours: H, labor, markup, markupParts: Object.assign({}, c.markupParts, { groceries: mg, labor: ml }), service, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
+    return Object.assign({}, c, { groceries: g, hours: H, labor, markup, markupParts: Object.assign({}, c.markupParts, { groceries: mg, labor: ml, rounding }), service, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
   }
 
   const api = { calc, cents, reprice, suggestEnd, dateNotes };
