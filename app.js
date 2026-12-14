@@ -2177,7 +2177,7 @@
       const fresh = q.invoices.filter((n) => !invSeen.includes(n));
       if (fresh.length) { done(); btn.disabled = false; checkExistingInvoices(); st.className = 'status err'; st.textContent = `${fresh.join(', ')} was just created for this quote elsewhere. Check it before making another.`; return; }
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
-      const sum = summaryForSheet(billed(lastCalc)); // groceries and labor at quoted or actual, as picked const breakdown = q.showBreakdown !== false;
+      const sum = summaryForSheet(billed(lastCalc)); const breakdown = q.showBreakdown !== false; // groceries and labor at quoted or actual, as picked
       const invDate = $('#invDate').value || today(); const terms = parseInt($('#invTerms').value, 10) || 0;
       const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, address: settings.address || '', payment: settings.payment, logo: /^https?:/.test(location.href) ? new URL('invoice-logo.png', location.href).href : '' } });
       // A snapshot of exactly what was invoiced, so its PDF can be made again later even if the quote changes.
