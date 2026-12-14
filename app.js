@@ -742,7 +742,7 @@
       <ul class="mk-list">
         ${parts.map(([k, base, add]) => `<li><span>${esc(k)} <small>${money(base)} × ${c.markupPct}%</small></span><span class="amt">+${money(add)}</span></li>`).join('')}
         ${roundLine}
-        <li class="mk-total"><span>Markup in the chef service line</span><span class="amt">${money(c.markup)}</span></li>
+        <li class="mk-total"><span>Markup (a Misc. charges line on invoices)</span><span class="amt">${money(c.markup)}</span></li>
       </ul>${roundWarn}${taxNote}`;
   }
   const cents2 = (v) => WKCalc.cents(v);
@@ -1347,9 +1347,12 @@
   /* Same lines as the invoice doc (see createInvoice in Code.gs). */
   function invoiceLines(s, breakdown) {
     if (!breakdown) return [[SERVICE_LINE, s.subtotal, 1, s.subtotal]];
-    const lines = [s.hours > 0 ? [SERVICE_LINE, Math.round((s.service / s.hours) * 100) / 100, s.hours, s.service] : [SERVICE_LINE, s.service, 1, s.service]];
+    // Same as the invoice doc: labor (hours × rate), then markup and rounding as "Misc. charges".
+    const markup = Math.round((s.service - s.labor) * 100) / 100; const lines = [];
+    if (s.labor > 0) lines.push(s.hours > 0 ? [SERVICE_LINE, s.rate || Math.round((s.labor / s.hours) * 100) / 100, s.hours, s.labor] : [SERVICE_LINE, s.labor, 1, s.labor]);
     if (s.groceries > 0) lines.push(['Groceries', s.groceries, 1, s.groceries]);
     (s.extrasLines || []).forEach((x) => lines.push([x.label, x.amount, 1, x.amount]));
+    if (Math.abs(markup) >= 0.005) lines.push(['Misc. charges', markup, 1, markup]);
     return lines;
   }
   const shortDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${m}.${d}.${y}`; };
@@ -2178,7 +2181,7 @@
       document.title = old;
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
-      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the Invoices folder in Drive and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
+      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the Invoices folder in Drive and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service by the hour, groceries, materials, misc. charges)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
       $('#invoiceStatus').textContent = ''; $('#invActions').hidden = false; $('#invDoneActions').hidden = true;
       const hasActual = lastCalc.actual.total > 0 || !!hoursActual(lastCalc);
       $('#invGroceries').hidden = !hasActual;
@@ -3265,7 +3268,7 @@
 
   $('#btnTest').onclick = async () => {
     const st = $('#sheetTestStatus'); st.className = 'status'; st.textContent = 'Checking…';
-    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13d: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
+    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13e: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 

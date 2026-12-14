@@ -166,7 +166,7 @@ function doGet() {
 }
 
 // Bump with each change so the app can show which version of this script is deployed.
-const SCRIPT_VERSION = '2026-12-13d';
+const SCRIPT_VERSION = '2026-12-13e';
 
 function doPost(e) {
   let out;
@@ -530,10 +530,13 @@ const ACTIONS = {
       if (req.breakdown === false) {
         lines.push([SERVICE, n_(s.subtotal), 1, n_(s.subtotal)]);
       } else {
-        if (hours > 0) lines.push([SERVICE, Math.round((n_(s.service) / hours) * 100) / 100, hours, n_(s.service)]);
-        else lines.push([SERVICE, n_(s.service), 1, n_(s.service)]);
+        // Labor as hours × rate on its own line; markup (and any $5 rounding) as its own "Misc. charges" line.
+        const labor = n_(s.labor), markup = Math.round((n_(s.service) - labor) * 100) / 100;
+        if (hours > 0 && labor > 0) lines.push([SERVICE, n_(s.rate) || Math.round((labor / hours) * 100) / 100, hours, labor]);
+        else if (labor > 0) lines.push([SERVICE, labor, 1, labor]);
         if (n_(s.groceries) > 0) lines.push(['Groceries', n_(s.groceries), 1, n_(s.groceries)]);
         (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label), n_(x.amount), 1, n_(x.amount)]); });
+        if (Math.abs(markup) >= 0.005) lines.push(['Misc. charges', markup, 1, markup]);
       }
 
       // The invoice itself: a Google Doc in the invoices folder (next to this spreadsheet).
