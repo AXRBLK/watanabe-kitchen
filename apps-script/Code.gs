@@ -88,9 +88,9 @@ const STATUSES = ['Unpaid', 'Partly paid', 'Paid', 'Void'];
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
   'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
-  'Status', 'Paid on', 'Invoice', 'Amount paid', 'Tip', 'Invoice doc ID', 'Deposit applied',
+  'Status', 'Paid on', 'Invoice', 'Amount paid', 'Tip', 'Invoice doc ID', 'Deposit applied', 'Markup (not on invoice)',
 ];
-const INV_DOC_COL = 19, INV_DEP_COL = 20; // Invoices log: doc ID, and the deposit taken off this invoice
+const INV_DOC_COL = 19, INV_DEP_COL = 20, INV_MK_COL = 21; // Invoices log: doc ID, and the deposit taken off this invoice
 
 /**
  * Puts the spreadsheet, the Invoices folder and the Photos folder into one Drive folder,
@@ -166,7 +166,37 @@ function doGet() {
 }
 
 // Bump with each change so the app can show which version of this script is deployed.
-const SCRIPT_VERSION = '2026-12-13e';
+const SCRIPT_VERSION = '2026-12-13g';
+
+/* Invoice lines with markup folded into the line it belongs to: no separate markup line for the client.
+   Grocery markup -> Groceries; materials markup -> spread over those lines; labor markup and $5 rounding
+   -> chef service. The markup total is logged for Niki in the Invoices tab only. Mirrored in app.js. */
+function invoiceLines_(s, SERVICE) {
+  const c2 = function (x) { return Math.round(x * 100) / 100; };
+  const labor = n_(s.labor), hours = n_(s.hours), groceries = n_(s.groceries);
+  const xs = (s.extrasLines || []).map(function (x) { return [txt_(x.label), n_(x.amount)]; });
+  const xTot = xs.reduce(function (a, x) { return a + x[1]; }, 0);
+  const mg = groceries > 0 ? n_(s.markupGroceries) : 0;
+  const me = xTot > 0 ? n_(s.markupExtras) : 0;
+  let rest = c2(n_(s.service) - labor - mg - me); // labor markup + rounding
+  let g = c2(groceries + mg);
+  let left = me;
+  const ex = xs.map(function (x, i) { const m = i === xs.length - 1 ? c2(left) : c2(me * x[1] / xTot); left -= m; return [x[0], c2(x[1] + m)]; });
+  const out = [];
+  const T = c2(labor + (labor > 0 ? rest : 0));
+  if (labor > 0) {
+    const r = hours > 0 ? c2(T / hours) : 0;
+    if (hours > 0 && Math.abs(c2(r * hours) - T) < 0.005) out.push([SERVICE, r, hours, T]);
+    else out.push([SERVICE + (hours > 0 ? ' (' + hours + ' hrs)' : ''), T, 1, T]);
+    rest = 0;
+  }
+  if (Math.abs(rest) >= 0.005 && groceries > 0) { g = c2(g + rest); rest = 0; }
+  if (Math.abs(rest) >= 0.005 && ex.length) { ex[0][1] = c2(ex[0][1] + rest); rest = 0; }
+  if (Math.abs(rest) >= 0.005) out.push([SERVICE, rest, 1, rest]);
+  if (groceries > 0) out.push(['Groceries', g, 1, g]);
+  ex.forEach(function (x) { out.push([x[0], x[1], 1, x[1]]); });
+  return out;
+}
 
 function doPost(e) {
   let out;
@@ -530,13 +560,7 @@ const ACTIONS = {
       if (req.breakdown === false) {
         lines.push([SERVICE, n_(s.subtotal), 1, n_(s.subtotal)]);
       } else {
-        // Labor as hours × rate on its own line; markup (and any $5 rounding) as its own "Misc. charges" line.
-        const labor = n_(s.labor), markup = Math.round((n_(s.service) - labor) * 100) / 100;
-        if (hours > 0 && labor > 0) lines.push([SERVICE, n_(s.rate) || Math.round((labor / hours) * 100) / 100, hours, labor]);
-        else if (labor > 0) lines.push([SERVICE, labor, 1, labor]);
-        if (n_(s.groceries) > 0) lines.push(['Groceries', n_(s.groceries), 1, n_(s.groceries)]);
-        (s.extrasLines || []).forEach(function (x) { lines.push([txt_(x.label), n_(x.amount), 1, n_(x.amount)]); });
-        if (Math.abs(markup) >= 0.005) lines.push(['Misc. charges', markup, 1, markup]);
+        invoiceLines_(s, SERVICE).forEach(function (l) { lines.push(l); });
       }
 
       // The invoice itself: a Google Doc in the invoices folder (next to this spreadsheet).
@@ -549,9 +573,10 @@ const ACTIONS = {
       log.getRange(r, 1, 1, INVOICE_HEADERS.length).setValues([[
         number, issued, due, txt_(client.name), txt_(client.email), txt_(q.number), txt_(q.id),
         n_(s.service), n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
-        'Unpaid', '', '=HYPERLINK("' + url + '","' + number + '")', '', '', doc.getId(), depositAmt || '',
+        'Unpaid', '', '=HYPERLINK("' + url + '","' + number + '")', '', '', doc.getId(), depositAmt || '', n_(s.markup) || '',
       ]]);
       if (depositAmt) log.getRange(r, INV_DEP_COL).setNumberFormat('$#,##0.00');
+      if (n_(s.markup)) log.getRange(r, INV_MK_COL).setNumberFormat('$#,##0.00');
       log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       return { number: number, url: url };
     } finally {

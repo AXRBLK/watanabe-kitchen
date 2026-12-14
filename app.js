@@ -742,7 +742,7 @@
       <ul class="mk-list">
         ${parts.map(([k, base, add]) => `<li><span>${esc(k)} <small>${money(base)} × ${c.markupPct}%</small></span><span class="amt">+${money(add)}</span></li>`).join('')}
         ${roundLine}
-        <li class="mk-total"><span>Markup (a Misc. charges line on invoices)</span><span class="amt">${money(c.markup)}</span></li>
+        <li class="mk-total"><span>Markup (built into each invoice line, not shown to the client)</span><span class="amt">${money(c.markup)}</span></li>
       </ul>${roundWarn}${taxNote}`;
   }
   const cents2 = (v) => WKCalc.cents(v);
@@ -1347,13 +1347,25 @@
   /* Same lines as the invoice doc (see createInvoice in Code.gs). */
   function invoiceLines(s, breakdown) {
     if (!breakdown) return [[SERVICE_LINE, s.subtotal, 1, s.subtotal]];
-    // Same as the invoice doc: labor (hours × rate), then markup and rounding as "Misc. charges".
-    const markup = Math.round((s.service - s.labor) * 100) / 100; const lines = [];
-    if (s.labor > 0) lines.push(s.hours > 0 ? [SERVICE_LINE, s.rate || Math.round((s.labor / s.hours) * 100) / 100, s.hours, s.labor] : [SERVICE_LINE, s.labor, 1, s.labor]);
-    if (s.groceries > 0) lines.push(['Groceries', s.groceries, 1, s.groceries]);
-    (s.extrasLines || []).forEach((x) => lines.push([x.label, x.amount, 1, x.amount]));
-    if (Math.abs(markup) >= 0.005) lines.push(['Misc. charges', markup, 1, markup]);
-    return lines;
+    // Same as the invoice doc (Code.gs invoiceLines_): markup folded into each line, never its own line.
+    const c2 = (x) => Math.round(x * 100) / 100;
+    const labor = +s.labor || 0, hours = +s.hours || 0, groceries = +s.groceries || 0;
+    const xs = (s.extrasLines || []).map((x) => [x.label, +x.amount || 0]); const xTot = xs.reduce((a, x) => a + x[1], 0);
+    const mg = groceries > 0 ? (+s.markupGroceries || 0) : 0, me = xTot > 0 ? (+s.markupExtras || 0) : 0;
+    let rest = c2((+s.service || 0) - labor - mg - me), g = c2(groceries + mg), left = me;
+    const ex = xs.map((x, i) => { const m = i === xs.length - 1 ? c2(left) : c2(me * x[1] / xTot); left -= m; return [x[0], c2(x[1] + m)]; });
+    const out = [];
+    if (labor > 0) {
+      const T = c2(labor + rest), r = hours > 0 ? c2(T / hours) : 0;
+      out.push(hours > 0 && Math.abs(c2(r * hours) - T) < 0.005 ? [SERVICE_LINE, r, hours, T] : [SERVICE_LINE + (hours > 0 ? ` (${hours} hrs)` : ''), T, 1, T]);
+      rest = 0;
+    }
+    if (Math.abs(rest) >= 0.005 && groceries > 0) { g = c2(g + rest); rest = 0; }
+    if (Math.abs(rest) >= 0.005 && ex.length) { ex[0][1] = c2(ex[0][1] + rest); rest = 0; }
+    if (Math.abs(rest) >= 0.005) out.push([SERVICE_LINE, rest, 1, rest]);
+    if (groceries > 0) out.push(['Groceries', g, 1, g]);
+    ex.forEach((x) => out.push([x[0], x[1], 1, x[1]]));
+    return out;
   }
   const shortDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${m}.${d}.${y}`; };
   const addDays = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
@@ -1661,7 +1673,7 @@
     return {
       servings: c.servings, serviceDays: c.serviceDays, hours: c.hours, rate: c.rate, labor: c.labor,
       hoursActual: (hoursActual(c) || {}).act || 0, billAt: (() => { const b = billOf(); return `Groceries ${b.groceries} · Labor ${b.labor}`; })(), // as worked / as picked
-      markupPct: c.markupPct, markup: c.markup, service: c.service, groceries: c.groceries, extras: c.extras,
+      markupPct: c.markupPct, markup: c.markup, markupGroceries: (c.markupParts && c.markupParts.groceries) || 0, markupExtras: (c.markupParts && c.markupParts.extras) || 0, service: c.service, groceries: c.groceries, extras: c.extras,
       subtotal: c.subtotal, taxPct: c.taxPct, tax: c.tax, total: c.total,
       perMeal: c.views.meal, perPerson: c.views.person, perDay: c.views.day, perWeek: c.views.week,
       menu: q.menuMode === 'seasonal'
@@ -2181,7 +2193,8 @@
       document.title = old;
     } else if (id === 'btnInvoice') {
       $('#invDate').value = today();
-      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the Invoices folder in Drive and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service by the hour, groceries, materials, misc. charges)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
+      $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the Invoices folder in Drive and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service by the hour, groceries, materials)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
+      { const mk = billed(lastCalc).markup; if (mk && q.showBreakdown !== false) $('#invoiceBlurb').textContent += ` For you only: ${money(mk)} of markup is built into the lines; the client won't see it as a separate charge.`; }
       $('#invoiceStatus').textContent = ''; $('#invActions').hidden = false; $('#invDoneActions').hidden = true;
       const hasActual = lastCalc.actual.total > 0 || !!hoursActual(lastCalc);
       $('#invGroceries').hidden = !hasActual;
@@ -3268,7 +3281,7 @@
 
   $('#btnTest').onclick = async () => {
     const st = $('#sheetTestStatus'); st.className = 'status'; st.textContent = 'Checking…';
-    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13e: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
+    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13g: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
