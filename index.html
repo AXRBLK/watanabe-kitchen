@@ -14,7 +14,7 @@
 <!-- Password lock: the page stays covered until this browser has been unlocked with the current password.
      A light lock for a static site; the sheet's own access key is what protects the data. -->
 <script>try { var s = JSON.parse(localStorage.getItem('wk.settings.v1') || '{}'); var want = s.passHash || 'ad3aa75e336455b60f1a2bc390bf22367e52b2cde5b70a353697e8ad6ffff09a'; if (localStorage.getItem('wk.unlock') !== want) document.documentElement.classList.add('locked'); } catch (e) { document.documentElement.classList.add('locked'); }</script>
-<link rel="stylesheet" href="styles.css?v=20261213b">
+<link rel="stylesheet" href="styles.css?v=20261213c">
 </head>
 <body>
 <div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
@@ -414,6 +414,7 @@
       <label>Invoice date <input type="date" id="invDate"></label>
       <label>Payment due in <span class="unit"><input type="number" min="0" step="1" id="invTerms" value="14"><i>days</i></span></label>
     </div>
+    <label class="check" id="invDepWrap" hidden><input type="checkbox" id="invDep" checked> <span id="invDepText"></span></label>
     <div id="invGroceries" hidden><div id="invBill"></div><p class="hint">Markup, if it applies, follows what's billed and stays in the chef service line.</p></div>
     <p class="status" id="invoiceStatus"></p>
     <div class="dlg-actions" id="invActions">
@@ -428,7 +429,7 @@
   </form>
 </dialog>
 
-<script src="calc.js?v=20261213b"></script>
-<script src="app.js?v=20261213b"></script>
+<script src="calc.js?v=20261213c"></script>
+<script src="app.js?v=20261213c"></script>
 </body>
 </html>

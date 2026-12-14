@@ -24,7 +24,7 @@ const QUOTE_HEADERS = [
   'Hours', 'Hourly rate', 'Labor', 'Markup %', 'Markup $', 'Service fee',
   'Groceries (estimate)', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
   'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices',
-  'Groceries spent', 'Spent vs estimate', 'Closed', 'Close reason', 'Data (do not edit)',
+  'Groceries spent', 'Spent vs estimate', 'Closed', 'Close reason', 'Deposit paid', 'Deposit paid on', 'Data (do not edit)',
 ];
 /* 0-based position of a Quotes column by its header. */
 function qc_(name) { const i = QUOTE_HEADERS.indexOf(name); if (i < 0) throw new Error('No Quotes column ' + name); return i; }
@@ -69,7 +69,8 @@ function upgradeQuotesTab_(sh) {
     const r = sh.getRange(2, dataCol + i, sh.getMaxRows() - 1, 1);
     if (h === 'Groceries spent') r.setNumberFormat('$#,##0.00');
     if (h === 'Spent vs estimate') r.setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
-    if (h === 'Closed') r.setNumberFormat('yyyy-mm-dd');
+    if (h === 'Closed' || h === 'Deposit paid on') r.setNumberFormat('yyyy-mm-dd');
+    if (h === 'Deposit paid') r.setNumberFormat('$#,##0.00');
   });
 }
 
@@ -77,8 +78,9 @@ const STATUSES = ['Unpaid', 'Partly paid', 'Paid', 'Void'];
 const INVOICE_HEADERS = [
   'Invoice #', 'Invoice date', 'Due date', 'Client', 'Client email', 'Quote #', 'Quote ID',
   'Service fee', 'Groceries', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
-  'Status', 'Paid on', 'Invoice', 'Amount paid', 'Tip', 'Invoice doc ID',
+  'Status', 'Paid on', 'Invoice', 'Amount paid', 'Tip', 'Invoice doc ID', 'Deposit applied',
 ];
+const INV_DOC_COL = 19, INV_DEP_COL = 20; // Invoices log: doc ID, and the deposit taken off this invoice
 
 /**
  * Puts the spreadsheet, the Invoices folder and the Photos folder into one Drive folder,
@@ -193,6 +195,9 @@ const ACTIONS = {
       // Closing is done from Saved quotes (closeQuote); a save from the form keeps whatever the sheet says.
       const keep = row <= sh.getLastRow() ? sh.getRange(row, qc_('Closed') + 1, 1, 2).getValues()[0] : ['', ''];
       q.closed = keep[0] ? { on: dateStr_(keep[0]), reason: String(keep[1] || '') } : null;
+      // The deposit is recorded with recordDeposit (or typed into the sheet); a save keeps what the sheet says.
+      const dep = row <= sh.getLastRow() ? sh.getRange(row, qc_('Deposit paid') + 1, 1, 2).getValues()[0] : ['', ''];
+      q.deposit = n_(dep[0]) > 0 ? { amount: n_(dep[0]), on: dateStr_(dep[1]) } : null;
       sh.getRange(row, 1, 1, QUOTE_HEADERS.length).setValues([[
         q.id, q.number, new Date(), txt_(q.date), txt_(client.name), txt_(client.email), txt_(q.title),
         n_(q.people), n_(q.mealsPerDay), n_(q.daysPerWeek), n_(q.weeks), n_(s.servings),
@@ -201,11 +206,11 @@ const ACTIONS = {
         n_(s.perMeal), n_(s.perPerson), n_(s.perDay), n_(s.perWeek), txt_(s.menu),
         txt_((q.invoices || []).join(', ')),
         n_(s.spent) ? n_(s.spent) : '', n_(s.spent) ? Math.round((n_(s.spent) - n_(s.spentEstimate)) * 100) / 100 : '',
-        keep[0], keep[1],
+        keep[0], keep[1], dep[0], dep[1],
         "'" + JSON.stringify(q),
       ]]);
       writeSpending_(ss, sh, row, q, s);
-      return { number: q.number, sheetUrl: ss.getUrl() + '#gid=' + sh.getSheetId(), invoices: invs };
+      return { number: q.number, sheetUrl: ss.getUrl() + '#gid=' + sh.getSheetId(), invoices: invs, deposit: q.deposit };
     } finally {
       lock.releaseLock();
     }
@@ -227,6 +232,7 @@ const ACTIONS = {
         client: String(r[4]), title: String(r[6]), total: Number(r[qc_('Total')]) || 0,
         spent: spentOf_(r),
         closed: r[qc_('Closed')] ? dateStr_(r[qc_('Closed')]) : '', closeReason: String(r[qc_('Close reason')] || ''),
+        deposit: n_(r[qc_('Deposit paid')]) > 0 ? { amount: n_(r[qc_('Deposit paid')]), on: dateStr_(r[qc_('Deposit paid on')]) } : null,
         // For Reports
         // For the Reports calendar: when the job runs.
         start: ((dataOf_(r) || {}).start) || '', end: ((dataOf_(r) || {}).end) || '',
@@ -280,19 +286,21 @@ const ACTIONS = {
       if (!row) throw new Error('Invoice ' + req.number + ' is not in the Invoices log.');
       const paid = !!req.paid;
       const total = Number(log.getRange(row, 13).getValue()) || 0;
-      const amount = paid ? (req.amount === '' || req.amount == null ? total : n_(req.amount)) : '';
+      const deposit = log.getLastColumn() >= INV_DEP_COL ? n_(log.getRange(row, INV_DEP_COL).getValue()) : 0;
+      const due = Math.round((total - deposit) * 100) / 100; // what this invoice asks for after any deposit
+      const amount = paid ? (req.amount === '' || req.amount == null ? due : n_(req.amount)) : '';
       const on = paid ? (/^\d{4}-\d{2}-\d{2}$/.test(String(req.paidOn || '')) ? req.paidOn : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')) : '';
       // Less than the total received: Partly paid, so it still counts as owed.
-      const status = !paid ? 'Unpaid' : amount < total - 0.005 ? 'Partly paid' : 'Paid';
+      const status = !paid ? 'Unpaid' : amount < due - 0.005 ? 'Partly paid' : 'Paid';
       log.getRange(row, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       log.getRange(row, 14, 1, 2).setValues([[status, on ? isoToDate_(on) : '']]);
       log.getRange(row, 15).setNumberFormat('yyyy-mm-dd');
       // Anything received above the invoice total is a tip.
-      const tip = paid && amount > total + 0.005 ? Math.round((amount - total) * 100) / 100 : '';
+      const tip = paid && amount > due + 0.005 ? Math.round((amount - due) * 100) / 100 : '';
       log.getRange(row, 17, 1, 2).setValues([[amount, tip]]).setNumberFormat('$#,##0.00');
       // On the invoice doc (or, for older invoices, the invoice tab): a Paid line and the balance under the total, or clear them.
-      const docId = String(log.getRange(row, INVOICE_HEADERS.length).getValue() || '');
-      if (docId) { try { stampInvoiceDoc_(docId, paid, on, amount, tip, total); } catch (e) { /* doc deleted or moved: the log still records it */ } }
+      const docId = String(log.getRange(row, INV_DOC_COL).getValue() || '');
+      if (docId) { try { stampInvoiceDoc_(docId, paid, on, amount, tip, due); } catch (e) { /* doc deleted or moved: the log still records it */ } }
       const inv = docId ? null : ss.getSheetByName(String(req.number));
       if (inv) {
         const col = inv.getRange(1, 3, inv.getLastRow(), 1).getValues().map(function (r) { return String(r[0]); });
@@ -308,7 +316,7 @@ const ACTIONS = {
           } else lines.clearContent();
         }
       }
-      return { number: req.number, status: status, paidOn: on, amountPaid: paid ? amount : null, tip: tip || 0, total: total };
+      return { number: req.number, status: status, paidOn: on, amountPaid: paid ? amount : null, tip: tip || 0, total: total, deposit: deposit, due: due };
     } finally {
       lock.releaseLock();
     }
@@ -348,6 +356,25 @@ const ACTIONS = {
   },
 
   /** Close a quote (with an optional reason) or reopen it. Closed quotes are hidden in Saved quotes unless she shows them. */
+  /** Records (or clears) the deposit received for a quote: Deposit paid / Deposit paid on in the Quotes tab. */
+  recordDeposit: function (req) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(20000);
+    try {
+      const sh = tab_(SpreadsheetApp.getActiveSpreadsheet(), QUOTES_TAB, QUOTE_HEADERS);
+      const row = findRow_(sh, 1, req.id);
+      if (!row) throw new Error('Save the quote first, then record the deposit.');
+      const amount = req.clear ? 0 : n_(req.amount);
+      const on = /^\d{4}-\d{2}-\d{2}$/.test(String(req.on || '')) ? req.on : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      const cells = sh.getRange(row, qc_('Deposit paid') + 1, 1, 2);
+      if (amount > 0) { cells.setValues([[amount, isoToDate_(on)]]); sh.getRange(row, qc_('Deposit paid') + 1).setNumberFormat('$#,##0.00'); sh.getRange(row, qc_('Deposit paid on') + 1).setNumberFormat('yyyy-mm-dd'); }
+      else cells.clearContent();
+      return { deposit: amount > 0 ? { amount: amount, on: on } : null };
+    } finally {
+      lock.releaseLock();
+    }
+  },
+
   closeQuote: function (req) {
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
@@ -371,6 +398,8 @@ const ACTIONS = {
     quote.number = String(sh.getRange(row, 2).getValue());
     const cl = sh.getRange(row, qc_('Closed') + 1, 1, 2).getValues()[0];
     quote.closed = cl[0] ? { on: dateStr_(cl[0]), reason: String(cl[1] || '') } : null;
+    const dp = sh.getRange(row, qc_('Deposit paid') + 1, 1, 2).getValues()[0];
+    quote.deposit = n_(dp[0]) > 0 ? { amount: n_(dp[0]), on: dateStr_(dp[1]) } : null;
     // Edits made straight in the sheet's visible columns win over the saved data copy.
     const vis = sh.getRange(row, 4, 1, 4).getValues()[0]; // Quote date, Client, Client email, Title
     const d = vis[0] instanceof Date ? Utilities.formatDate(vis[0], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(vis[0] || '').trim();
@@ -490,15 +519,18 @@ const ACTIONS = {
       }
 
       // The invoice itself: a Google Doc in the invoices folder (next to this spreadsheet).
-      const doc = buildInvoiceDoc_({ number: number, issued: issued, due: due, client: client, q: q, s: s, biz: biz, lines: lines });
+      // A deposit already received comes off the total: the doc shows it and the amount still due.
+      const depositAmt = s.deposit && n_(s.deposit.amount) > 0 ? Math.min(n_(s.deposit.amount), n_(s.total)) : 0;
+      const doc = buildInvoiceDoc_({ number: number, issued: issued, due: due, client: client, q: q, s: s, biz: biz, lines: lines, deposit: depositAmt ? { amount: depositAmt, on: s.deposit.on } : null });
       const url = doc.getUrl();
-      if (!String(log.getRange(1, INVOICE_HEADERS.length).getValue())) log.getRange(1, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS]).setFontWeight('bold');
+      if (String(log.getRange(1, INVOICE_HEADERS.length).getValue()) !== INVOICE_HEADERS[INVOICE_HEADERS.length - 1]) log.getRange(1, 1, 1, INVOICE_HEADERS.length).setValues([INVOICE_HEADERS]).setFontWeight('bold');
       const r = log.getLastRow() + 1;
       log.getRange(r, 1, 1, INVOICE_HEADERS.length).setValues([[
         number, issued, due, txt_(client.name), txt_(client.email), txt_(q.number), txt_(q.id),
         n_(s.service), n_(s.groceries), n_(s.extras), n_(s.subtotal), n_(s.tax), n_(s.total),
-        'Unpaid', '', '=HYPERLINK("' + url + '","' + number + '")', '', '', doc.getId(),
+        'Unpaid', '', '=HYPERLINK("' + url + '","' + number + '")', '', '', doc.getId(), depositAmt || '',
       ]]);
+      if (depositAmt) log.getRange(r, INV_DEP_COL).setNumberFormat('$#,##0.00');
       log.getRange(r, 14).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
       return { number: number, url: url };
     } finally {
@@ -583,6 +615,8 @@ function tab_(ss, name, headers) {
       sh.getRange(2, qc_('Groceries spent') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00');
       sh.getRange(2, qc_('Spent vs estimate') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
       sh.getRange(2, qc_('Closed') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('yyyy-mm-dd');
+      sh.getRange(2, qc_('Deposit paid') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('$#,##0.00');
+      sh.getRange(2, qc_('Deposit paid on') + 1, sh.getMaxRows() - 1, 1).setNumberFormat('yyyy-mm-dd');
     }
     if (name === SPENDING_TAB) {
       sh.getRange(2, 4, sh.getMaxRows() - 1, 2).setNumberFormat('$#,##0.00');
@@ -610,9 +644,9 @@ function invoicesByQuote_(ss) {
   const width = Math.min(INVOICE_HEADERS.length, log.getLastColumn() || 16);
   log.getRange(2, 1, log.getLastRow() - 1, width).getValues().forEach(function (r) {
     const number = String(r[0]); const quoteId = String(r[6]); const status = String(r[13] || 'Unpaid');
-    const hasDoc = !!String(r[18] || ''); // newer invoices are Google Docs; older ones are tabs in this sheet
+    const hasDoc = !!String(r[INV_DOC_COL - 1] || ''); // newer invoices are Google Docs; older ones are tabs in this sheet
     if (!number || !quoteId || status === 'Void' || (!hasDoc && !ss.getSheetByName(number))) return;
-    (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0, date: dateStr_(r[1]), service: Number(r[7]) || 0, groceries: Number(r[8]) || 0, extras: Number(r[9]) || 0, tax: Number(r[11]) || 0, paidOn: dateStr_(r[14]), amountPaid: r[16] === '' || r[16] == null ? null : Number(r[16]) });
+    (out[quoteId] = out[quoteId] || []).push({ number: number, status: status, total: Number(r[12]) || 0, date: dateStr_(r[1]), service: Number(r[7]) || 0, groceries: Number(r[8]) || 0, extras: Number(r[9]) || 0, tax: Number(r[11]) || 0, paidOn: dateStr_(r[14]), amountPaid: r[16] === '' || r[16] == null ? null : Number(r[16]), deposit: Number(r[INV_DEP_COL - 1]) || 0 });
   });
   return out;
 }
@@ -724,6 +758,13 @@ function buildInvoiceDoc_(o) {
   const totals = noBorders(body.appendTable([['', 'SUBTOTAL', usd(o.s.subtotal)], ['', n_(o.s.taxPct) ? 'Tax ' + n_(o.s.taxPct) + '%' : 'Tax', usd(o.s.tax)], ['', 'TOTAL', usd(o.s.total)]]));
   totals.setColumnWidth(0, 270); totals.setColumnWidth(1, 130); totals.setColumnWidth(2, 90);
   for (let r = 0; r < 3; r++) { style(totals.getCell(r, 1), r === 2 ? 11 : 10, r !== 1, r === 1 ? SOFT : INK); style(totals.getCell(r, 2), r === 2 ? 11 : 10, r !== 1, r === 1 ? SOFT : INK); right(totals.getCell(r, 1)); right(totals.getCell(r, 2)); }
+  if (o.deposit) {
+    const when = /^\d{4}-\d{2}-\d{2}$/.test(String(o.deposit.on || '')) ? ' ' + fmt(isoToDate_(o.deposit.on)) : '';
+    [['DEPOSIT RECEIVED' + when, '−' + usd(o.deposit.amount), SOFT, false], ['AMOUNT DUE', usd(Math.max(0, n_(o.s.total) - o.deposit.amount)), INK, true]].forEach(function (x) {
+      const row = totals.appendTableRow(); row.appendTableCell('');
+      [x[0], x[1]].forEach(function (v) { const cell = row.appendTableCell(v); style(cell, x[3] ? 11 : 10, x[3], x[2]); right(cell); });
+    });
+  }
   body.appendParagraph('');
 
   // Payment info and thanks.
@@ -738,12 +779,13 @@ function buildInvoiceDoc_(o) {
 }
 
 /** Records a payment on an invoice doc: Paid (date) and Balance due / Includes tip under the total, or clears them. */
-function stampInvoiceDoc_(docId, paid, on, amount, tip, total) {
+function stampInvoiceDoc_(docId, paid, on, amount, tip, total) { // total here = what's due after any deposit
   const doc = DocumentApp.openById(docId); const body = doc.getBody();
   const tables = body.getTables(); let totals = null;
   tables.forEach(function (t) { for (let r = 0; r < t.getNumRows(); r++) if (t.getRow(r).getNumCells() === 3 && t.getCell(r, 1).getText() === 'TOTAL') totals = t; });
   if (!totals) return;
-  while (totals.getNumRows() > 3) totals.removeRow(totals.getNumRows() - 1);
+  // Take off earlier payment lines (the deposit and amount-due lines stay).
+  while (totals.getNumRows() > 3 && /^(PAID |BALANCE DUE|INCLUDES TIP)/.test(totals.getCell(totals.getNumRows() - 1, 1).getText())) totals.removeRow(totals.getNumRows() - 1);
   if (paid) {
     const usd = function (v) { return '$' + n_(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
     const when = Utilities.formatDate(isoToDate_(on), Session.getScriptTimeZone(), 'MM.dd.yyyy');

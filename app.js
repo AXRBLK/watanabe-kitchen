@@ -941,6 +941,7 @@
         <button type="button" class="ghost" id="btnPrep">Chef prep sheet</button>
         <button type="button" class="ghost" id="btnInvoice" ${connected ? '' : 'disabled'}>Create invoice</button>
       </div>
+      ${connected && q.number ? depositHtml(c) : ''}
       ${connected && q.number ? closeQuoteHtml() : ''}
       ${connected ? '' : '<p class="hint">Connect the Google Sheet in Settings to save quotes and create invoices.</p>'}
       ${q.number ? `<p class="hint">Saved as ${esc(q.number)}${q.invoices.length ? '' : ' · not invoiced yet'}</p>` : ''}
@@ -955,17 +956,18 @@
     return `<div class="inv-box"><h3>Invoices</h3>${info.map((i) => {
       const paid = isPaidInv(i), partly = isPartly(i); const doc = (q.invoiceDocs || {})[i.number];
       const total = i.total || (doc && doc.total) || 0;
-      const got = i.amountPaid != null ? i.amountPaid : total;
+      const dep = Number(i.deposit) || 0; const due = Math.max(0, total - dep);
+      const got = i.amountPaid != null ? i.amountPaid : due;
       return `<div class="inv-item">
-        <div class="inv-line"><b>${esc(i.number)}</b><span class="inv-amt">${total ? money(total) : ''}</span><span class="pill-status ${paid ? 'paid' : partly ? 'partly' : 'unpaid'}">${paid ? 'Paid' : partly ? 'Partly paid' : esc(i.status || 'Unpaid')}</span></div>
-        ${paid || partly ? `<p class="inv-paid">Received ${money(got)}${i.paidOn ? ' on ' + esc(niceDate(i.paidOn)) : ''}${partly ? ` · <b>${money(total - got)} still due</b>` : total && got - total >= 0.01 ? ` · <span class="tip">includes ${money(got - total)} tip</span>` : ''}</p>` : ''}
+        <div class="inv-line"><b>${esc(i.number)}</b><span class="inv-amt">${total ? money(total) : ''}${dep ? `<small>${money(dep)} deposit · ${money(due)} due</small>` : ''}</span><span class="pill-status ${paid ? 'paid' : partly ? 'partly' : 'unpaid'}">${paid ? 'Paid' : partly ? 'Partly paid' : esc(i.status || 'Unpaid')}</span></div>
+        ${paid || partly ? `<p class="inv-paid">Received ${money(got)}${i.paidOn ? ' on ' + esc(niceDate(i.paidOn)) : ''}${partly ? ` · <b>${money(due - got)} still due</b>` : due && got - due >= 0.01 ? ` · <span class="tip">includes ${money(got - due)} tip</span>` : ''}</p>` : ''}
         <div class="inv-acts">
           ${doc ? `<button type="button" class="mini" data-invoice-pdf="${esc(i.number)}">PDF</button>` : ''}
           ${connected ? `${paid ? '' : `<button type="button" class="mini" data-pay="${esc(i.number)}">${partly ? 'Update payment' : 'Mark paid'}</button>`}${paid || partly ? `<button type="button" class="mini" data-unpay="${esc(i.number)}">Mark unpaid</button>` : ''}` : ''}
         </div>
         ${payOpen === i.number && !paid ? `<div class="pay-form">
-          <label>${partly ? 'Total received so far' : 'Amount received'} <span class="unit"><b>$</b><input type="number" min="0" step="0.01" id="payAmount" value="${total || ''}"></span></label>
-          <p class="pay-hint">Less than ${money(total)} marks it Partly paid (it stays in Unpaid until the rest comes in). More than that counts as a tip.</p>
+          <label>${partly ? 'Total received so far' : 'Amount received'} <span class="unit"><b>$</b><input type="number" min="0" step="0.01" id="payAmount" value="${due || ''}"></span></label>
+          <p class="pay-hint">${dep ? `After the ${money(dep)} deposit, ${money(due)} is due. ` : ''}Less than ${money(due)} marks it Partly paid (it stays in Unpaid until the rest comes in). More than that counts as a tip.</p>
           <label>Paid on <input type="date" id="payDate" value="${today()}"></label>
           <div class="pay-btns"><button type="button" class="pill sm" data-pay-go="${esc(i.number)}">Save</button><button type="button" class="mini" data-pay-cancel>Cancel</button></div>
         </div>` : ''}
@@ -977,11 +979,11 @@
     try {
       const r = await api('setInvoicePaid', { number, paid, amount, paidOn });
       const i = (q.invoiceInfo || []).find((x) => x.number === number);
-      if (i) Object.assign(i, { status: r.status, paidOn: r.paidOn, amountPaid: r.amountPaid, total: r.total || i.total });
+      if (i) Object.assign(i, { status: r.status, paidOn: r.paidOn, amountPaid: r.amountPaid, total: r.total || i.total, deposit: r.deposit != null ? r.deposit : i.deposit });
       const sq = (savedQuotes || []).find((x) => x.id === q.id); const si = sq && (sq.invoices || []).find((x) => x.number === number);
       if (si) Object.assign(si, { status: r.status, paidOn: r.paidOn, amountPaid: r.amountPaid });
       payOpen = ''; done(); refresh(); saveDraft();
-      say(!paid ? `${esc(number)} marked unpaid.` : /partly/i.test(r.status) ? `${esc(number)} marked partly paid: ${money(r.total - r.amountPaid)} still due.` : `${esc(number)} marked paid${r.tip ? `, with a ${money(r.tip)} tip` : ''}.`, false, true);
+      say(!paid ? `${esc(number)} marked unpaid.` : /partly/i.test(r.status) ? `${esc(number)} marked partly paid: ${money((r.due != null ? r.due : r.total) - r.amountPaid)} still due.` : `${esc(number)} marked paid${r.tip ? `, with a ${money(r.tip)} tip` : ''}.`, false, true);
     } catch (err) { done(); say(err.message, true); }
   }
   $('#summary').addEventListener('click', (e) => {
@@ -995,6 +997,40 @@
   let lastSync = 0;
   window.addEventListener('focus', () => { if (Date.now() - lastSync > 30000) { lastSync = Date.now(); syncStatus(); } });
 
+  /* ---------- Deposit received ----------
+     Recorded on the saved quote (Deposit paid / Deposit paid on in the sheet's Quotes tab). Create invoice can then
+     apply it: the invoice shows the deposit received and the amount still due, and payments count against that. */
+  let depOpen = false;
+  function depositHtml(c) {
+    const d = q.deposit; const ask = depositOf(c); const applied = (q.invoiceInfo || []).find((i) => Number(i.deposit) > 0);
+    const form = depOpen ? `<div class="pay-form">
+        <label>Deposit received <span class="unit"><b>$</b><input type="number" min="0" step="0.01" id="depAmount" value="${d ? d.amount : ask ? ask.amount : ''}"></span></label>
+        <label>Received on <input type="date" id="depDate" value="${d && d.on ? d.on : today()}"></label>
+        <div class="pay-btns"><button type="button" class="pill sm" data-dep-go>Save</button><button type="button" class="mini" data-dep-cancel>Cancel</button></div>
+      </div>` : '';
+    return `<div class="inv-box dep-box"><h3>Deposit</h3>${d
+      ? `<div class="inv-line"><b>Received ${money(d.amount)}</b>${d.on ? `<span class="dim">${esc(niceDate(d.on))}</span>` : ''}<span class="pill-status ${applied ? 'paid' : 'partly'}">${applied ? 'On ' + esc(applied.number) : 'Not invoiced yet'}</span></div>
+         <div class="inv-acts">${applied ? '' : '<button type="button" class="mini" data-dep-edit>Edit</button><button type="button" class="mini" data-dep-clear>Remove</button>'}</div>
+         ${applied ? '' : '<p class="pay-hint">Create invoice will offer to take it off the total.</p>'}`
+      : `<div class="inv-line"><span>${ask ? `Asking ${money(ask.amount)} (${ask.pct}%)` : 'No deposit on this quote'}</span></div><div class="inv-acts"><button type="button" class="mini" data-dep-edit>Record deposit received</button></div>`}${form}</div>`;
+  }
+  async function saveDeposit(clear) {
+    busy(clear ? 'Removing the deposit…' : 'Recording the deposit…');
+    try {
+      const r = await api('recordDeposit', { id: q.id, amount: clear ? 0 : $('#depAmount').value, on: clear ? '' : $('#depDate').value, clear: !!clear });
+      q.deposit = r.deposit; depOpen = false;
+      const sq = (savedQuotes || []).find((x) => x.id === q.id); if (sq) sq.deposit = r.deposit;
+      done(); refresh(); saveDraft();
+      say(clear ? 'Deposit removed.' : `Deposit of ${money(r.deposit.amount)} recorded in the sheet.`, false, true);
+    } catch (err) { done(); say(err.message, true); }
+  }
+  $('#summary').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dep-edit],[data-dep-go],[data-dep-cancel],[data-dep-clear]'); if (!b) return;
+    if (b.hasAttribute('data-dep-edit')) { depOpen = true; refresh(); const x = $('#depAmount'); if (x) { x.focus(); x.select(); } }
+    else if (b.hasAttribute('data-dep-cancel')) { depOpen = false; refresh(); }
+    else if (b.hasAttribute('data-dep-go')) { if (!(Number($('#depAmount').value) > 0)) { say('Enter the amount received.', true); return; } saveDeposit(false); }
+    else if (b.hasAttribute('data-dep-clear') && confirm('Remove the recorded deposit?')) saveDeposit(true);
+  });
   /* Close a saved quote (lost, cancelled…) with an optional reason; closed quotes are hidden in Saved quotes. */
   let closeFormOpen = false;
   function closeQuoteHtml() {
@@ -1339,8 +1375,9 @@
           <tr class="tot sub"><td>Subtotal</td><td></td><td></td><td>${money(doc.subtotal)}</td></tr>
           <tr class="tot"><td></td><td></td><td class="lbl">Tax${doc.taxPct ? ' ' + doc.taxPct + '%' : ''}</td><td>${money(doc.tax)}</td></tr>
           <tr class="tot grand"><td></td><td></td><td>Total</td><td>${money(doc.total)}</td></tr>
-          ${(() => { const i = (q.invoiceInfo || []).find((x) => x.number === doc.number); if (!i || !(isPaidInv(i) || isPartly(i))) return ''; const got = paidAmt(i);
-            return `<tr class="tot paid"><td></td><td></td><td class="lbl">Paid${i.paidOn ? ' ' + esc(shortDate(i.paidOn)) : ''}</td><td>${money(got)}</td></tr>${got > doc.total + 0.005 ? `<tr class="tot"><td></td><td></td><td class="lbl">Includes tip</td><td>${money(got - doc.total)}</td></tr>` : `<tr class="tot"><td></td><td></td><td class="lbl">Balance due</td><td>${money(Math.max(0, doc.total - got))}</td></tr>`}`; })()}
+          ${doc.deposit ? `<tr class="tot"><td></td><td></td><td class="lbl">Deposit received${doc.depositOn ? ' ' + esc(shortDate(doc.depositOn)) : ''}</td><td>−${money(doc.deposit)}</td></tr><tr class="tot grand"><td></td><td></td><td>Amount due</td><td>${money(Math.max(0, doc.total - doc.deposit))}</td></tr>` : ''}
+          ${(() => { const i = (q.invoiceInfo || []).find((x) => x.number === doc.number); if (!i || !(isPaidInv(i) || isPartly(i))) return ''; const due = Math.max(0, doc.total - (doc.deposit || 0)); const got = i.amountPaid != null && i.amountPaid !== '' ? Number(i.amountPaid) : due;
+            return `<tr class="tot paid"><td></td><td></td><td class="lbl">Paid${i.paidOn ? ' ' + esc(shortDate(i.paidOn)) : ''}</td><td>${money(got)}</td></tr>${got > due + 0.005 ? `<tr class="tot"><td></td><td></td><td class="lbl">Includes tip</td><td>${money(got - due)}</td></tr>` : `<tr class="tot"><td></td><td></td><td class="lbl">Balance due</td><td>${money(Math.max(0, due - got))}</td></tr>`}`; })()}
         </tbody>
       </table>
       <div class="inv-pay"><h3>Payment info:</h3><p>${esc(settings.payment || 'Payment details to follow.')}</p></div>
@@ -1650,6 +1687,7 @@
     say('Saving quote…'); busyText('Saving the quote…');
     const r = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
     q.number = r.number; if (curView === 'build' || curView === 'preview') setRoute(quoteRoute(curView), true);
+    if ('deposit' in r) q.deposit = r.deposit; // the sheet's record of the deposit wins
     if (r.invoices) setInvoices(r.invoices); // the sheet's record wins over anything remembered here
     loadLibrary(); markSaved();
     return r;
@@ -2144,6 +2182,9 @@
       const hasActual = lastCalc.actual.total > 0 || !!hoursActual(lastCalc);
       $('#invGroceries').hidden = !hasActual;
       $('#invBill').innerHTML = hasActual ? billTable(lastCalc, 'invoice') : '';
+      const dep = q.deposit && Number(q.deposit.amount) > 0 && !(q.invoiceInfo || []).some((i) => Number(i.deposit) > 0) ? q.deposit : null;
+      $('#invDepWrap').hidden = !dep; $('#invDep').checked = !!dep;
+      if (dep) $('#invDepText').textContent = `Apply the deposit: ${money(dep.amount)} received${dep.on ? ' ' + niceDate(dep.on) : ''} comes off the total, so the client owes ${money(Math.max(0, billed(lastCalc).total - dep.amount))}.`;
       $('#dlgInvoice').showModal();
       checkExistingInvoices();
     }
@@ -2177,11 +2218,12 @@
       const fresh = q.invoices.filter((n) => !invSeen.includes(n));
       if (fresh.length) { done(); btn.disabled = false; checkExistingInvoices(); st.className = 'status err'; st.textContent = `${fresh.join(', ')} was just created for this quote elsewhere. Check it before making another.`; return; }
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
-      const sum = summaryForSheet(billed(lastCalc)); const breakdown = q.showBreakdown !== false; // groceries and labor at quoted or actual, as picked
+      const sum = summaryForSheet(billed(lastCalc)); const breakdown = q.showBreakdown !== false;
+      if (!$('#invDepWrap').hidden && $('#invDep').checked && q.deposit) sum.deposit = { amount: Number(q.deposit.amount), on: q.deposit.on || '' }; // groceries and labor at quoted or actual, as picked
       const invDate = $('#invDate').value || today(); const terms = parseInt($('#invTerms').value, 10) || 0;
       const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, address: settings.address || '', payment: settings.payment, logo: /^https?:/.test(location.href) ? new URL('invoice-logo.png', location.href).href : '' } });
       // A snapshot of exactly what was invoiced, so its PDF can be made again later even if the quote changes.
-      q.invoiceDocs = Object.assign({}, q.invoiceDocs, { [r.number]: { number: r.number, date: invDate, due: addDays(invDate, terms), quote: q.number, dates: sum.dates, client: Object.assign({}, q.client), lines: invoiceLines(sum, breakdown), subtotal: sum.subtotal, taxPct: sum.taxPct, tax: sum.tax, total: sum.total, url: r.url } });
+      q.invoiceDocs = Object.assign({}, q.invoiceDocs, { [r.number]: { number: r.number, date: invDate, due: addDays(invDate, terms), quote: q.number, dates: sum.dates, client: Object.assign({}, q.client), lines: invoiceLines(sum, breakdown), subtotal: sum.subtotal, taxPct: sum.taxPct, tax: sum.tax, total: sum.total, deposit: sum.deposit ? Math.min(sum.deposit.amount, sum.total) : 0, depositOn: sum.deposit ? sum.deposit.on : '', url: r.url } });
       const saved = await api('saveQuote', { quote: leanQuote(), summary: summaryForSheet(lastCalc) });
       if (saved.invoices) setInvoices(saved.invoices); else q.invoices.push(r.number);
       done(); refresh(); saveDraft();
@@ -2218,8 +2260,8 @@
   function jobFigures(s) {
     const invs = s.invoices || [];
     const invoiced = invs.reduce((t, i) => t + i.total, 0);
-    const paid = invs.reduce((t, i) => t + received(i), 0);
-    const invNet = invs.reduce((t, i) => t + (isPaidInv(i) ? paidAmt(i) : i.total) - (i.tax || 0), 0); // received where paid
+    const paid = invs.reduce((t, i) => t + received(i), 0) + openDeposit(s);
+    const invNet = invs.reduce((t, i) => t + (isPaidInv(i) ? received(i) : i.total) - (i.tax || 0), 0); // received where paid
     const spent = s.spent > 0 ? s.spent : 0;
     const estKeep = s.service; // labor + markup
     // Actual: what was billed (or the quote, if not invoiced yet), less what groceries and materials really cost.
@@ -2962,17 +3004,23 @@
   const isPaidInv = (i) => /^paid$/i.test(String(i.status || ''));
   const isPartly = (i) => /^partly paid$/i.test(String(i.status || ''));
   const tipOf = (i) => (isPaidInv(i) ? Math.max(0, Math.round((paidAmt(i) - i.total) * 100) / 100) : 0); // paid above the invoice
-  const received = (i) => (isPaidInv(i) || isPartly(i) ? paidAmt(i) : 0); // money in so far
-  const paidAmt = (i) => (i.amountPaid != null && i.amountPaid !== '' ? Number(i.amountPaid) : i.total); // what she actually received
+  // An invoice can have a deposit taken off it (received earlier): it then asks for total − deposit.
+  const dueOf = (i) => Math.max(0, (Number(i.total) || 0) - (Number(i.deposit) || 0));
+  const received = (i) => (Number(i.deposit) || 0) + (isPaidInv(i) || isPartly(i) ? paidAmt(i) : 0); // money in so far, deposit included
+  const paidAmt = (i) => (i.amountPaid != null && i.amountPaid !== '' ? Number(i.amountPaid) : dueOf(i)); // what she received for this invoice
+  // A deposit recorded on a quote that no invoice has taken off yet (still money in).
+  const depositApplied = (s) => (s.invoices || []).some((i) => Number(i.deposit) > 0);
+  const openDeposit = (s) => (s.deposit && Number(s.deposit.amount) > 0 && !depositApplied(s) ? Number(s.deposit.amount) : 0);
   const quotePaid = (s) => (s.invoices || []).length > 0 && s.invoices.every(isPaidInv);
   const quoteDone = (s) => quotePaid(s) || !!s.closed;
   function pipeline(list) {
     const t = { quoted: 0, unpaid: 0, paid: 0, nQuoted: 0, nUnpaid: 0, nPaid: 0 };
     list.forEach((s) => {
       const invs = s.invoices || [];
-      if (!s.closed && !invs.length) { t.quoted += s.total; t.nQuoted++; }
+      const dep = openDeposit(s); t.paid += dep; // a deposit received before any invoice
+      if (!s.closed && !invs.length) { t.quoted += Math.max(0, s.total - dep); t.nQuoted++; }
       invs.forEach((i) => {
-        if (isPaidInv(i)) { t.paid += paidAmt(i); t.nPaid++; return; }
+        if (isPaidInv(i)) { t.paid += received(i); t.nPaid++; return; }
         t.paid += received(i); t.unpaid += Math.max(0, i.total - received(i)); t.nUnpaid++; // partly paid: the part received is paid, the rest is owed
       });
     });
