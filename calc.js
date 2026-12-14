@@ -347,15 +347,19 @@
 
   /* The same quote with a different grocery amount billed (e.g. actual spend instead of the estimate). */
   /* Bill a different grocery figure. keepMarkup: the grocery markup stays at the quoted dollar amount instead of following the new figure. */
-  function reprice(c, groceries, keepMarkup) {
+  // Re-prices a quote at other groceries and, if given, other hours (billing what was actually spent / worked).
+  function reprice(c, groceries, keepMarkup, hours) {
     const g = cents(num(groceries));
     const mg = keepMarkup ? (c.markupParts.groceries || 0) : c.markupOn.groceries ? cents((g * c.markupPct) / 100) : 0;
-    const markup = cents(c.markupParts.labor + mg + c.markupParts.extras + (c.markupParts.rounding || 0));
-    const service = cents(c.labor + markup);
+    const H = hours == null ? c.hours : cents(num(hours));
+    const labor = hours == null ? c.labor : cents(H * c.rate);
+    const ml = hours == null ? c.markupParts.labor : c.markupOn.labor ? cents((labor * c.markupPct) / 100) : 0;
+    const markup = cents(ml + mg + c.markupParts.extras + (c.markupParts.rounding || 0));
+    const service = cents(labor + markup);
     const subtotal = cents(service + g + c.extras);
     const taxable = (c.taxOn.service ? service : 0) + (c.taxOn.groceries ? g : 0) + (c.taxOn.extras ? c.extras : 0);
     const tax = cents((taxable * c.taxPct) / 100);
-    return Object.assign({}, c, { groceries: g, markup, markupParts: Object.assign({}, c.markupParts, { groceries: mg }), service, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
+    return Object.assign({}, c, { groceries: g, hours: H, labor, markup, markupParts: Object.assign({}, c.markupParts, { groceries: mg, labor: ml }), service, subtotal, taxable: cents(taxable), tax, total: cents(subtotal + tax) });
   }
 
   const api = { calc, cents, reprice, suggestEnd, dateNotes };

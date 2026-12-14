@@ -856,22 +856,52 @@
   });
   // The switch keeps both sets of numbers; it only picks which one counts.
   $('#hoursByDay').addEventListener('change', (e) => { q.hoursByDay = Object.assign({ days: {} }, q.hoursByDay, { on: e.target.checked }); renderActualHours.sig = null; refresh(); });
-  function takeHome(c) {
+  /* ---------- Billing: quoted or actual, for groceries and for labor ----------
+     q.bill = { groceries: 'quoted' | 'actual', labor: 'quoted' | 'actual' }. "Actual" only counts once it's recorded
+     (spending for groceries, hours worked for labor); until then the quoted figure is used. */
+  const billOf = () => Object.assign({ groceries: 'quoted', labor: 'quoted' }, q.bill);
+  function billed(c) {
+    const b = billOf(); const ha = hoursActual(c);
+    const gAct = b.groceries === 'actual' && c.actual.total > 0; const lAct = b.labor === 'actual' && !!ha;
+    if (!gAct && !lAct) return c;
+    return WKCalc.reprice(c, gAct ? c.actual.total : c.groceries, !gAct, lAct ? ha.act : null);
+  }
+  function billTable(c, where) {
+    const b = billOf(); const ha = hoursActual(c); const bc = billed(c);
+    const cell = (row, side, main, sub, ok) => `<button type="button" class="bt-cell${b[row] === side && (side === 'quoted' || ok) ? ' on' : ''}" data-bill="${row}" data-side="${side}" ${ok ? '' : 'disabled title="Not recorded yet"'} aria-pressed="${b[row] === side}"><b>${main}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+    const gOk = c.actual.total > 0;
+    return `<div class="bill-table" data-where="${where}">
+      <div class="bt-head"><span>Bill at</span><span>Quoted</span><span>Actual</span></div>
+      <div class="bt-row"><span class="bt-label">Groceries</span>${cell('groceries', 'quoted', money(c.groceries), 'estimate', true)}${cell('groceries', 'actual', gOk ? money(c.actual.total) : '—', gOk ? 'spent' : 'not recorded', gOk)}</div>
+      <div class="bt-row"><span class="bt-label">Labor</span>${cell('labor', 'quoted', money(c.labor), hrs(c.hours) + ' × ' + money(c.rate), true)}${cell('labor', 'actual', ha ? money(WKCalc.cents(ha.act * c.rate)) : '—', ha ? hrs(ha.act) + ' worked' : 'not recorded', !!ha)}</div>
+      <div class="bt-foot"><span>Client pays</span><b>${money(bc.total)}</b>${bc.total !== c.total ? `<small>quoted ${money(c.total)}</small>` : ''}</div>
+    </div>`;
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-bill]'); if (!t || t.disabled) return;
+    q.bill = Object.assign(billOf(), { [t.dataset.bill]: t.dataset.side }); refresh(); saveDraft();
+    if ($('#dlgInvoice').open) $('#invBill').innerHTML = billTable(lastCalc, 'invoice');
+  });
+  function takeHome(c0) {
     const C = WKCalc.cents;
-    const savings = c.actual.total > 0 ? C(c.actual.estimate - c.actual.total) : 0;
-    const xSave = c.extrasActual.total > 0 ? C(c.extrasActual.estimate - c.extrasActual.total) : 0;
+    const c = billed(c0); const b = billOf();
+    // What she keeps = the service fee as billed, plus any gap between groceries/materials billed and what they really cost.
+    const gBilledAtActual = b.groceries === 'actual' && c0.actual.total > 0;
+    const savings = c0.actual.total > 0 && !gBilledAtActual ? C(c0.actual.estimate - c0.actual.total) : 0;
+    const xSave = c0.extrasActual.total > 0 ? C(c0.extrasActual.estimate - c0.extrasActual.total) : 0;
     const keep = C(c.service + savings + xSave);
-    const ha = hoursActual(c); const H = ha ? ha.act : c.hours; // what she really worked, once entered
+    const ha = hoursActual(c0); const H = ha ? ha.act : c0.hours; // what she really worked, once entered
     const per = (v) => (H > 0 ? `${v < 0 ? '−' : '+'}${money(Math.abs(v / H))}/hr` : '');
     const em = effMarkup(c);
     const rows = [];
-    rows.push(`<div class="row"><span>Labor: ${hrs(c.hours)} × ${money(c.rate)}</span><span>${money(c.labor)}${c.hours ? ` · ${money(c.rate)}/hr` : ''}</span></div>`);
+    rows.push(`<div class="row"><span>Labor${b.labor === 'actual' && ha ? ' (billed as worked)' : ''}: ${hrs(c.hours)} × ${money(c.rate)}</span><span>${money(c.labor)}${c.hours ? ` · ${money(c.rate)}/hr` : ''}</span></div>`);
     if (em.amt) rows.push(`<div class="row ${em.amt > 0 ? 'plus' : 'minus'}"><span>${em.label}</span><span>${em.amt > 0 ? '+' : '−'}${money(Math.abs(em.amt))} · ${per(em.amt)}</span></div>`);
     if (savings) rows.push(`<div class="row ${savings > 0 ? 'plus' : 'minus'}"><span>Groceries ${savings > 0 ? 'under' : 'over'} estimate (spent ${money(c.actual.total)} of ${money(c.actual.estimate)})</span><span>${savings > 0 ? '+' : '−'}${money(Math.abs(savings))} · ${per(savings)}</span></div>`);
     if (xSave) rows.push(`<div class="row ${xSave > 0 ? 'plus' : 'minus'}"><span>Materials & misc. ${xSave > 0 ? 'under' : 'over'} quote (spent ${money(c.extrasActual.total)} of ${money(c.extrasActual.estimate)})</span><span>${xSave > 0 ? '+' : '−'}${money(Math.abs(xSave))} · ${per(xSave)}</span></div>`);
-    const note = savings ? `<div class="note">Assumes you invoice groceries at the estimate. Billing what you actually spent removes the grocery difference.</div>` : '';
-    if (ha) rows.push(`<div class="row ${ha.act <= ha.est ? 'plus' : 'minus'}"><span>Hours actually worked: ${hrs(ha.act)} (estimated ${hrs(ha.est)})</span><span>${money(H ? keep / H : 0)}/hr vs ${money(ha.est ? keep / ha.est : 0)}/hr</span></div>`);
-    return `<p class="take">You keep <b>${money(keep)}</b> for ${hrs(H)}${ha ? ' actually worked' : ''}, which is <b>${money(H ? keep / H : 0)}</b> an hour.</p>
+    const note = '';
+    if (ha && !(b.labor === 'actual')) rows.push(`<div class="row ${ha.act <= ha.est ? 'plus' : 'minus'}"><span>Hours actually worked: ${hrs(ha.act)} (estimated ${hrs(ha.est)})</span><span>${money(H ? keep / H : 0)}/hr vs ${money(ha.est ? keep / ha.est : 0)}/hr</span></div>`);
+    const table = c0.actual.total > 0 || ha ? billTable(c0, 'summary') : '';
+    return `${table}<p class="take">You keep <b>${money(keep)}</b> for ${hrs(H)}${ha ? ' actually worked' : ''}, which is <b>${money(H ? keep / H : 0)}</b> an hour.</p>
       ${rows.length > 1 || savings || xSave || ha ? `<div class="take-sub">${rows.join('')}${note}</div>` : ''}`;
   }
 
@@ -2111,15 +2141,9 @@
       $('#invDate').value = today();
       $('#invoiceBlurb').textContent = `This saves the quote, then adds an invoice for ${money(lastCalc.total)}${q.client.name ? ' to ' + q.client.name : ''} as a Google Doc in the Invoices folder in Drive and a row in the Invoices log, ${q.showBreakdown !== false ? 'itemised (chef service, groceries, materials & misc.)' : 'as a single chef service line (the breakdown is switched off for this quote)'}.`;
       $('#invoiceStatus').textContent = ''; $('#invActions').hidden = false; $('#invDoneActions').hidden = true;
-      const hasActual = lastCalc.actual.total > 0;
+      const hasActual = lastCalc.actual.total > 0 || !!hoursActual(lastCalc);
       $('#invGroceries').hidden = !hasActual;
-      $('input[name="invG"][value="estimate"]').checked = true;
-      if (hasActual) {
-        const act = lastCalc.actual.total; const onActual = WKCalc.reprice(lastCalc, act);
-        const mk = (c) => (lastCalc.markupOn.groceries && c.markupParts.groceries > 0 ? ` + ${+lastCalc.markupPct}% markup (${money(c.markupParts.groceries)}, in the chef service line)` : '');
-        $('#invGEst').textContent = `the estimate, ${money(lastCalc.groceries)}${mk(lastCalc)} (invoice total ${money(lastCalc.total)})`;
-        $('#invGAct').textContent = `what was actually spent, ${money(act)}${mk(onActual)} (invoice total ${money(onActual.total)})`;
-      }
+      $('#invBill').innerHTML = hasActual ? billTable(lastCalc, 'invoice') : '';
       $('#dlgInvoice').showModal();
       checkExistingInvoices();
     }
@@ -2153,9 +2177,7 @@
       const fresh = q.invoices.filter((n) => !invSeen.includes(n));
       if (fresh.length) { done(); btn.disabled = false; checkExistingInvoices(); st.className = 'status err'; st.textContent = `${fresh.join(', ')} was just created for this quote elsewhere. Check it before making another.`; return; }
       st.textContent = 'Creating invoice…'; busyText('Creating the invoice…');
-      const pick = lastCalc.actual.total > 0 ? $('input[name="invG"]:checked').value : 'estimate';
-      const billed = pick === 'estimate' ? lastCalc : WKCalc.reprice(lastCalc, lastCalc.actual.total);
-      const sum = summaryForSheet(billed); const breakdown = q.showBreakdown !== false;
+      const sum = summaryForSheet(billed(lastCalc)); // groceries and labor at quoted or actual, as picked const breakdown = q.showBreakdown !== false;
       const invDate = $('#invDate').value || today(); const terms = parseInt($('#invTerms').value, 10) || 0;
       const r = await api('createInvoice', { quote: { id: q.id, number: q.number, title: q.title, client: q.client }, summary: sum, invoiceDate: invDate, termsDays: terms, breakdown, business: { name: settings.business, email: settings.email, address: settings.address || '', payment: settings.payment, logo: /^https?:/.test(location.href) ? new URL('invoice-logo.png', location.href).href : '' } });
       // A snapshot of exactly what was invoiced, so its PDF can be made again later even if the quote changes.

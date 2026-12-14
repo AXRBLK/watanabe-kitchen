@@ -1336,3 +1336,21 @@ html, body { overflow-x: clip; }
 .mk-popup .leaflet-popup-content-wrapper { border-radius: 12px; }
 .mk-card .mk-a { font-size: 11.5px; color: #77776e; }
 .pchan-pin { filter: drop-shadow(0 1px 3px rgba(0,0,0,0.35)); }
+
+/* Bill at: quoted or actual, for groceries and labor */
+.bill-table { margin: 14px 0 10px; font-family: var(--sans); font-size: 12.5px; }
+.bill-table .bt-head, .bill-table .bt-row, .bill-table .bt-foot { display: grid; grid-template-columns: 84px 1fr 1fr; gap: 6px; align-items: stretch; }
+.bill-table .bt-head { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--cream-dim); margin-bottom: 4px; }
+.bill-table .bt-head span:not(:first-child) { text-align: center; }
+.bill-table .bt-row { margin-bottom: 6px; }
+.bill-table .bt-label { align-self: center; font-weight: 600; }
+.bt-cell { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+.bt-cell b { font-weight: 600; font-size: 14px; }
+.bt-cell small { font-size: 11px; opacity: 0.7; }
+.bt-cell.on { background: var(--hi); color: #1f1f1a; border-color: var(--hi); }
+.bt-cell:not(.on):not(:disabled):hover { border-color: var(--cream-dim); }
+.bt-cell:disabled { cursor: default; opacity: 0.45; border-style: dashed; }
+.bt-cell:focus-visible { outline: 2px solid var(--hi-ink); outline-offset: 2px; }
+.bill-table .bt-foot { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); align-items: baseline; }
+.bill-table .bt-foot b { grid-column: 2 / 4; text-align: right; font-size: 15px; }
+.bill-table .bt-foot small { grid-column: 2 / 4; text-align: right; opacity: 0.7; margin-top: -4px; }
