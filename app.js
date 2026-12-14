@@ -1657,6 +1657,7 @@
   function summaryForSheet(c) {
     return {
       servings: c.servings, serviceDays: c.serviceDays, hours: c.hours, rate: c.rate, labor: c.labor,
+      hoursActual: (hoursActual(c) || {}).act || 0, billAt: (() => { const b = billOf(); return `Groceries ${b.groceries} · Labor ${b.labor}`; })(), // as worked / as picked
       markupPct: c.markupPct, markup: c.markup, service: c.service, groceries: c.groceries, extras: c.extras,
       subtotal: c.subtotal, taxPct: c.taxPct, tax: c.tax, total: c.total,
       perMeal: c.views.meal, perPerson: c.views.person, perDay: c.views.day, perWeek: c.views.week,
@@ -3264,7 +3265,7 @@
 
   $('#btnTest').onclick = async () => {
     const st = $('#sheetTestStatus'); st.className = 'status'; st.textContent = 'Checking…';
-    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13c: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
+    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13d: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 

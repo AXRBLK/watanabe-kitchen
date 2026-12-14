@@ -24,7 +24,7 @@ const QUOTE_HEADERS = [
   'Hours', 'Hourly rate', 'Labor', 'Markup %', 'Markup $', 'Service fee',
   'Groceries (estimate)', 'Materials & misc.', 'Subtotal', 'Tax', 'Total',
   'Per meal', 'Per person', 'Per day', 'Per week', 'Menu', 'Invoices',
-  'Groceries spent', 'Spent vs estimate', 'Closed', 'Close reason', 'Deposit paid', 'Deposit paid on', 'Data (do not edit)',
+  'Groceries spent', 'Spent vs estimate', 'Closed', 'Close reason', 'Deposit paid', 'Deposit paid on', 'Hours worked', 'Hours vs estimate', 'Billed at', 'Data (do not edit)',
 ];
 /* 0-based position of a Quotes column by its header. */
 function qc_(name) { const i = QUOTE_HEADERS.indexOf(name); if (i < 0) throw new Error('No Quotes column ' + name); return i; }
@@ -80,6 +80,7 @@ function upgradeQuotesTabLocked_(sh) {
     if (h === 'Spent vs estimate') r.setNumberFormat('+$#,##0.00;-$#,##0.00;$0.00');
     if (h === 'Closed' || h === 'Deposit paid on') r.setNumberFormat('yyyy-mm-dd');
     if (h === 'Deposit paid') r.setNumberFormat('$#,##0.00');
+    if (h === 'Hours vs estimate') r.setNumberFormat('+0.##;-0.##;0');
   });
 }
 
@@ -165,7 +166,7 @@ function doGet() {
 }
 
 // Bump with each change so the app can show which version of this script is deployed.
-const SCRIPT_VERSION = '2026-12-13c';
+const SCRIPT_VERSION = '2026-12-13d';
 
 function doPost(e) {
   let out;
@@ -212,6 +213,7 @@ const ACTIONS = {
       // The deposit is recorded with recordDeposit (or typed into the sheet); a save keeps what the sheet says.
       const dep = row <= sh.getLastRow() ? sh.getRange(row, qc_('Deposit paid') + 1, 1, 2).getValues()[0] : ['', ''];
       q.deposit = n_(dep[0]) > 0 ? { amount: n_(dep[0]), on: dateStr_(dep[1]) } : null;
+      const hw = s.hoursActual != null ? n_(s.hoursActual) : hoursActualOf_(q);
       sh.getRange(row, 1, 1, QUOTE_HEADERS.length).setValues([[
         q.id, q.number, new Date(), txt_(q.date), txt_(client.name), txt_(client.email), txt_(q.title),
         n_(q.people), n_(q.mealsPerDay), n_(q.daysPerWeek), n_(q.weeks), n_(s.servings),
@@ -221,6 +223,8 @@ const ACTIONS = {
         txt_((q.invoices || []).join(', ')),
         n_(s.spent) ? n_(s.spent) : '', n_(s.spent) ? Math.round((n_(s.spent) - n_(s.spentEstimate)) * 100) / 100 : '',
         keep[0], keep[1], dep[0], dep[1],
+        // Hours actually worked (as entered in the app), the difference from the estimate, and how it's billed.
+        hw || '', hw ? Math.round((hw - n_(s.hours)) * 100) / 100 : '', txt_(s.billAt || ''),
         "'" + JSON.stringify(q),
       ]]);
       writeSpending_(ss, sh, row, q, s);
@@ -252,7 +256,7 @@ const ACTIONS = {
         start: ((dataOf_(r) || {}).start) || '', end: ((dataOf_(r) || {}).end) || '',
         address: (((dataOf_(r) || {}).client) || {}).address || '', // for the day map
         jobType: ((dataOf_(r) || {}).jobType) || '', // calendar colour; blank = worked out from the cooking days
-        hoursActual: hoursActualOf_(dataOf_(r)),
+        hoursActual: n_(r[qc_('Hours worked')]) || hoursActualOf_(dataOf_(r)),
         sched: (function (d) { const s = (d && d.schedule) || {}; return { mode: s.mode || 'days', weekdays: s.weekdays || [] }; })(dataOf_(r)), hours: Number(r[qc_('Hours')]) || 0, labor: Number(r[qc_('Labor')]) || 0,
         markup: Number(r[qc_('Markup $')]) || 0, service: Number(r[qc_('Service fee')]) || 0, groceries: Number(r[qc_('Groceries (estimate)')]) || 0,
         extrasSpent: extrasSpentOf_(r).spent, extrasSpentEst: extrasSpentOf_(r).est,
