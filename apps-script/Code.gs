@@ -714,7 +714,7 @@ function buildInvoiceDoc_(o) {
   body.setMarginTop(48).setMarginBottom(48).setMarginLeft(56).setMarginRight(56);
   body.editAsText().setFontFamily(FONT).setFontSize(10).setForegroundColor(INK);
   const noBorders = function (t) { t.setBorderWidth(0); return t; };
-  const style = function (el, size, bold, color) { const tx = el.editAsText(); tx.setFontFamily(FONT); if (size) tx.setFontSize(size); tx.setBold(!!bold); if (color) tx.setForegroundColor(color); return el; };
+  const style = function (el, size, bold, color) { if (!el) return el; const tx = el.editAsText(); tx.setFontFamily(FONT); if (size) tx.setFontSize(size); tx.setBold(!!bold); if (color) tx.setForegroundColor(color); return el; };
   const right = function (cell) { for (let i = 0; i < cell.getNumChildren(); i++) { const c = cell.getChild(i); if (c.getType() === DocumentApp.ElementType.PARAGRAPH) c.asParagraph().setAlignment(DocumentApp.HorizontalAlignment.RIGHT); } return cell; };
 
   // Header: INVOICE on the left; logo, business name, address and email on the right.
@@ -740,11 +740,12 @@ function buildInvoiceDoc_(o) {
   if (o.s.dates) rightRows.push(['SERVICE DATES:', o.s.dates]);
   const info = noBorders(body.appendTable([['', '']]));
   const il = info.getCell(0, 0); il.clear();
-  left.forEach(function (x, i) { const para = i === 0 ? il.getChild(0).asParagraph().setText(String(x[0])) : il.appendParagraph(String(x[0])); style(para, x[1] ? 9 : 10, x[1], x[1] ? INK : '#444444'); });
+  // Paragraph.setText returns nothing, so set the text first and style the paragraph itself.
+  left.forEach(function (x, i) { let para; if (i === 0) { para = il.getChild(0).asParagraph(); para.setText(String(x[0])); } else para = il.appendParagraph(String(x[0])); style(para, x[1] ? 9 : 10, x[1], x[1] ? INK : '#444444'); });
   const ir = info.getCell(0, 1); ir.clear();
   const det = noBorders(ir.appendTable(rightRows));
   for (let r = 0; r < det.getNumRows(); r++) { style(det.getCell(r, 0), 9, true, SOFT); style(det.getCell(r, 1), 10, r === 0, INK); right(det.getCell(r, 1)); det.getCell(r, 0).setPaddingTop(1).setPaddingBottom(1); det.getCell(r, 1).setPaddingTop(1).setPaddingBottom(1); }
-  if (ir.getChild(0).getType() === DocumentApp.ElementType.PARAGRAPH && ir.getNumChildren() > 1) ir.getChild(0).removeFromParent();
+  try { if (ir.getChild(0).getType() === DocumentApp.ElementType.PARAGRAPH && ir.getNumChildren() > 1) ir.getChild(0).removeFromParent(); } catch (e) { /* Docs keeps a paragraph in the cell: fine */ }
   body.appendParagraph('');
 
   // Line items.
@@ -773,7 +774,7 @@ function buildInvoiceDoc_(o) {
   (pay.length ? pay : ['Payment details to follow.']).forEach(function (l) { style(body.appendParagraph(l), 10, false, '#444444'); });
   body.appendParagraph('');
   const thanks = style(body.appendParagraph('Thank you. いただきます!'), 10, false, SOFT); thanks.editAsText().setItalic(true);
-  if (body.getChild(0).getType() === DocumentApp.ElementType.PARAGRAPH && !body.getChild(0).asParagraph().getText()) body.getChild(0).removeFromParent();
+  try { if (body.getChild(0).getType() === DocumentApp.ElementType.PARAGRAPH && !body.getChild(0).asParagraph().getText()) body.getChild(0).removeFromParent(); } catch (e) { /* leave the blank first line */ }
   doc.saveAndClose();
   return doc;
 }
