@@ -3322,6 +3322,28 @@
   const goHome = () => { if ($('#dlgSettings').open) $('#dlgSettings').close(); closeSaved(); setView('home'); };
   $('#brand').addEventListener('click', goHome);
   $('#brand').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });
+  /* ---------- New version available ----------
+     Browsers can keep an older copy of the app for a while. version.json is fetched fresh (never cached); when it names a
+     newer build than the one running, a bar offers to reload. Checked at start and when she comes back to the tab. */
+  const BUILD = (document.querySelector('script[src*="app.js"]') || {}).src?.match(/[?&]v=([^&]+)/)?.[1] || '';
+  let updateShown = false;
+  async function checkForUpdate() {
+    if (updateShown || !BUILD || location.protocol === 'file:') return;
+    try {
+      const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+      const v = String((await r.json()).v || '');
+      if (v && v !== BUILD) {
+        updateShown = true;
+        const bar = document.createElement('div'); bar.className = 'update-bar'; bar.setAttribute('role', 'status');
+        bar.innerHTML = 'A newer version of the app is ready. <button type="button" class="pill sm">Reload</button>';
+        bar.querySelector('button').onclick = () => { if (isDirty() && !confirm('Reload now? Your unsaved changes stay in this browser as a draft.')) return; saveDraft(); location.reload(); };
+        document.body.appendChild(bar);
+      }
+    } catch (e) { /* offline: try again later */ }
+  }
+  checkForUpdate();
+  let lastUpdCheck = Date.now();
+  window.addEventListener('focus', () => { if (Date.now() - lastUpdCheck > 5 * 60000) { lastUpdCheck = Date.now(); checkForUpdate(); } });
   route(); // open whatever the link points at (home if nothing)
   window.addEventListener('popstate', () => route());
   // Coming back to the tab (perhaps after editing the sheet) re-checks this quote against the sheet.

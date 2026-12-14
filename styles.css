@@ -1358,3 +1358,8 @@ html, body { overflow-x: clip; }
 .inv-amt small { display: block; font-size: 11px; opacity: 0.7; font-weight: 400; }
 .dep-box .dim { color: var(--cream-dim); font-size: 12px; }
 #invDepWrap { margin: 10px 0; }
+
+/* New version bar */
+.update-bar { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 18px; border-radius: 999px; background: #1f1f1a; color: #ebe6db; font-family: var(--sans); font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); max-width: calc(100vw - 24px); }
+.update-bar .pill { background: var(--hi); color: #1f1f1a; border-color: var(--hi); }
+@media print { .update-bar { display: none !important; } }
