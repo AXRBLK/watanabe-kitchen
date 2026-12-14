@@ -54,6 +54,15 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; // 0 = Mond
 const SPENDING_HEADERS = ['Quote #', 'Client', 'Covers', 'Spent', 'Estimate for this', 'Difference', 'Note', 'Last saved', 'Quote ID', 'Entry ID'];
 /* Older sheets: add any newer columns (spending, closed) just before the hidden data column, so every other column stays put. */
 function upgradeQuotesTab_(sh) {
+  if (sh.getLastColumn() >= QUOTE_HEADERS.length) return;
+  // Two requests at once (the app often sends a few together) must not both add the new columns, so take the lock
+  // and look again before changing anything.
+  const lock = LockService.getScriptLock(); const had = lock.hasLock();
+  if (!had) lock.waitLock(20000);
+  try { upgradeQuotesTabLocked_(sh); } finally { if (!had) lock.releaseLock(); }
+}
+function upgradeQuotesTabLocked_(sh) {
+  SpreadsheetApp.flush();
   const width = sh.getLastColumn();
   if (width >= QUOTE_HEADERS.length) return;
   const head = sh.getRange(1, 1, 1, width).getValues()[0];
@@ -156,7 +165,7 @@ function doGet() {
 }
 
 // Bump with each change so the app can show which version of this script is deployed.
-const SCRIPT_VERSION = '2026-12-13b';
+const SCRIPT_VERSION = '2026-12-13c';
 
 function doPost(e) {
   let out;

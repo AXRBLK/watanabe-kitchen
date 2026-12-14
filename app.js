@@ -3264,7 +3264,7 @@
 
   $('#btnTest').onclick = async () => {
     const st = $('#sheetTestStatus'); st.className = 'status'; st.textContent = 'Checking…';
-    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13b: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
+    try { const r = await api('ping'); st.textContent = `Connected to "${r.sheetName}" · script version ${r.version || 'older than 2026-12-13c: redeploy Code.gs'}.`; loadLibrary(); if (await loadShared()) fillSettings(); }
     catch (err) { st.className = 'status err'; st.textContent = err.message; }
   };
 
